@@ -311,3 +311,13 @@ button.ghost{background:#2a303c;border:1px solid #535b6a;box-shadow:none}
 .lgn-top b{color:var(--yl)}
 .lgn .acts.hint .sell{animation:hint .9s ease-in-out infinite}
 @keyframes hint{50%{box-shadow:0 0 0 4px #ffe14a88,0 0 18px #ffe14a}}
+
+/* 서버 메시지 여러 줄 */
+#smsg{flex-direction:column;align-items:stretch;gap:6px;padding:0;background:none}
+.sm-row{display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 10px;border-radius:18px;background:#0d0820b8;animation:smin .3s cubic-bezier(.3,1.6,.6,1);transition:opacity .3s,transform .3s}
+.sm-row.out{opacity:0;transform:translateY(-10px) scale(.95)}
+@keyframes smin{from{opacity:0;transform:translateY(-14px) scale(.85)}}
+#smsg .sm-row+.sm-row p,#smsg .sm-row:has(+.sm-row) p{font-size:clamp(17px,4.6vw,24px)}
+#smsg .sm-row+.sm-row img,#smsg .sm-row:has(+.sm-row) img{width:52px;height:52px}
+.lv-snap{display:flex;flex-direction:column;gap:4px;margin-bottom:6px}
+.lv-snap small{color:var(--dim);font-weight:600;text-align:center}

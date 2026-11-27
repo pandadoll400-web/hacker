@@ -36,19 +36,22 @@ function feed(text) {
   while (box.children.length > 4) box.firstElementChild.remove();
   setTimeout(() => { p.classList.add('out'); setTimeout(() => p.remove(), 400); }, 4500);
 }
-// 서버 전체 메시지: 대장장이 머리 + " : 내용". 여러 개면 차례대로
-const msgQueue = [];
-let msgBusy = false;
-function serverMessage(text) { msgQueue.push(text); nextMessage(); }
-function nextMessage() {
-  if (msgBusy || !msgQueue.length) return;
-  msgBusy = true;
-  const box = $('smsg'), img = el('img'), text = msgQueue.shift();
+// 서버 전체 메시지: 대장장이 머리 + " : 내용". 바로 뜨고 2초 뒤 사라짐. 여러 개면 아래로 쌓임
+const msgLog = [];                                   // 보여 준 메시지 기록 (테스트용)
+function serverMessage(text) {
+  text = String(text);
+  msgLog.push(text);
+  const box = $('smsg'), row = el('div', 'sm-row'), img = el('img');
   img.src = iconURL('smith'); img.alt = '대장장이';
-  box.replaceChildren(img, el('p', '', ': ' + text));
+  row.append(img, el('p', '', ': ' + text));
+  box.append(row);
+  while (box.children.length > 4) box.firstElementChild.remove();
   box.className = 'show'; $('app').classList.add('talking');
   sfx('msg');
-  setTimeout(() => { box.className = ''; $('app').classList.remove('talking'); setTimeout(() => { msgBusy = false; nextMessage(); }, 500); }, BALANCE.msgSeconds * 1000);
+  setTimeout(() => {
+    row.classList.add('out');
+    setTimeout(() => { row.remove(); if (!box.children.length) { box.className = ''; $('app').classList.remove('talking'); } }, 300);
+  }, BALANCE.msgSeconds * 1000);
 }
 // 물건이 인벤토리 버튼으로 날아가는 연출
 function flyToInv(it) {
@@ -128,7 +131,7 @@ function signature() {
   if (panel === 'dex') return JSON.stringify([S.dex, on('luck')]);
   if (panel === 'code') return JSON.stringify(codeMsg);
   if (panel === 'set') return JSON.stringify([S.sound, NET.state, NET.user, NET.synced, NET.kicked, NET.admin, NET.hasAdmin]);
-  if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()])]);
+  if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, !!R.snap, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()])]);
   if (panel === 'login') return JSON.stringify([NET.state, NET.busy, NET.user, loginMsg]);
   if (panel === 'savepick') return String(!!NET.choice);
   if (panel === 'trade') return JSON.stringify([NET.state, NET.user, NET.conn, NET.synced, NET.kicked, NET.choice && 1, TR.ver, S.inv, S.blocks, S.trade, Math.ceil(TR.confirmLeft() / 1000), Math.ceil(TR.awayLeft() / 1000), TR.out && Math.ceil((TR.out.t + TRADE_REQ_MS - NET.now()) / 1000), tradeAll]);
@@ -410,7 +413,9 @@ const BUILD = {
     };
     const out = [h1, f, pv, el('p', 'muted', '전송을 누르면 바로 접속한 모든 플레이어 화면 위에 "대장장이 : 메시지"로 떠요.')];
     if (liveSent) out.push(el('p', 'lv-sent', `보냄: ${liveSent}`));
-    out.push(el('h3', '', '이벤트'), el('p', 'muted', '시간을 누르면 모든 플레이어에게 바로 켜져요.'));
+    const snap = el('div', 'lv-snap');
+    snap.append(btn(R.snap ? '스냅 진행 중...' : '타이탄 포지 스냅 (모두에게)', async () => { const e = await NET.sendSnap(); toast(e || 'TITAN FORGE SNAP! 모두에게 보냈어요'); if (e) sfx('bad'); refreshPanel(); }, !!R.snap, 'sell wide'), el('small', '', '대장장이가 걸어와 망치를 꽂고, 모든 플레이어에게 퓨즈럭, 불, 외계인, 2배럭이 5분 켜져요'));
+    out.push(el('h3', '', '스냅'), snap, el('h3', '', '이벤트'), el('p', 'muted', '시간을 누르면 모든 플레이어에게 바로 켜져요.'));
     for (const id of LIVE_IDS) {
       const on = LIVE.events[id] > NET.now(), d = el('div', 'lv-ev' + (on ? ' on' : '')), ic = el('img'), info = el('div', '', LIVE_NAMES[id]), st = el('small', '', '');
       ic.src = iconURL(id); ic.alt = ''; st.id = 'lv-' + id; info.append(st);
@@ -583,7 +588,7 @@ const BUILD = {
       : row('계정', NET.state === 'fail' ? '온라인에 연결하지 못했어요' : '로그인하면 계정에 저장되고 다른 플레이어와 거래할 수 있어요',
         NET.state === 'fail' ? btn('다시 시도', () => { NET.state = 'idle'; NET.load(); refreshPanel(); }) : btn('로그인', () => { loginBack = 'set'; openPanel('login'); }, NET.state !== 'ready', 'go')),
     row('효과음', S.sound ? '켜짐' : '꺼짐', btn(S.sound ? '끄기' : '켜기', () => { S.sound = !S.sound; writeSave(); refreshPanel(); })),
-    row('조작', '이동: WASD, 방향키 , 조이스틱 또는 화면 드래그 / 들기, 놓기: E 또는 스페이스 / 어드민: Tab'),
+    row('조작', '이동: WASD, 방향키 , 조이스틱 또는 화면 드래그 / 들기, 놓기: E 또는 스페이스'),
     row('떨어뜨리기', '같은 지형에서는 원래 자리로 돌아가고, 다른 지형에서는 그 자리에 남아요'),
     row('저장', NET.synced ? '이 브라우저와 계정에 자동 저장돼요' : '이 브라우저에 자동 저장돼요', btn('처음부터 다시', () => {
       if (S.trade) { toast('진행 중인 거래를 먼저 끝내 주세요'); return; }
@@ -626,7 +631,6 @@ addEventListener('keydown', e => {
   const inGame = e.target === cv || e.target === document.body;
   if (MOVE[e.code]) { keys.add(e.code); readKeys(); if (inGame) e.preventDefault(); }
   else if (e.code === 'KeyE' || (e.code === 'Space' && inGame)) { if (!e.repeat) tryGrab(); e.preventDefault(); }
-  else if (e.code === 'Tab' && !e.shiftKey && inGame) { e.preventDefault(); openPanel('admin'); if ($('cmd')) $('cmd').focus(); }
 });
 addEventListener('keyup', e => { if (keys.delete(e.code)) readKeys(); });
 addEventListener('blur', clearInput);

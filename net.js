@@ -70,6 +70,12 @@ function onLive(v) {
   const ev = {};
   for (const id of LIVE_IDS) { const t = Number(v.events && v.events[id]); if (t > 0) ev[id] = t; }
   LIVE.events = ev;
+  // 관리자 스냅: 10초 안의 것만, 같은 것은 한 번만
+  const sn = v.snap;
+  if (sn && sn.id && !LIVE.said.has('s' + sn.id)) {
+    LIVE.said.add('s' + sn.id);
+    if (NET.now() - (Number(sn.at) || 0) < 10000 && typeof startSnap === 'function' && typeof R !== 'undefined' && !R.snap) startSnap();
+  }
   const m = v.msg;
   if (!m || typeof m.text !== 'string' || !m.text.trim() || !m.id || LIVE.said.has(String(m.id))) return;
   LIVE.said.add(String(m.id));
@@ -176,6 +182,10 @@ const NET = {
     if (!text) return '메시지를 입력해 주세요';
     if (!this.admin) return '관리자만 보낼 수 있어요';
     try { await this.b.set('live/msg', { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, at: this.b.TS }); return ''; } catch { return '보내지 못했어요. 연결을 확인해 주세요'; }
+  },
+  async sendSnap() {
+    if (!this.admin) return '관리자만 쓸 수 있어요';
+    try { await this.b.set('live/snap', { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: this.b.TS }); return ''; } catch { return '보내지 못했어요. 연결을 확인해 주세요'; }
   },
   // 이벤트 켜기(분) / 끄기(0). id 없으면 전부 끄기
   async setEvent(id, minutes) {

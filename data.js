@@ -220,7 +220,7 @@ const BALANCE = {
   penSlots: 5, invSlots: 100, itemsPerZone: 5, itemLife: [50, 60], snapMinutes: 5, rainEvery: 0.5, maxZoneItems: 35, maxDropped: 30,
   fuseSlots: 4, fuseMs: 90 * 60 * 1000,           // 퓨즈 머신: 재료 수, 걸리는 시간(1시간 30분)
   laserOn: 1.5, laserOff: 2.1, laserWarn: 0.8,    // 서버 코어 레이저: 켜짐, 꺼짐, 꺼짐 중 경고 시간(초)
-  msgSeconds: 9,                                  // 서버 메시지가 떠 있는 시간(초)
+  msgSeconds: 2,                                  // 서버 메시지가 떠 있는 시간(초)
   passEvery: 12,                                  // 이벤트 중 지형마다 레이저/UFO가 지나가는 간격(초)
   goldMul: 5, pickRange: 62, catchRange: 36, alertDelay: 0.8, instantSpeed: 1600,
 };
