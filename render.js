@@ -68,6 +68,7 @@ function render(dt = 0.016) {
     S.pen.forEach((it, n) => { const c = penPos(n); list.push([c.y + 22, () => drawPenItem(it, c, t, n)]); });
     list.push([PEN.y + PEN.h + 7, drawPenSign]);
   }
+  for (const g of R.gifts) if (vis(g.y, 150)) list.push([g.y + 20, () => drawGift(g, t)]);
   list.push([p.y + 28, () => drawPlayer(p, t)]);
   if (R.snap || R.hammer) list.push([(R.snap || R.hammer).y + 30, () => drawSnap(ctx, pen, t)]);
   list.sort((a, b) => a[0] - b[0]);
@@ -258,6 +259,18 @@ function drawFuse(t) {
   if (ready) label('완료! 눌러서 획득', sx, y + 18, 14, '#4a2800', '#ffe14a');
   else if (run) label(fuseTime(left), sx, y + 18, 14, '#fff3c0', '#3a1c4aee');
   else label(hot ? '눌러서 퓨즈' : '로얄 퓨즈', sx, y + 18, 13, hot ? '#3a1c08' : '#ffffff', hot ? '#ffcf33' : '#140d2ce6');
+}
+// 맵 위 럭키블럭 (관리자 스폰)
+function drawGift(g, t) {
+  const fall = Math.max(0, g.fall), y = g.y - fall * fall * 900, bob = fall > 0 || calmMotion ? 0 : Math.sin(t * 3 + g.x) * 5;
+  shadow(ctx, g.x, g.y + 26, 22 * (1 - Math.min(0.6, fall)), 0.6);
+  glow(ctx, g.x, y - 4 + bob, 52, '#ffd23f', 0.45 + Math.sin(t * 4) * 0.1);
+  if (g.life - (R.time - g.born) < 10 && !calmMotion && Math.sin(t * 14) > 0) ctx.globalAlpha = 0.4;
+  ctx.drawImage(icon('block'), g.x - 36, y - 40 + bob, 72, 72);
+  ctx.globalAlpha = 1;
+  if (fall > 0) return;
+  if (!calmMotion) for (let n = 0; n < 3; n++) { const a = t * 2 + n * TAU / 3 + g.x; star(ctx, g.x + Math.cos(a) * 34, y - 6 + bob + Math.sin(a) * 18, 3.5 + Math.sin(t * 6 + n) * 1.5, '#fff3a0'); }
+  label('럭키블럭', g.x, g.y + 44, 13, '#fff3c0', '#3a1c4ae6');
 }
 function drawOwner(o, t) {
   const art = OWNER_ART[o.zone], conf = ZONES[o.zone].owner, frozen = on('freeze') && o.state !== 'instant';

@@ -235,6 +235,16 @@ function blockRows() {
 // ---------- 관리자 이벤트 탭 ----------
 let liveSent = '';
 const LIVE_NAMES = { fuseluck: '퓨즈 확률 UP', fire: '불 레이저 (불 특성)', ufo: 'UFO 습격 (외계인 특성)', luck2: '서버 행운 2배', storm: '번개 폭풍 (번개 특성 x3)', rainbow: '무지개 유성 (무지개 특성 x4)' };
+// 럭키블럭 스폰 줄: 1개 / 5개 / 7개
+function blockSpawnRows() {
+  return Object.entries(LUCKY_BLOCKS).map(([key, b]) => {
+    const d = el('div', 'lv-ev lv-block'), ic = el('img'), info = el('div', '', b.name), times = el('div', 'lv-times');
+    ic.src = iconURL('block'); ic.alt = ''; info.append(el('small', '', '플레이어 근처에 떨어져요. 닿으면 주워요 (2분)'));
+    for (const n of SPAWN_BLOCK_COUNTS) times.append(btn(`${n}개`, async () => { const e = await NET.sendSpawn(`@${key}:${n}`); toast(e || `럭키블럭 ${n}개 스폰! 모두에게 보냈어요`); sfx(e ? 'bad' : 'win'); }, false, 'go'));
+    d.append(ic, info, times);
+    return d;
+  });
+}
 async function sendSnapUI(kind) { const e = await NET.sendSnap(kind); toast(e || (kind === 2 ? 'TITAN FORGE SNAP 2! 모두에게 보냈어요' : 'TITAN FORGE SNAP! 모두에게 보냈어요')); if (e) sfx('bad'); refreshPanel(); }
 async function setLive(id, minutes, label) {
   const err = await NET.setEvent(id, minutes);
@@ -421,7 +431,9 @@ const BUILD = {
     snap.append(
       btn(R.snap ? '스냅 진행 중...' : '스냅1 · 타이탄 포지 (모두에게)', () => sendSnapUI(1), !!R.snap, 'sell wide'), el('small', '', '대장장이가 걸어와 망치를 꽂아요. 퓨즈럭, 불, 외계인, 2배럭 5분'),
       btn(R.snap ? '스냅 진행 중...' : '스냅2 · 포위 스냅 (모두에게)', () => sendSnapUI(2), !!R.snap, 'snap2 wide'), el('small', '', '괴물들이 플레이어를 둘러싸고 하늘에서 대장장이가 망치를 찍어요. 이벤트 6개 전부 5분'));
-    out.push(el('h3', '', '라이브 스폰'), spawn, el('h3', '', '스냅'), snap, el('h3', '', '이벤트'), el('p', 'muted', '시간을 누르면 모든 플레이어에게 바로 켜져요.'));
+    const fuse = el('div', 'lv-spawn lv-fuse');
+    fuse.append(btn('퓨즈 스킵 (진행 중인 사람 모두)', async () => { const e = await NET.sendSkipFuse(); toast(e || '퓨즈 스킵! 퓨즈 중인 사람들은 바로 획득할 수 있어요'); sfx(e ? 'bad' : 'win'); }, false, 'go wide'), el('small', '', '누른 순간 퓨즈 중인 접속자 모두 바로 획득. 다음 퓨즈는 다시 1시간 30분'));
+    out.push(el('h3', '', '라이브 스폰'), spawn, ...blockSpawnRows(), el('h3', '', '퓨즈'), fuse, el('h3', '', '스냅'), snap, el('h3', '', '이벤트'), el('p', 'muted', '시간을 누르면 모든 플레이어에게 바로 켜져요.'));
     for (const id of LIVE_IDS) {
       const on = LIVE.events[id] > NET.now(), d = el('div', 'lv-ev' + (on ? ' on' : '')), ic = el('img'), info = el('div', '', LIVE_NAMES[id]), st = el('small', '', '');
       ic.src = iconURL(id); ic.alt = ''; st.id = 'lv-' + id; info.append(st);
@@ -439,6 +451,7 @@ const BUILD = {
     const send = d => async () => { const e = await NET.sendSpawn(d.id); toast(e || `${d.name} 스폰! 모두에게 보냈어요`); sfx(e ? 'bad' : 'win'); };
     const out = [btn('← 이벤트 탭으로', () => openPanel('live'), false, 'ghost wide'), el('p', 'muted', '캐릭터를 누르면 바로 모든 플레이어 맵에 떨어져요 (2분 동안 있어요)')];
     const group = (title, list) => { const g = el('div', 'grid'); for (const d of list) g.append(card({ id: d.id }, [`초당 ${fmt(d.income)}`], { button: send(d) })); out.push(el('h3', '', title), g); };
+    out.push(el('h3', '', '럭키블럭'), ...blockSpawnRows());
     ZONES.forEach((z, i) => group(`${i + 1}. ${z.name}`, ITEMS.filter(d => d.zone === i)));
     for (const [kind, title] of [['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터'], ['lucky', 'Celestial 럭키블럭']]) group(title, ITEMS.filter(d => d.kind === kind));
     return out;

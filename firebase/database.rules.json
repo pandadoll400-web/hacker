@@ -133,6 +133,9 @@
       "spawn": {
         ".validate": "newData.hasChildren(['id', 'item', 'at']) && newData.child('id').isString() && newData.child('item').isString() && newData.child('item').val().length <= 30 && newData.child('at').isNumber()"
       },
+      "skip": {
+        ".validate": "newData.hasChildren(['id', 'at']) && newData.child('id').isString() && newData.child('at').isNumber()"
+      },
       "$other": {
         ".validate": false
       }

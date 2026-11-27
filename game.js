@@ -52,10 +52,10 @@ function laserState(f) {
 const R = {
   time: 0, shake: 0, saveTimer: 0, rainTimer: 0, coinTimer: 0, stepTimer: 0,
   effects: {}, rainZone: 0, items: [], floaters: [], particles: [], passes: [], passTimers: {}, live: {}, tiles: new Map(),
-  snap: null, hammer: null, opening: null, input: { x: 0, y: 0 }, player: null, owners: [], nearest: null, nearBuild: null, fuseSaid: false, seq: 0, camY: null,
+  snap: null, hammer: null, opening: null, gifts: [], input: { x: 0, y: 0 }, player: null, owners: [], nearest: null, nearBuild: null, fuseSaid: false, seq: 0, camY: null,
 };
 function resetRuntime() {
-  Object.assign(R, { snap: null, hammer: null, opening: null, effects: {}, items: [], floaters: [], particles: [], passes: [], passTimers: {}, shake: 0, seq: 0, nearest: null, camY: null });
+  Object.assign(R, { snap: null, hammer: null, opening: null, gifts: [], effects: {}, items: [], floaters: [], particles: [], passes: [], passTimers: {}, shake: 0, seq: 0, nearest: null, camY: null });
   R.tiles.clear();
   R.player = { ...SPAWN, vx: 0, vy: 0, carry: null, block: null, stun: 0, inv: 0, scared: false, dir: 'down', face: 1, moving: false, walk: 0 };
   R.owners = ZONES.map((z, i) => ({ zone: i, ...bedOf(i), state: 'sleep', timer: 0, cycle: 0, face: 1 }));
@@ -125,12 +125,52 @@ function rerollItems() {
 }
 // 관리자 라이브 스폰: 플레이어가 있는 지형(기지면 1지형)에 하늘에서 떨어짐, 2분 동안 있음
 function liveSpawn(id) {
+  if (typeof id === 'string' && id[0] === '@') { const [key, n] = id.slice(1).split(':'); return spawnBlocks(key, Number(n) || 1); }
   if (!Object.hasOwn(ITEM_BY_ID, id) || !R.player) return null;
   const it = spawnItem(Math.max(0, zoneAt(R.player.y)), id, 0.9, true);
   it.life = 120;
   burst(it.x, it.y - 80, '#ffe14a', 24); burst(it.x, it.y - 80, rarOf(it).color, 18);
   feed(`Forge가 ${josa(defOf(it).name)} 스폰했다!`); toast(`라이브 스폰! ${iga(defOf(it).name)} ${ZONES[it.zone].name}에 떨어졌어요`); sfx('trait');
   return it;
+}
+// 관리자 럭키블럭 스폰: 플레이어 근처에 n개가 떨어짐, 닿으면 바로 주움 (2분)
+const SPAWN_BLOCK_COUNTS = [1, 5, 7];
+function spawnBlocks(key, n = 1) {
+  if (!Object.hasOwn(LUCKY_BLOCKS, key) || !R.player) return null;
+  n = Math.max(1, Math.min(10, Math.floor(n)));
+  const p = R.player, z = zoneAt(p.y), out = [];
+  for (let i = 0; i < n; i++) {
+    let pos = null;
+    for (let k = 0; k < 40; k++) {
+      const a = Math.random() * TAU, r = 110 + Math.random() * 130;
+      const q = { x: clamp(p.x + Math.cos(a) * r, 50, WORLD.w - 50), y: clamp(p.y + Math.sin(a) * r * 0.7, 60, WORLD.h - 40) };
+      pos = q;
+      if (zoneAt(q.y) === z && !R.gifts.some(g => dist(g, q) < 60)) break;
+    }
+    const g = { key, x: pos.x, y: pos.y, fall: 0.8 + i * 0.12, born: R.time, life: 120 };
+    R.gifts.push(g); out.push(g);
+  }
+  feed(`Forge가 ${LUCKY_BLOCKS[key].name} ${n}개를 스폰했다!`); toast(`럭키블럭 ${n}개가 근처에 떨어져요! 닿으면 주워요`); sfx('trait');
+  return out;
+}
+function updateGifts(dt) {
+  for (const g of R.gifts) {
+    if (g.fall > 0) { if ((g.fall -= dt) <= 0) { burst(g.x, g.y + 20, '#ffe14a', 10); sfx('drop'); } continue; }
+    if (!R.snap && dist(g, R.player) < 46) {
+      g.got = true; S.blocks[g.key] = blocksOf(g.key) + 1; writeSave();
+      burst(g.x, g.y, '#ffd23f', 24); burst(g.x, g.y, '#ffffff', 12); float(g.x, g.y - 50, '+1 럭키블럭', '#ffe14a'); sfx('win');
+      toast(`럭키블럭을 주웠어요! (${blocksOf(g.key)}개) 인벤토리에서 깔 수 있어요`);
+    }
+  }
+  R.gifts = R.gifts.filter(g => !g.got && R.time - g.born < g.life);
+}
+// 관리자 퓨즈 스킵: 지금 퓨즈 중이면 바로 획득 가능 (다음 퓨즈는 다시 원래 시간)
+function skipFuse() {
+  if (!S.fuse || fuseLeft() <= 0) return false;
+  S.fuse.end = Date.now(); R.fuseSaid = true; writeSave(true);
+  burst(FUSE.x, FUSE.y - 60, '#ffcf33', 30);
+  toast('대장장이가 퓨즈를 스킵했어요! 퓨즈 머신에서 바로 획득하세요'); sfx('win');
+  return true;
 }
 function removeItem(it) { R.items = R.items.filter(o => o !== it); }
 function sendHome(it) {
@@ -368,6 +408,7 @@ function update(dt) {
   updatePlayer(dt);
   if (!R.snap) for (const o of R.owners) updateOwner(o, dt);
   for (const it of R.items) if (it.fall > 0 && (it.fall -= dt) <= 0) burst(it.x, it.y + 20, '#ffffff', 5);
+  updateGifts(dt);
   for (const f of R.floaters) { f.life -= dt; f.y -= 40 * dt; }
   R.floaters = R.floaters.filter(f => f.life > 0);
   for (const q of R.particles) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - 2.5 * dt; q.vy *= 1 - 2.5 * dt; }

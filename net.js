@@ -96,6 +96,14 @@ function onLive(v) {
     if (NET.now() - (Number(sp.at) || 0) < 10000 && typeof liveSpawn === 'function') liveSpawn(sp.item);
   };
   trySpawn(v.spawn);
+  // 퓨즈 스킵: 누른 순간 퓨즈 중인 사람만 (10초 안, 한 번만)
+  const trySkip = sk => {
+    if (!sk || !sk.id || LIVE.said.has('k' + sk.id)) return;
+    LIVE.said.add('k' + sk.id);
+    if (NET.now() - (Number(sk.at) || 0) < 10000 && typeof skipFuse === 'function') skipFuse();
+  };
+  trySkip(v.skip);
+  if (v.msg && v.msg.skip) trySkip(v.msg);
   if (v.msg && typeof v.msg.spawn === 'string') trySpawn({ id: v.msg.id, item: v.msg.spawn, at: v.msg.at });
   const m = v.msg;
   if (!m || typeof m.text !== 'string' || !m.text.trim() || !m.id || LIVE.said.has(String(m.id))) return;
@@ -219,10 +227,19 @@ const NET = {
   // 라이브 스폰: 고른 캐릭터를 모든 플레이어 맵에
   async sendSpawn(item) {
     if (!this.admin) return '관리자만 쓸 수 있어요';
-    if (!Object.hasOwn(ITEM_BY_ID, item)) return '없는 캐릭터예요';
+    // 캐릭터 id 또는 럭키블럭 "@종류:개수"
+    const blk = /^@(\w+):(\d+)$/.exec(String(item));
+    if (!Object.hasOwn(ITEM_BY_ID, item) && !(blk && Object.hasOwn(LUCKY_BLOCKS, blk[1]) && blk[2] >= 1 && blk[2] <= 10)) return '없는 캐릭터예요';
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     try { await this.b.set('live/spawn', { id, item, at: this.b.TS }); return ''; } catch {
       try { await this.writeMsg({ id: 'spawn' + id, text: '', at: this.b.TS, spawn: item }); return ''; } catch (e) { return writeFail(e); }
+    }
+  },
+  async sendSkipFuse() {
+    if (!this.admin) return '관리자만 쓸 수 있어요';
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    try { await this.b.set('live/skip', { id, at: this.b.TS }); return ''; } catch {
+      try { await this.writeMsg({ id: 'skip' + id, text: '', at: this.b.TS, skip: true }); return ''; } catch (e) { return writeFail(e); }
     }
   },
   // live/msg에 쓸 때 그 안에 담아 둔 이벤트(ev)가 지워지지 않게 붙여서 씀
