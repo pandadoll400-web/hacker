@@ -506,7 +506,7 @@ function drawMeteor(c, p, q, t) {
   for (const b of q.booms) {
     const f = b.t / 0.9;
     c.save(); c.translate(b.x, b.y); c.scale(1, 0.5); c.globalAlpha = 1 - f;
-    RAINBOW.forEach((col, k) => { c.lineWidth = 5; c.strokeStyle = col; c.beginPath(); c.arc(0, 0, 18 + f * 120 - k * 6, 0, TAU); c.stroke(); });
+    RAINBOW.forEach((col, k) => { c.lineWidth = 5; c.strokeStyle = col; c.beginPath(); c.arc(0, 0, Math.max(2, 18 + f * 120 - k * 6), 0, TAU); c.stroke(); });
     c.restore(); c.globalAlpha = 1;
   }
   if (q.x < -500 || !q.trail.length) return;

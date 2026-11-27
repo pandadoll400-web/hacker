@@ -734,12 +734,12 @@ function refreshHud() {
   refreshPanel();
   if (panel === 'fuse' && $('fuse-time')) { setText('fuse-time', fuseTime(fuseLeft())); $('fuse-fill').style.width = (1 - fuseLeft() / BALANCE.fuseMs) * 100 + '%'; }
 }
-let last = 0, hudT = 0;
+let last = 0, hudT = 0, frameErr = false;
 function frame(now) {
   const dt = clamp((now - last) / 1000, 0, 0.05);
   last = now;
-  if (!NET.kicked) update(dt);
-  render(dt);
+  // 그리기나 계산 중 오류가 나도 게임이 멈추지 않게 (오류는 한 번 콘솔에 남김)
+  try { if (!NET.kicked) update(dt); render(dt); } catch (e) { if (!frameErr) { frameErr = true; setTimeout(() => { throw e; }); } }
   shownCoins += (S.coins - shownCoins) * (1 - Math.exp(-dt * 10));
   if (Math.abs(S.coins - shownCoins) < 0.6) shownCoins = S.coins;
   setText('h-coins', fmt(shownCoins));

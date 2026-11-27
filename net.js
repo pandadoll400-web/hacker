@@ -73,11 +73,13 @@ async function firebaseBackend() {
 
 // 관리자 페이지에서 보내는 실시간 서버 메시지와 이벤트 (로그인 안 해도 받음)
 const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow'];
-const LIVE = { events: {}, said: new Set() };
+const LIVE = { events: {}, said: new Set(), raw: {} };
 function onLive(v) {
   v = v && typeof v === 'object' ? v : {};
-  const ev = {};
-  for (const id of LIVE_IDS) { const t = Number(v.events && v.events[id]); if (t > 0) ev[id] = t; }
+  LIVE.raw = v;
+  // 이벤트: live/events + 예전 규칙용으로 live/msg 안에 담아 둔 것(ev)
+  const ev = {}, mev = v.msg && v.msg.ev && typeof v.msg.ev === 'object' ? v.msg.ev : {};
+  for (const id of LIVE_IDS) { const t = Math.max(Number(v.events && v.events[id]) || 0, Number(mev[id]) || 0); if (t > 0) ev[id] = t; }
   LIVE.events = ev;
   // 관리자 스냅: 10초 안의 것만, 같은 것은 한 번만 (live/snap 또는 예전 규칙용 live/msg의 snap 표시)
   const trySnap = sn => {
@@ -203,7 +205,7 @@ const NET = {
     text = String(text || '').trim().slice(0, 200);
     if (!text) return '메시지를 입력해 주세요';
     if (!this.admin) return '관리자만 보낼 수 있어요';
-    try { await this.b.set('live/msg', { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, at: this.b.TS }); return ''; } catch (e) { return writeFail(e); }
+    try { await this.writeMsg({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, at: this.b.TS }); return ''; } catch (e) { return writeFail(e); }
   },
   async sendSnap(kind = 1) {
     if (!this.admin) return '관리자만 쓸 수 있어요';
@@ -211,7 +213,7 @@ const NET = {
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     try { await this.b.set('live/snap', { id, at: this.b.TS, kind }); return ''; } catch {
       // 콘솔 규칙이 예전 것이면 live/snap이 막힘 -> 이미 허용된 메시지 경로로 보냄
-      try { await this.b.set('live/msg', { id: 'snap' + id, text: '', at: this.b.TS, snap: true, kind }); return ''; } catch (e) { return writeFail(e); }
+      try { await this.writeMsg({ id: 'snap' + id, text: '', at: this.b.TS, snap: true, kind }); return ''; } catch (e) { return writeFail(e); }
     }
   },
   // 라이브 스폰: 고른 캐릭터를 모든 플레이어 맵에
@@ -220,18 +222,36 @@ const NET = {
     if (!Object.hasOwn(ITEM_BY_ID, item)) return '없는 캐릭터예요';
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     try { await this.b.set('live/spawn', { id, item, at: this.b.TS }); return ''; } catch {
-      try { await this.b.set('live/msg', { id: 'spawn' + id, text: '', at: this.b.TS, spawn: item }); return ''; } catch (e) { return writeFail(e); }
+      try { await this.writeMsg({ id: 'spawn' + id, text: '', at: this.b.TS, spawn: item }); return ''; } catch (e) { return writeFail(e); }
     }
   },
+  // live/msg에 쓸 때 그 안에 담아 둔 이벤트(ev)가 지워지지 않게 붙여서 씀
+  msgEv() { const m = LIVE.raw && LIVE.raw.msg; return m && m.ev && typeof m.ev === 'object' ? { ...m.ev } : {}; },
+  writeMsg(o) { const ev = this.msgEv(); return this.b.set('live/msg', Object.keys(ev).length ? { ...o, ev } : o); },
   // 이벤트 켜기(분) / 끄기(0). id 없으면 전부 끄기
+  // 콘솔 규칙이 예전 것이라 새 이벤트(번개, 무지개)가 막히면 live/msg 안(ev)에 담아서 보냄
   async setEvent(id, minutes) {
     if (!this.admin) return '관리자만 켤 수 있어요';
+    const end = Math.round(this.now() + minutes * 60000);
+    const viaMsg = async ev => {
+      const m = LIVE.raw && LIVE.raw.msg && LIVE.raw.msg.id ? { ...LIVE.raw.msg } : { id: 'ev' + Date.now().toString(36), text: '', at: this.b.TS };
+      delete m.ev;
+      await this.b.set('live/msg', Object.keys(ev).length ? { ...m, ev } : m);
+    };
     try {
-      if (!id) await this.b.remove('live/events');
-      else if (minutes > 0) await this.b.set('live/events/' + id, Math.round(this.now() + minutes * 60000));
-      else await this.b.remove('live/events/' + id);
+      if (!id) { await this.b.remove('live/events'); if (Object.keys(this.msgEv()).length) await viaMsg({}); }
+      else if (minutes > 0) await this.b.set('live/events/' + id, end);
+      else {
+        let err = null;
+        try { await this.b.remove('live/events/' + id); } catch (e) { err = e; }
+        const ev = this.msgEv();
+        if (id in ev) { delete ev[id]; await viaMsg(ev); } else if (err) throw err;
+      }
       return '';
-    } catch (e) { return writeFail(e); }
+    } catch (e) {
+      if (!id || !(minutes > 0)) return writeFail(e);
+      try { const ev = this.msgEv(); ev[id] = end; await viaMsg(ev); return ''; } catch (e2) { return writeFail(e2); }
+    }
   },
   presence() {
     const p = 'presence/' + this.user.uid;
