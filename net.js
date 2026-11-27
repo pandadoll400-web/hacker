@@ -70,12 +70,14 @@ function onLive(v) {
   const ev = {};
   for (const id of LIVE_IDS) { const t = Number(v.events && v.events[id]); if (t > 0) ev[id] = t; }
   LIVE.events = ev;
-  // 관리자 스냅: 10초 안의 것만, 같은 것은 한 번만
-  const sn = v.snap;
-  if (sn && sn.id && !LIVE.said.has('s' + sn.id)) {
+  // 관리자 스냅: 10초 안의 것만, 같은 것은 한 번만 (live/snap 또는 예전 규칙용 live/msg의 snap 표시)
+  const trySnap = sn => {
+    if (!sn || !sn.id || LIVE.said.has('s' + sn.id)) return;
     LIVE.said.add('s' + sn.id);
     if (NET.now() - (Number(sn.at) || 0) < 10000 && typeof startSnap === 'function' && typeof R !== 'undefined' && !R.snap) startSnap();
-  }
+  };
+  trySnap(v.snap);
+  if (v.msg && v.msg.snap) trySnap(v.msg);
   const m = v.msg;
   if (!m || typeof m.text !== 'string' || !m.text.trim() || !m.id || LIVE.said.has(String(m.id))) return;
   LIVE.said.add(String(m.id));
@@ -181,11 +183,15 @@ const NET = {
     text = String(text || '').trim().slice(0, 200);
     if (!text) return '메시지를 입력해 주세요';
     if (!this.admin) return '관리자만 보낼 수 있어요';
-    try { await this.b.set('live/msg', { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, at: this.b.TS }); return ''; } catch { return '보내지 못했어요. 연결을 확인해 주세요'; }
+    try { await this.b.set('live/msg', { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, at: this.b.TS }); return ''; } catch (e) { return writeFail(e); }
   },
   async sendSnap() {
     if (!this.admin) return '관리자만 쓸 수 있어요';
-    try { await this.b.set('live/snap', { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: this.b.TS }); return ''; } catch { return '보내지 못했어요. 연결을 확인해 주세요'; }
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    try { await this.b.set('live/snap', { id, at: this.b.TS }); return ''; } catch {
+      // 콘솔 규칙이 예전 것이면 live/snap이 막힘 -> 이미 허용된 메시지 경로로 보냄
+      try { await this.b.set('live/msg', { id: 'snap' + id, text: '', at: this.b.TS, snap: true }); return ''; } catch (e) { return writeFail(e); }
+    }
   },
   // 이벤트 켜기(분) / 끄기(0). id 없으면 전부 끄기
   async setEvent(id, minutes) {
@@ -195,7 +201,7 @@ const NET = {
       else if (minutes > 0) await this.b.set('live/events/' + id, Math.round(this.now() + minutes * 60000));
       else await this.b.remove('live/events/' + id);
       return '';
-    } catch { return '바꾸지 못했어요. 연결을 확인해 주세요'; }
+    } catch (e) { return writeFail(e); }
   },
   presence() {
     const p = 'presence/' + this.user.uid;
@@ -239,6 +245,8 @@ const NET = {
     this.b.update('users/' + this.user.uid, { save: JSON.stringify(S), at: S.at || Date.now() }).catch(() => {});
   },
 };
+// 서버가 쓰기를 거부했을 때 원인이 보이게
+const writeFail = e => (/permission/i.test(String(e && (e.code || e.message))) ? '서버가 거부했어요. firebase/database.rules.json을 콘솔 규칙에 다시 붙여 넣어 주세요' : '보내지 못했어요. 인터넷 연결을 확인해 주세요');
 const isEmptySave = s => !s.steals && !s.inv.length && !s.pen.length && s.coins < 1000 && !Object.keys(s.blocks).length && !s.fuse;
 const sameSave = (a, b) => { const k = s => JSON.stringify({ ...s, at: 0, sound: 0 }); return k(a) === k(b); };
 const saveSummary = s => ({ coins: s.coins, items: s.inv.length + s.pen.length, steals: s.steals, at: s.at });
