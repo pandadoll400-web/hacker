@@ -4,7 +4,7 @@ const SAVE_KEY = 'bug-thief-admin';
 const SAVE_VERSION = 2;
 
 function freshSave() {
-  return { v: SAVE_VERSION, coins: 0, ap: BALANCE.startAp, steals: 0, speedLv: 0, pen: [], inv: [], dex: {}, codes: [], fuse: null, sound: true, snapEnd: 0, blocks: {}, at: 0, trade: null };
+  return { v: SAVE_VERSION, coins: 0, ap: BALANCE.startAp, steals: 0, speedLv: 0, pen: [], inv: [], dex: {}, codes: [], fuse: null, sound: true, snapEnd: 0, snap2End: 0, blocks: {}, at: 0, trade: null };
 }
 const num = (v, max = 1e15) => (Number.isFinite(v) && v > 0 ? Math.min(v, max) : 0);
 const cleanItem = it => {
@@ -45,6 +45,7 @@ function parseSave(raw) {
   if (d.trade && typeof d.trade.id === "string" && /^[\w-]{4,40}$/.test(d.trade.id)) s.trade = { id: d.trade.id, items: cleanList(d.trade.items, TRADE_SLOTS), blocks: cleanBlocks(d.trade.blocks) };
   s.at = num(d.at, 1e14);
   s.snapEnd = Math.min(num(d.snapEnd), Date.now() + BALANCE.snapMinutes * 60000);
+  s.snap2End = Math.min(num(d.snap2End), Date.now() + BALANCE.snapMinutes * 60000);
   return s;
 }
 function loadSave() {

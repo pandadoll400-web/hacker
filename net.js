@@ -13,7 +13,16 @@ const FB_CONFIG = {
 };
 const ADMIN_NICK = 'weqwxe3';                         // 이 닉네임 계정이 로그인하면 자동으로 관리자 (규칙에서도 이 닉네임 주인만 허용)
 const NICK_RE = /^[가-힣a-zA-Z0-9_]{2,12}$/;
-const ACCT_KEY = SAVE_KEY + '-acct';                  // 이 기기 저장이 마지막으로 맞춰진 계정
+const ACCT_KEY = SAVE_KEY + '-acct';                  // 이 기기 저장이 어느 계정의 어느 계정 저장(at)에서 이어졌는지 {uid, at}
+// 예전 형식(uid 문자열)은 at을 모름 -> 계정 저장을 믿음
+function readAcct() {
+  let v = null;
+  try { v = localStorage.getItem(ACCT_KEY); } catch { /* 저장 불가 */ }
+  if (!v) return null;
+  try { const o = JSON.parse(v); if (o && typeof o.uid === 'string') return { uid: o.uid, at: Number(o.at) || 0 }; } catch { /* 예전 형식 */ }
+  return { uid: v, at: -1 };
+}
+const writeAcct = (uid, at) => { try { if (uid) localStorage.setItem(ACCT_KEY, JSON.stringify({ uid, at })); else localStorage.removeItem(ACCT_KEY); } catch { /* 저장 불가 */ } };
 const DEVICE = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
 // 닉네임 -> 내부용 이메일 (소문자 base32, 대소문자 구분 없이 같은 닉네임은 같은 주소)
@@ -63,7 +72,7 @@ async function firebaseBackend() {
 }
 
 // 관리자 페이지에서 보내는 실시간 서버 메시지와 이벤트 (로그인 안 해도 받음)
-const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2'];
+const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow'];
 const LIVE = { events: {}, said: new Set() };
 function onLive(v) {
   v = v && typeof v === 'object' ? v : {};
@@ -74,10 +83,18 @@ function onLive(v) {
   const trySnap = sn => {
     if (!sn || !sn.id || LIVE.said.has('s' + sn.id)) return;
     LIVE.said.add('s' + sn.id);
-    if (NET.now() - (Number(sn.at) || 0) < 10000 && typeof startSnap === 'function' && typeof R !== 'undefined' && !R.snap) startSnap();
+    if (NET.now() - (Number(sn.at) || 0) < 10000 && typeof startSnap === 'function' && typeof R !== 'undefined' && !R.snap) startSnap(Number(sn.kind) === 2 ? 2 : 1);
   };
   trySnap(v.snap);
   if (v.msg && v.msg.snap) trySnap(v.msg);
+  // 라이브 스폰: 고른 캐릭터가 모든 플레이어 맵에 떨어짐 (10초 안의 것만, 한 번만)
+  const trySpawn = sp => {
+    if (!sp || !sp.id || typeof sp.item !== 'string' || LIVE.said.has('p' + sp.id)) return;
+    LIVE.said.add('p' + sp.id);
+    if (NET.now() - (Number(sp.at) || 0) < 10000 && typeof liveSpawn === 'function') liveSpawn(sp.item);
+  };
+  trySpawn(v.spawn);
+  if (v.msg && typeof v.msg.spawn === 'string') trySpawn({ id: v.msg.id, item: v.msg.spawn, at: v.msg.at });
   const m = v.msg;
   if (!m || typeof m.text !== 'string' || !m.text.trim() || !m.id || LIVE.said.has(String(m.id))) return;
   LIVE.said.add(String(m.id));
@@ -152,11 +169,14 @@ const NET = {
     return this.loginP;
   },
   afterLogout() {
+    const was = !!this.user;
     for (const off of this.offs) off();
     this.offs = []; this.user = null; this.synced = false; this.choice = null; this.kicked = false;
     for (const off of this.aoffs) off();
     this.aoffs = []; this.admin = false; this.hasAdmin = true; this.online = 0; this.autoClaim = false;
     if (typeof TR !== 'undefined') TR.stop();
+    // 로그아웃하면 이 기기는 손님으로 새로 시작 (다음 계정에 앞 계정 진행이 넘어가지 않게)
+    if (was && !S.trade) { clearTimeout(this.saveT); this.saveT = 0; writeAcct(null); S = freshSave(); writeSave(); if (typeof resetRuntime === 'function') { resetRuntime(); panelSig = ''; } }
     this.changed();
   },
   // ---------- 관리자 ----------
@@ -185,12 +205,22 @@ const NET = {
     if (!this.admin) return '관리자만 보낼 수 있어요';
     try { await this.b.set('live/msg', { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, at: this.b.TS }); return ''; } catch (e) { return writeFail(e); }
   },
-  async sendSnap() {
+  async sendSnap(kind = 1) {
     if (!this.admin) return '관리자만 쓸 수 있어요';
+    kind = kind === 2 ? 2 : 1;
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    try { await this.b.set('live/snap', { id, at: this.b.TS }); return ''; } catch {
+    try { await this.b.set('live/snap', { id, at: this.b.TS, kind }); return ''; } catch {
       // 콘솔 규칙이 예전 것이면 live/snap이 막힘 -> 이미 허용된 메시지 경로로 보냄
-      try { await this.b.set('live/msg', { id: 'snap' + id, text: '', at: this.b.TS, snap: true }); return ''; } catch (e) { return writeFail(e); }
+      try { await this.b.set('live/msg', { id: 'snap' + id, text: '', at: this.b.TS, snap: true, kind }); return ''; } catch (e) { return writeFail(e); }
+    }
+  },
+  // 라이브 스폰: 고른 캐릭터를 모든 플레이어 맵에
+  async sendSpawn(item) {
+    if (!this.admin) return '관리자만 쓸 수 있어요';
+    if (!Object.hasOwn(ITEM_BY_ID, item)) return '없는 캐릭터예요';
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    try { await this.b.set('live/spawn', { id, item, at: this.b.TS }); return ''; } catch {
+      try { await this.b.set('live/msg', { id: 'spawn' + id, text: '', at: this.b.TS, spawn: item }); return ''; } catch (e) { return writeFail(e); }
     }
   },
   // 이벤트 켜기(분) / 끄기(0). id 없으면 전부 끄기
@@ -213,23 +243,26 @@ const NET = {
     const uid = this.user.uid, cloud = (await this.b.get('users/' + uid)) || {};
     await this.b.set(`users/${uid}/session`, DEVICE);
     this.offs.push(this.b.on(`users/${uid}/session`, v => { if (v && v !== DEVICE && this.user && this.user.uid === uid) { this.kicked = true; this.synced = false; this.changed(); if (typeof TR !== 'undefined') TR.stop(); } }));
-    const local = S, mine = localStorage.getItem(ACCT_KEY) === uid;
-    if (!cloud.save) return this.useSave(local);
-    const remote = parseSave(cloud.save);
-    if (mine) return this.useSave((remote.at || 0) > (local.at || 0) ? remote : local);
-    if (isEmptySave(local) || sameSave(local, remote)) return this.useSave(remote);
-    this.choice = { local, remote }; this.changed();
+    const local = S, acct = readAcct();
+    // 계정 저장이 없음: 손님 진행이면 계정으로 올리고, 다른 계정 진행이면 새로 시작
+    if (!cloud.save) return this.useSave(acct && acct.uid !== uid ? freshSave() : local, 0);
+    const remote = parseSave(cloud.save), rat = Number(cloud.at) || 0;
+    // 같은 계정: 그 뒤로 다른 기기가 안 썼으면 이 기기 것을 이어 씀, 썼으면 계정 저장
+    if (acct && acct.uid === uid) return this.useSave(acct.at === rat ? local : remote, rat);
+    // 다른 계정의 진행은 절대 가져오지 않음
+    if (acct || isEmptySave(local) || sameSave(local, remote)) return this.useSave(remote, rat);
+    this.choice = { local, remote, at: rat }; this.changed();
     if (typeof openPanel === 'function' && panel !== 'savepick') openPanel('savepick');
   },
-  useSave(s) {
+  useSave(s, base = 0) {
     if (s !== S) { S = s; if (typeof resetRuntime === 'function') { resetRuntime(); panelSig = ''; } }
     this.choice = null; this.synced = true;
-    try { localStorage.setItem(ACCT_KEY, this.user.uid); } catch { /* 저장 불가 */ }
+    writeAcct(this.user.uid, base);
     writeSave(); this.flush();
     if (typeof TR !== 'undefined') TR.start();
     this.changed();
   },
-  pick(which) { if (this.choice) this.useSave(this.choice[which]); },
+  pick(which) { if (this.choice) this.useSave(this.choice[which], this.choice.at || 0); },
   // 다른 기기에 밀려난 뒤 "이 기기에서 계속"
   async retake() { if (!this.user) return; this.kicked = false; for (const off of this.offs) off(); this.offs = []; this.changed(); await this.syncSave(); },
   // writeSave가 부를 때마다 3초에 한 번 올림. 거래 중 저장은 바로 올림.
@@ -242,7 +275,9 @@ const NET = {
   flush() {
     clearTimeout(this.saveT); this.saveT = 0;
     if (!this.synced || this.kicked || !this.user || !this.b) return;
-    this.b.update('users/' + this.user.uid, { save: JSON.stringify(S), at: S.at || Date.now() }).catch(() => {});
+    const uid = this.user.uid, at = S.at || Date.now();
+    // 올라간 뒤 "이 기기 저장 = 계정 저장(at)"으로 표시
+    this.b.update('users/' + uid, { save: JSON.stringify(S), at }).then(() => { if (this.user && this.user.uid === uid && this.synced) writeAcct(uid, at); }, () => {});
   },
 };
 // 서버가 쓰기를 거부했을 때 원인이 보이게

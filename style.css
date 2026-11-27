@@ -319,5 +319,16 @@ button.ghost{background:#2a303c;border:1px solid #535b6a;box-shadow:none}
 @keyframes smin{from{opacity:0;transform:translateY(-14px) scale(.85)}}
 #smsg .sm-row+.sm-row p,#smsg .sm-row:has(+.sm-row) p{font-size:clamp(17px,4.6vw,24px)}
 #smsg .sm-row+.sm-row img,#smsg .sm-row:has(+.sm-row) img{width:52px;height:52px}
-.lv-snap{display:flex;flex-direction:column;gap:4px;margin-bottom:6px}
-.lv-snap small{color:var(--dim);font-weight:600;text-align:center}
+.lv-snap,.lv-spawn{display:flex;flex-direction:column;gap:4px;margin-bottom:6px}
+.lv-snap small,.lv-spawn small{color:var(--dim);font-weight:600;text-align:center}
+
+/* 다른 기기에 밀려남 */
+#kicked{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:20px;background:#0a0618d9;backdrop-filter:blur(3px)}
+#kicked[hidden]{display:none}
+#kicked>div{max-width:340px;display:flex;flex-direction:column;gap:10px;padding:20px;border-radius:20px;background:linear-gradient(#2a1f52,#160f30);border:3px solid var(--cy);text-align:center;box-shadow:0 10px 40px #000c}
+#kicked b{font-size:19px;color:#fff}
+#kicked p{color:var(--dim);font-size:14px;line-height:1.45}
+#kicked button{padding:12px;border-radius:14px;font:inherit;font-weight:800;font-size:16px}
+
+button.snap2{background:linear-gradient(#ff7a5a,#c8202f);color:#fff;font-weight:800;text-shadow:0 1px 0 #5a0010}
+#snap b{white-space:nowrap;font-size:clamp(24px,8vw,56px)}

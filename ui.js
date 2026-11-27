@@ -110,7 +110,7 @@ let panel = null, panelSig = '', sortBy = 'rarity', selecting = false, codeMsg =
 const picked = new Set();
 let fusePick = [];                                   // 퓨즈 머신에 올려 둔 보관함 번호
 const GIFT = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9C9 9 7 2 11 2s5 4 5 7c0-3 1-7 5-7s2 7-5 7z" fill="#ff5fae" stroke="#4a1404" stroke-width="2" stroke-linejoin="round"/><rect x="3" y="9" width="26" height="7" rx="2" fill="#fff0c0" stroke="#4a1404" stroke-width="2"/><rect x="5" y="16" width="22" height="13" rx="2" fill="#ffd05a" stroke="#4a1404" stroke-width="2"/><path d="M13 9h6v20h-6z" fill="#ff5fae" stroke="#4a1404" stroke-width="1.800"/></svg>';
-const TITLES = { live: '이벤트 (관리자)', login: '계정', savepick: '저장 고르기', shop: '럭키블럭 상점', inv: '인벤토리', trade: '거래', code: '코드 입력', speed: '스피드 상점', fuse: '로얄 퓨즈', admin: '어드민 명령', dex: '버그 도감', set: '설정' };
+const TITLES = { live: '이벤트 (관리자)', spawnpick: '라이브 스폰 (관리자)', login: '계정', savepick: '저장 고르기', shop: '럭키블럭 상점', inv: '인벤토리', trade: '거래', code: '코드 입력', speed: '스피드 상점', fuse: '로얄 퓨즈', admin: '어드민 명령', dex: '버그 도감', set: '설정' };
 function openPanel(name) {
   panel = panel === name ? null : name;
   panelSig = ''; selecting = false; picked.clear(); fusePick = []; codeMsg = null;
@@ -133,6 +133,7 @@ function signature() {
   if (panel === 'set') return JSON.stringify([S.sound, NET.state, NET.user, NET.synced, NET.kicked, NET.admin, NET.hasAdmin]);
   if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, !!R.snap, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()])]);
   if (panel === 'login') return JSON.stringify([NET.state, NET.busy, NET.user, loginMsg]);
+  if (panel === 'spawnpick') return String(NET.admin);
   if (panel === 'savepick') return String(!!NET.choice);
   if (panel === 'trade') return JSON.stringify([NET.state, NET.user, NET.conn, NET.synced, NET.kicked, NET.choice && 1, TR.ver, S.inv, S.blocks, S.trade, Math.ceil(TR.confirmLeft() / 1000), Math.ceil(TR.awayLeft() / 1000), TR.out && Math.ceil((TR.out.t + TRADE_REQ_MS - NET.now()) / 1000), tradeAll]);
   return panel;
@@ -233,7 +234,8 @@ function blockRows() {
 }
 // ---------- 관리자 이벤트 탭 ----------
 let liveSent = '';
-const LIVE_NAMES = { fuseluck: '퓨즈 확률 UP', fire: '불 레이저 (불 특성)', ufo: 'UFO 습격 (외계인 특성)', luck2: '서버 행운 2배' };
+const LIVE_NAMES = { fuseluck: '퓨즈 확률 UP', fire: '불 레이저 (불 특성)', ufo: 'UFO 습격 (외계인 특성)', luck2: '서버 행운 2배', storm: '번개 폭풍 (번개 특성 x3)', rainbow: '무지개 유성 (무지개 특성 x4)' };
+async function sendSnapUI(kind) { const e = await NET.sendSnap(kind); toast(e || (kind === 2 ? 'TITAN FORGE SNAP 2! 모두에게 보냈어요' : 'TITAN FORGE SNAP! 모두에게 보냈어요')); if (e) sfx('bad'); refreshPanel(); }
 async function setLive(id, minutes, label) {
   const err = await NET.setEvent(id, minutes);
   if (err) { toast(err); sfx('bad'); return; }
@@ -413,9 +415,13 @@ const BUILD = {
     };
     const out = [h1, f, pv, el('p', 'muted', '전송을 누르면 바로 접속한 모든 플레이어 화면 위에 "대장장이 : 메시지"로 떠요.')];
     if (liveSent) out.push(el('p', 'lv-sent', `보냄: ${liveSent}`));
+    const spawn = el('div', 'lv-spawn');
+    spawn.append(btn('도감에서 골라 스폰하기', () => openPanel('spawnpick'), false, 'go wide'), el('small', '', '고른 캐릭터가 접속한 모든 플레이어 맵(그 사람이 있는 지형)에 하늘에서 떨어져요'));
     const snap = el('div', 'lv-snap');
-    snap.append(btn(R.snap ? '스냅 진행 중...' : '타이탄 포지 스냅 (모두에게)', async () => { const e = await NET.sendSnap(); toast(e || 'TITAN FORGE SNAP! 모두에게 보냈어요'); if (e) sfx('bad'); refreshPanel(); }, !!R.snap, 'sell wide'), el('small', '', '대장장이가 걸어와 망치를 꽂고, 모든 플레이어에게 퓨즈럭, 불, 외계인, 2배럭이 5분 켜져요'));
-    out.push(el('h3', '', '스냅'), snap, el('h3', '', '이벤트'), el('p', 'muted', '시간을 누르면 모든 플레이어에게 바로 켜져요.'));
+    snap.append(
+      btn(R.snap ? '스냅 진행 중...' : '스냅1 · 타이탄 포지 (모두에게)', () => sendSnapUI(1), !!R.snap, 'sell wide'), el('small', '', '대장장이가 걸어와 망치를 꽂아요. 퓨즈럭, 불, 외계인, 2배럭 5분'),
+      btn(R.snap ? '스냅 진행 중...' : '스냅2 · 포위 스냅 (모두에게)', () => sendSnapUI(2), !!R.snap, 'snap2 wide'), el('small', '', '괴물들이 플레이어를 둘러싸고 하늘에서 대장장이가 망치를 찍어요. 이벤트 6개 전부 5분'));
+    out.push(el('h3', '', '라이브 스폰'), spawn, el('h3', '', '스냅'), snap, el('h3', '', '이벤트'), el('p', 'muted', '시간을 누르면 모든 플레이어에게 바로 켜져요.'));
     for (const id of LIVE_IDS) {
       const on = LIVE.events[id] > NET.now(), d = el('div', 'lv-ev' + (on ? ' on' : '')), ic = el('img'), info = el('div', '', LIVE_NAMES[id]), st = el('small', '', '');
       ic.src = iconURL(id); ic.alt = ''; st.id = 'lv-' + id; info.append(st);
@@ -426,6 +432,15 @@ const BUILD = {
       out.push(d);
     }
     out.push(btn('이벤트 전부 끄기', () => setLive(null, 0), !LIVE_IDS.some(id => LIVE.events[id] > NET.now()), 'wide'));
+    return out;
+  },
+  spawnpick() {
+    if (!NET.admin) return [el('p', 'center no', '관리자만 쓸 수 있어요')];
+    const send = d => async () => { const e = await NET.sendSpawn(d.id); toast(e || `${d.name} 스폰! 모두에게 보냈어요`); sfx(e ? 'bad' : 'win'); };
+    const out = [btn('← 이벤트 탭으로', () => openPanel('live'), false, 'ghost wide'), el('p', 'muted', '캐릭터를 누르면 바로 모든 플레이어 맵에 떨어져요 (2분 동안 있어요)')];
+    const group = (title, list) => { const g = el('div', 'grid'); for (const d of list) g.append(card({ id: d.id }, [`초당 ${fmt(d.income)}`], { button: send(d) })); out.push(el('h3', '', title), g); };
+    ZONES.forEach((z, i) => group(`${i + 1}. ${z.name}`, ITEMS.filter(d => d.zone === i)));
+    for (const [kind, title] of [['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터'], ['lucky', 'Celestial 럭키블럭']]) group(title, ITEMS.filter(d => d.kind === kind));
     return out;
   },
   login() {
@@ -584,7 +599,7 @@ const BUILD = {
     ...(NET.user && !NET.admin && nickKey(NET.user.name) === ADMIN_NICK ? [row('관리자 등록', '관리자 계정이에요. 등록하면 오른쪽 위에 이벤트 버튼이 생겨요', btn('이 계정을 관리자로', async () => { const e = await NET.claimAdmin(); toast(e || '관리자가 됐어요! 오른쪽 위 이벤트 버튼을 눌러 보세요'); sfx(e ? 'bad' : 'win'); refreshPanel(); }, false, 'go'))] : []),
     NET.user ? row(`계정: ${NET.user.name}${NET.admin ? ' (관리자)' : ''}`, NET.kicked ? '다른 기기에서 접속 중이라 저장을 멈췄어요' : NET.synced ? '계정에 자동 저장 중 ✓' : NET.choice ? '저장을 골라 주세요' : '계정 저장을 불러오는 중...',
       ...(NET.kicked ? [btn('이 기기에서 계속', () => NET.retake(), false, 'go')] : NET.choice ? [btn('고르기', () => openPanel('savepick'), false, 'go')] : []),
-      btn('로그아웃', async () => { const err = await NET.signOut(); toast(err || '로그아웃했어요. 이 기기에는 계속 저장돼요'); refreshPanel(); }))
+      btn('로그아웃', async () => { const err = await NET.signOut(); toast(err || '로그아웃했어요. 손님으로 새로 시작해요 (진행은 계정에 저장돼 있어요)'); refreshPanel(); }))
       : row('계정', NET.state === 'fail' ? '온라인에 연결하지 못했어요' : '로그인하면 계정에 저장되고 다른 플레이어와 거래할 수 있어요',
         NET.state === 'fail' ? btn('다시 시도', () => { NET.state = 'idle'; NET.load(); refreshPanel(); }) : btn('로그인', () => { loginBack = 'set'; openPanel('login'); }, NET.state !== 'ready', 'go')),
     row('효과음', S.sound ? '켜짐' : '꺼짐', btn(S.sound ? '끄기' : '켜기', () => { S.sound = !S.sound; writeSave(); refreshPanel(); })),
@@ -598,6 +613,8 @@ const BUILD = {
   ],
 };
 for (const b of document.querySelectorAll('#nav button,#tools button')) b.onclick = () => openPanel(b.dataset.panel);
+$('kick-go').onclick = () => NET.retake();
+$('kick-out').onclick = async () => { const err = await NET.signOut(); toast(err || '로그아웃했어요'); };
 $('p-close').onclick = () => { if (panel) openPanel(panel); };
 // 왼쪽 위 계정 버튼: 로그인 전엔 로그인 창, 로그인 뒤엔 설정(계정 칸)
 $('acct').onclick = () => { if (NET.user) openPanel('set'); else { loginBack = null; openPanel('login'); } };
@@ -609,7 +626,8 @@ function refreshAcct() {
   $('acct').classList.toggle('sel', panel === 'login' || (panel === 'set' && !!NET.user));
   $('acct').ariaLabel = NET.user ? `계정: ${name}` : '로그인';
   $('live-btn').hidden = !NET.admin;
-  if (!NET.admin && panel === 'live') openPanel('live');
+  $('kicked').hidden = !NET.kicked;
+  if (!NET.admin && (panel === 'live' || panel === 'spawnpick')) openPanel(panel);
   if (panel === 'live') refreshLiveTimes();
 }
 $('grab').onclick = () => { tryGrab(); cv.focus(); };
@@ -720,7 +738,8 @@ let last = 0, hudT = 0;
 function frame(now) {
   const dt = clamp((now - last) / 1000, 0, 0.05);
   last = now;
-  update(dt); render(dt);
+  if (!NET.kicked) update(dt);
+  render(dt);
   shownCoins += (S.coins - shownCoins) * (1 - Math.exp(-dt * 10));
   if (Math.abs(S.coins - shownCoins) < 0.6) shownCoins = S.coins;
   setText('h-coins', fmt(shownCoins));

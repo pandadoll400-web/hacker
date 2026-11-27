@@ -32,7 +32,7 @@ function label(text, x, y, size, color, back) {
 function render(dt = 0.016) {
   const p = R.player, t = R.time;
   ctx.imageSmoothingQuality = 'high';
-  const target = clamp((R.snap ? R.snap.y - 60 : p.y) - view.h * (!R.snap && p.y >= WORLD.baseTop ? 0.44 : 0.54), -80, Math.max(-80, WORLD.h + BASE_PAD - view.h));
+  const target = clamp((R.snap ? (R.snap.kind === 2 ? R.snap.y : R.snap.y - 60) : p.y) - view.h * (!R.snap && p.y >= WORLD.baseTop ? 0.44 : 0.54), -80, Math.max(-80, WORLD.h + BASE_PAD - view.h));
   R.camY = R.camY === null || Math.abs(target - R.camY) > 900 ? target : R.camY + (target - R.camY) * (1 - Math.exp(-dt * 9));
   const camY = view.camY = R.camY, k = view.dpr * view.scale, vis = (y, m = 90) => y > camY - m && y < camY + view.h + m;
   ctx.setTransform(k, 0, 0, k, 0, 0);

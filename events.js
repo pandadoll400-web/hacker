@@ -6,6 +6,7 @@
 function eventLeft(id) {
   const now = Date.now();
   let left = SNAP_EVENTS.includes(id) && S.snapEnd > now ? S.snapEnd - now : 0;
+  if (SNAP2_EVENTS.includes(id) && S.snap2End > now) left = Math.max(left, S.snap2End - now);
   const live = typeof LIVE !== 'undefined' && LIVE.events[id];
   if (live) left = Math.max(left, live - NET.now());
   for (const e of EVENT_SCHEDULE) {
@@ -48,10 +49,15 @@ const rollTrait = (it, id) => Math.random() * 100 < TRAITS[id].chance && addTrai
 // ---------- 지나다니는 레이저 / UFO ----------
 // 들고 있거나 떨어지는 중인 것은 제외
 const reachable = i => R.items.filter(o => o !== R.player.carry && o.fall <= 0 && zoneAt(o.y) === i);
+// 지나다니며 특성을 붙이는 이벤트: 이벤트 id -> 지나가는 것
+const PASS_IDS = ['fire', 'ufo', 'storm', 'rainbow'];
+const pickTargets = (i, trait, n) => reachable(i).filter(o => !traitsOf(o).includes(trait)).sort(() => Math.random() - 0.5).slice(0, n);
 function newPass(id, i) {
   const dir = Math.random() < 0.5 ? 1 : -1, q = { id, zone: i, dir, x: dir > 0 ? -70 : WORLD.w + 70 };
   if (id === 'fire') q.hit = new Set();
-  else { q.y = zoneTop(i) + 200 + Math.random() * 260; q.beam = 0; q.targets = reachable(i).filter(o => !traitsOf(o).includes('alien')).sort(() => Math.random() - 0.5).slice(0, 5); }
+  else if (id === 'storm') { q.hit = new Set(); q.bolts = []; q.x = dir > 0 ? -110 : WORLD.w + 110; q.y = zoneTop(i) + 44; }
+  else if (id === 'rainbow') { q.targets = pickTargets(i, 'rainbow', 3); q.trail = []; q.booms = []; q.wait = 0; meteorFrom(q); }
+  else { q.y = zoneTop(i) + 200 + Math.random() * 260; q.beam = 0; q.targets = pickTargets(i, 'alien', 5); }
   return q;
 }
 function updateEvents(dt) {
@@ -65,7 +71,7 @@ function updateEvents(dt) {
   if (begun.length) { for (const id of begun) feed(forgeLine(id)); sfx('trait'); }
   if (ended.length) toast(`${ended.join(', ')} 종료`);
   updateMessages();
-  for (const id of ['fire', 'ufo']) {
+  for (const id of PASS_IDS) {
     if (!R.live[id]) { R.passTimers[id] = null; continue; }
     const here = zoneAt(R.player.y);
     const list = R.passTimers[id] || (R.passTimers[id] = ZONES.map((_, i) => (i === here ? 0.6 : 1 + Math.random() * 6)));
@@ -75,7 +81,7 @@ function updateEvents(dt) {
       if (!R.passes.some(q => q.id === id && q.zone === i)) R.passes.push(newPass(id, i));
     });
   }
-  for (const q of R.passes) (q.id === 'fire' ? stepFire : stepUfo)(q, dt);
+  for (const q of R.passes) PASS_STEP[q.id](q, dt);
   R.passes = R.passes.filter(q => !q.done);
 }
 function stepFire(q, dt) {
@@ -84,6 +90,47 @@ function stepFire(q, dt) {
   const lo = Math.min(x0, q.x) - 10, hi = Math.max(x0, q.x) + 10;
   for (const it of reachable(q.zone)) if (it.x > lo && it.x < hi && !q.hit.has(it.uid)) { q.hit.add(it.uid); rollTrait(it, 'fire'); }
   if (q.x < -80 || q.x > WORLD.w + 80) q.done = true;
+}
+// 먹구름: 지나가면서 아래 캐릭터마다 번개를 내리꽂음
+function stepStorm(q, dt) {
+  const x0 = q.x;
+  q.x += q.dir * 110 * dt;
+  const lo = Math.min(x0, q.x) - 12, hi = Math.max(x0, q.x) + 12;
+  for (const it of reachable(q.zone)) if (it.x > lo && it.x < hi && !q.hit.has(it.uid)) {
+    q.hit.add(it.uid);
+    q.bolts.push({ x0: q.x, y0: q.y + 22, x1: it.x, y1: it.y - 8, life: 0.4, seed: Math.random() * 100 });
+    burst(it.x, it.y - 8, '#fff6a0', 12);
+    if (Math.abs(it.y - R.player.y) < 500) { R.shake = Math.max(R.shake, 0.22); sfx('trait'); }
+    rollTrait(it, 'bolt');
+  }
+  for (const b of q.bolts) b.life -= dt;
+  q.bolts = q.bolts.filter(b => b.life > 0);
+  if ((q.x < -120 || q.x > WORLD.w + 120) && !q.bolts.length) q.done = true;
+}
+// 무지개 유성: 하늘에서 대각선으로 떨어져 캐릭터 하나에 닿음 (한 번에 최대 3개, 하나씩)
+function meteorFrom(q) {
+  const it = q.targets[0], tx = it ? it.x : WORLD.w / 2;
+  q.dir = tx > WORLD.w / 2 ? -1 : 1;
+  q.x = tx - q.dir * 260; q.y = zoneTop(q.zone) - 120; q.trail = [];
+}
+function stepRainbow(q, dt) {
+  for (const b of q.booms) b.t += dt;
+  q.booms = q.booms.filter(b => b.t < 0.9);
+  if (q.wait > 0) { q.wait -= dt; if (q.wait <= 0) meteorFrom(q); return; }
+  const gone = o => !R.items.includes(o) || o === R.player.carry || zoneAt(o.y) !== q.zone;
+  while (q.targets.length && gone(q.targets[0])) q.targets.shift();
+  const it = q.targets[0];
+  if (!it) { if (!q.booms.length) q.done = true; q.trail = []; q.x = -999; return; }
+  q.trail.unshift({ x: q.x, y: q.y });
+  if (q.trail.length > 16) q.trail.length = 16;
+  const spot = { x: it.x, y: it.y - 6 };
+  moveTo(q, spot, 560 * dt);
+  if (dist(q, spot) > 4) return;
+  q.booms.push({ x: spot.x, y: spot.y, t: 0 });
+  for (const col of RAINBOW) burst(spot.x, spot.y, col, 5);
+  if (Math.abs(it.y - R.player.y) < 500) R.shake = Math.max(R.shake, 0.3);
+  rollTrait(it, 'rainbow');
+  q.targets.shift(); q.trail = []; q.x = -999; q.wait = 0.7;
 }
 function stepUfo(q, dt) {
   const gone = o => !R.items.includes(o) || o === R.player.carry || zoneAt(o.y) !== q.zone;
@@ -101,6 +148,9 @@ function stepUfo(q, dt) {
   if (q.beam >= 0.9) { rollTrait(it, 'alien'); q.targets.shift(); q.beam = 0; }
 }
 
+const PASS_STEP = { fire: stepFire, ufo: stepUfo, storm: stepStorm, rainbow: stepRainbow };
+const RAINBOW = ['#ff4a5a', '#ff9a2e', '#ffe14a', '#5dff7a', '#48b8ff', '#a26bff'];
+
 // "Forge가 2배럭을 활성화 했다!" (받침이 있으면 을, 없으면 를)
 const josa = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 === 0 ? '를' : '을'); };
 const forgeLine = id => `Forge가 ${josa(EVENTS[id].short)} 활성화 했다!`;
@@ -111,7 +161,16 @@ const forgeLine = id => `Forge가 ${josa(EVENTS[id].short)} 활성화 했다!`;
 const SNAP_T = { walk: 5, hit: 5.45, show: 5.6, end: 6.6 };
 const snapFrom = () => ({ x: WORLD.w / 2, y: zoneTop(1) + WORLD.zoneH * 0.45 });
 const snapTo = () => ({ x: WORLD.w / 2, y: zoneTop(0) + WORLD.zoneH * 0.5 });
-function startSnap() {
+// 스냅2(포위 스냅): 0~1.8초 지형 주인들이 뛰어와 플레이어를 둘러쌈 / 2.1~3.3초 하늘에서 대장장이가 떨어짐
+// 3.3초 망치를 찍음(괴물들이 튕겨 나감) / 3.5~4.6초 해골 + TITAN FORGE SNAP 2 / 5초 이벤트 6개 5분
+const SNAP2_T = { gather: 1.8, fall: 2.1, hit: 3.3, show: 3.5, end: 5 };
+function startSnap(kind = 1) {
+  if (kind === 2) {
+    const p = R.player, side = p.x > WORLD.w / 2 ? -1 : 1;
+    R.snap = { kind: 2, t: 0, x: p.x, y: p.y, side, lx: p.x + side * 74, ly: p.y + 4, hit: false, shown: false, walk: 0 };
+    R.hammer = null; sfx('abuse');
+    return;
+  }
   const a = snapFrom();
   R.snap = { t: 0, x: a.x, y: a.y, walk: 0, hit: false, shown: false };
   R.hammer = null; sfx('abuse');
@@ -120,6 +179,7 @@ function updateSnap(dt) {
   const q = R.snap;
   if (!q) return;
   q.t += dt;
+  if (q.kind === 2) { updateSnap2(q); return; }
   const a = snapFrom(), b = snapTo(), k = Math.min(1, q.t / SNAP_T.walk);
   q.x = a.x + (b.x - a.x) * k; q.y = a.y + (b.y - a.y) * k;
   if (k < 1) { q.walk += dt * 9; if (Math.random() < dt * 8) dust(q.x + (Math.random() - 0.5) * 30, q.y, 'none'); }
@@ -139,14 +199,69 @@ function updateSnap(dt) {
     writeSave();
   }
 }
+function updateSnap2(q) {
+  if (!q.hit && q.t >= SNAP2_T.hit) {
+    q.hit = true; R.hammer = { x: q.lx - q.side * 34, y: q.ly + 8 };
+    const h = R.hammer;
+    burst(h.x, h.y, '#ffb84a', 40); burst(h.x, h.y, '#fff1c9', 26); burst(h.x, h.y, '#8a6a4a', 20); burst(q.x, q.y, '#ff5a4a', 18);
+    R.shake = 1.2; sfx('caught'); sfx('abuse');
+  }
+  if (!q.shown && q.t >= SNAP2_T.show) { q.shown = true; showSnapTitle('TITAN FORGE SNAP 2'); }
+  if (q.t >= SNAP2_T.end) {
+    R.snap = null; R.effects.snap = 0;
+    $('snap').hidden = true; $('snap').classList.remove('show');
+    burst(q.lx, q.ly - 50, '#ffd23f', 30);
+    S.snap2End = Date.now() + BALANCE.snapMinutes * 60000;
+    for (const id of SNAP2_EVENTS) if (R.live[id]) feed(forgeLine(id));
+    writeSave();
+  }
+}
+// 둘러싼 괴물 위치: 멀리서 뛰어와 원을 만들고, 망치가 찍히면 빙글빙글 튕겨 나감
+function snapMob(q, i) {
+  const a = -Math.PI / 2 + (i + 0.5) * TAU / ZONES.length;
+  let r, spin = 0, alpha = 1;
+  if (q.t < SNAP2_T.gather) { const u = q.t / SNAP2_T.gather; r = 560 - (560 - 138) * (1 - (1 - u) * (1 - u)); }
+  else if (q.t < SNAP2_T.hit) r = 138;
+  else { const v = Math.min(1, (q.t - SNAP2_T.hit) / 0.9); r = 138 + v * 520; spin = v * 9; alpha = 1 - v; }
+  return { x: q.x + Math.cos(a) * r, y: q.y + Math.sin(a) * r * 0.78, face: Math.cos(a) > 0 ? -1 : 1, spin, alpha };
+}
+function drawSnap2(c, p, t, q) {
+  const mobs = ZONES.map((_, i) => ({ i, ...snapMob(q, i) })).filter(m => m.alpha > 0.02).sort((a, b) => a.y - b.y);
+  const gather = q.t < SNAP2_T.gather, hit = q.t >= SNAP2_T.hit;
+  for (const m of mobs) {
+    const art = OWNER_ART[m.i], run = gather ? Math.sin(t * 17 + m.i) : 0, mood = gather ? 'chase' : 'alert';
+    const hop = hit ? 0 : gather ? Math.abs(run) * 6 : Math.abs(Math.sin(t * 9 + m.i * 0.9)) * 16;
+    c.globalAlpha = m.alpha;
+    if (!hit) shadow(c, m.x, m.y + 34, 30, 0.55);
+    p.move(m.x, m.y - hop, () => { art.body(p, run, mood, t); art.head(p, mood, t); }, hit ? m.spin * m.face : m.face * 0.06, 0.92);
+    if (!gather && !hit) label('!', m.x, m.y - 84 - hop, 30, '#ff3b5c');
+    c.globalAlpha = 1;
+  }
+  // 하늘에서 대장장이가 떨어짐
+  if (q.t < SNAP2_T.fall) return;
+  const f = Math.min(1, (q.t - SNAP2_T.fall) / (SNAP2_T.hit - SNAP2_T.fall)), y = q.ly - 820 * (1 - f * f);
+  if (!hit) { shadow(c, q.lx, q.ly + 4, 12 + f * 34, 0.25 + f * 0.45); glow(c, q.lx, y - 60, 70, '#ffb84a', 0.35); if (!calmMotion) for (let k = 1; k < 5; k++) { c.globalAlpha = 0.16; c.fillStyle = '#fff3c0'; c.fillRect(q.lx - 22 + k * 8, y - 160 - k * 60, 4, 70); } c.globalAlpha = 1; }
+  else shadow(c, q.lx, q.ly + 4, 40, 0.6);
+  // 떨어지는 동안 망치를 머리 위로, 땅에 닿기 직전 내리찍기
+  const sw = Math.max(0, (f - 0.75) / 0.25);
+  const ang = 0.2 + sw * (Math.PI - 0.2), hx = 14 + sw * 16, hy = -104 + sw * 70;
+  c.save(); c.translate(q.lx, y); if (q.side > 0) c.scale(-1, 1);
+  p.move(0, 0, () => {
+    smithBodyArt(p, hit ? 0 : t * 4);
+    if (!q.hit) p.move(hx, hy, () => hammerArt(p), ang, 1);
+    p.move(hx, hy, () => p.circ(0, 0, 7, '#f5bd8c', 2.2), 0, 1);
+  }, 0, 1.15);
+  c.restore();
+  label('대장장이 Forge', q.lx, y + 28, 14, '#fff3c0', '#3a1c08e6');
+}
 // 바닥 충격파 + 대장장이 + 망치
 function drawSnap(c, p, t) {
-  const h = R.hammer, q = R.snap;
-  if (h && (q || S.snapEnd > Date.now())) {
-    if (q && q.t < SNAP_T.hit + 0.8 && !calmMotion) {
-      const f = (q.t - SNAP_T.hit) / 0.8;
+  const h = R.hammer, q = R.snap, hitT = q && q.kind === 2 ? SNAP2_T.hit : SNAP_T.hit, big = q && q.kind === 2 ? 1.6 : 1;
+  if (h && (q || S.snapEnd > Date.now() || S.snap2End > Date.now())) {
+    if (q && q.t < hitT + 0.8 && !calmMotion) {
+      const f = (q.t - hitT) / 0.8;
       c.save(); c.translate(h.x, h.y); c.scale(1, 0.4); c.globalAlpha = 1 - f; c.lineWidth = 10 * (1 - f) + 2; c.strokeStyle = '#ffd23f';
-      c.beginPath(); c.arc(0, 0, 30 + f * 220, 0, TAU); c.stroke(); c.restore(); c.globalAlpha = 1;
+      c.beginPath(); c.arc(0, 0, 30 + f * 220 * big, 0, TAU); c.stroke(); c.restore(); c.globalAlpha = 1;
     }
     glow(c, h.x, h.y, 50, '#ff8a2e', 0.45 + Math.sin(t * 4) * 0.12, 20);
     c.save(); c.translate(h.x, h.y); c.scale(1, 0.38); c.lineWidth = 3; c.strokeStyle = '#3a2410';
@@ -155,6 +270,7 @@ function drawSnap(c, p, t) {
     p.move(h.x, h.y + 4, () => hammerArt(p), Math.PI, 1.05);   // 머리가 바닥에 박힘
   }
   if (!q) return;
+  if (q.kind === 2) { drawSnap2(c, p, t, q); return; }
   let ang = -0.55, hx = 22, hy = -60;
   if (q.t >= SNAP_T.walk) {
     const u = Math.min(1, (q.t - SNAP_T.walk) / (SNAP_T.hit - SNAP_T.walk));
@@ -188,10 +304,10 @@ function smithBodyArt(p, walk) {
   p.move(0, -90, () => smithArt(p), 0, 0.72);
 }
 // 해골 + TITAN FORGE SNAP (1초)
-function showSnapTitle() {
+function showSnapTitle(text = 'TITAN FORGE SNAP') {
   const box = $('snap'), img = el('img');
   img.src = iconURL('skull'); img.alt = '';
-  box.replaceChildren(img, el('b', '', 'TITAN FORGE SNAP'));
+  box.replaceChildren(img, el('b', '', text));
   box.hidden = false; box.classList.remove('show'); void box.offsetWidth; box.classList.add('show');
 }
 function skullArt(p) {
@@ -261,6 +377,23 @@ const ICON_ART = {
   fuseluck(p) { p.move(-6, 31, () => royalFuseArt(p), 0, 0.3); p.move(18, 12, () => cloverArt(p), 0.15, 0.6); },
   fire(p) { p.move(0, -12, () => droneArt(p), 0, 0.8); p.poly([-4, 2, 4, 2, 9, 33, -9, 33], '#ff5a22', 0); p.poly([-1.8, 2, 1.8, 2, 4, 33, -4, 33], '#fff3a0', 0); flameArt(p, -14, 32, 9, 1); flameArt(p, 14, 32, 9, 2); },
   ufo(p) { p.poly([-12, 0, 12, 0, 24, 33, -24, 33], '#a8ff7a', 0); p.move(0, -4, () => ufoArt(p), 0, 0.95); },
+  storm(p) {
+    glow(p.c, 0, 10, 34, '#ffe14a', 0.45);
+    p.move(4, 22, () => boltArt(p), 0.12, 0.9);
+    p.move(0, -14, () => cloudArt(p), 0, 0.95);
+  },
+  rainbow(p) {
+    for (let k = 0; k < 6; k++) { const o = (k - 2.5) * 4.2; p.line([-34 + o, -22 - o, 4 + o * 0.3, 16 - o * 0.3], INK, 7.4); }
+    for (let k = 0; k < 6; k++) { const o = (k - 2.5) * 4.2; p.line([-34 + o, -22 - o, 4 + o * 0.3, 16 - o * 0.3], RAINBOW[k], 4.2); }
+    glow(p.c, 10, 20, 26, '#ffffff', 0.8); star(p.c, 10, 20, 15, '#fffbe0'); star(p.c, 10, 20, 8, '#ffffff');
+  },
+  t_bolt(p) { glow(p.c, 0, 0, 30, '#ffe14a', 0.5); p.move(0, 0, () => boltArt(p), 0.08, 1.25); p.eyes(-1, -4, 6, 2.6); p.grin(-1, 3, 3); },
+  t_rainbow(p) {
+    arc(p, 0, 16, 19, Math.PI, TAU, INK, 29);
+    for (let k = 0; k < 6; k++) arc(p, 0, 16, 30 - k * 4, Math.PI + 0.02, TAU - 0.02, RAINBOW[k], 4.3);
+    for (const s of [-1, 1]) { p.circ(s * 22, 18, 8, '#ffffff', 2); p.circ(s * 14, 21, 7, '#ffffff', 2); p.circ(s * 28, 21, 6, '#ffffff', 2); }
+    p.eyes(0, 6, 6, 2.4); p.grin(0, 12, 3);
+  },
   t_fire(p) { flameArt(p, 0, 19, 27, 0.5); p.eyes(0, 8, 7, 3); p.grin(0, 13, 4); },
   t_alien(p) {
     for (const s of [-1, 1]) { p.line([s * 8, -18, s * 14, -29], '#3a8a2a', 3); p.circ(s * 14, -29, 4, '#b8ff9a', 1.8); }
@@ -269,6 +402,16 @@ const ICON_ART = {
     arc(p, 0, 12, 5, 0.3, 2.8, INK, 2); p.gloss(-9, -17, 5, 2.4);
   },
 };
+// 번개 모양 (가운데가 0,0, 높이 약 60)
+function boltArt(p) { p.poly([5, -30, -13, 3, -2, 3, -8, 30, 14, -6, 3, -6, 11, -30], '#ffe14a', 2.6); p.poly([4, -24, -7, 1, 0, 1], '#fffbe0', 0); }
+// 먹구름 (가운데가 0,0, 폭 약 90)
+function cloudArt(p, col = '#6a6a8e') {
+  const puffs = [[-28, 6, 17], [-10, -6, 22], [14, -9, 21], [32, 5, 16], [2, 9, 18]];
+  for (const [x, y, r] of puffs) p.circ(x, y, r + 2.6, INK, 0);
+  for (const [x, y, r] of puffs) p.circ(x, y, r, col, 0);
+  for (const [x, y, r] of puffs.slice(1, 3)) p.circ(x - r * 0.25, y - r * 0.3, r * 0.45, shade(col, 0.35), 0);
+  p.rect(-30, 10, 60, 10, shade(col, -0.25), 5, 0);
+}
 const iconCache = {}, iconURLs = {};
 const icon = id => iconCache[id] || (iconCache[id] = finish(layer(192, 192, c => { c.translate(96, 96); c.scale(2.5, 2.5); ICON_ART[id](mkPen(c)); }), 5));
 const iconURL = id => iconURLs[id] || (iconURLs[id] = icon(id).toDataURL());
@@ -283,6 +426,26 @@ function drawTraits(c, p, it, x, y, size, t) {
     for (let k = 0; k < 5; k++) { const f = (t * 0.9 + k * 0.37) % 1; c.globalAlpha = 1 - f; flameArt(p, x + (k - 2) * r * 0.46 + Math.sin(t * 5 + k * 2) * 3, y + r * 0.95 - f * r * 1.1, size * (0.17 - f * 0.08), t * 8 + k); }
     c.globalAlpha = 1;
   }
+  if (list.includes('bolt')) {
+    glow(c, x, y, r * 1.45, '#ffe14a', 0.26 + (Math.floor(t * 10) % 3 === 0 ? 0.16 : 0));
+    c.save(); c.lineWidth = 2.6; c.strokeStyle = '#fff6a0'; c.lineJoin = 'round';
+    for (let k = 0; k < 3; k++) {
+      const ph = Math.floor(t * 11 + k * 7);
+      if (ph % 3 === 0) continue;
+      const a = (ph * 2.39 + k * 2.1) % TAU;
+      c.beginPath(); c.moveTo(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62);
+      for (let s = 1; s <= 3; s++) { const rr = r * (0.62 + s * 0.2), aa = a + (((ph * 7 + s * 13) % 10) / 10 - 0.5) * 0.6; c.lineTo(x + Math.cos(aa) * rr, y + Math.sin(aa) * rr); }
+      c.stroke();
+    }
+    c.restore();
+  }
+  if (list.includes('rainbow')) {
+    c.save(); c.translate(x, y + r * 0.85); c.scale(1, 0.32); c.lineWidth = 4;
+    for (let k = 0; k < 6; k++) { const a0 = t * 2.2 + k * TAU / 6; c.strokeStyle = RAINBOW[k]; c.beginPath(); c.arc(0, 0, r * 1.05, a0, a0 + TAU / 6 * 0.85); c.stroke(); }
+    c.restore();
+    const a = t * 1.6;
+    star(c, x + Math.cos(a) * r * 0.95, y - r * 0.5 + Math.sin(a * 2) * 5, 5, RAINBOW[Math.floor(t * 4) % 6]);
+  }
   if (list.includes('alien')) {
     glow(c, x, y, r * 1.5, '#7dff5a', 0.28 + Math.sin(t * 4) * 0.08);
     c.save(); c.translate(x, y); c.lineWidth = 2; c.strokeStyle = '#b8ff9a';
@@ -293,6 +456,8 @@ function drawTraits(c, p, it, x, y, size, t) {
   }
 }
 function drawPass(c, p, q, t) {
+  if (q.id === 'storm') { drawStorm(c, p, q, t); return; }
+  if (q.id === 'rainbow') { drawMeteor(c, p, q, t); return; }
   if (q.id === 'fire') {
     const top = zoneTop(q.zone), y0 = top + 26, y1 = top + WORLD.zoneH - 14, k = 1 + Math.sin(t * 34) * 0.15;
     c.globalAlpha = 0.28; c.fillStyle = '#ff5a22'; c.fillRect(q.x - 15 * k, y0, 30 * k, y1 - y0); c.globalAlpha = 0.6; c.fillRect(q.x - 7 * k, y0, 14 * k, y1 - y0); c.globalAlpha = 1; c.fillStyle = '#fff3a0'; c.fillRect(q.x - 2.6, y0, 5.2, y1 - y0);
@@ -314,6 +479,46 @@ function drawPass(c, p, q, t) {
   glow(c, q.x, y, 58, '#7dff5a', 0.5);
   c.save(); c.translate(q.x, y); c.rotate(Math.sin(t * 3) * 0.08); c.scale(1.35, 1.35); baked('ufo', -40, -32, 80, 52, ufoArt); c.restore();
 }
+// 지그재그 번개 줄기 (seed로 모양 고정)
+function zigzag(c, b, w, color) {
+  const n = 7, dx = b.x1 - b.x0, dy = b.y1 - b.y0;
+  c.beginPath(); c.moveTo(b.x0, b.y0);
+  for (let k = 1; k < n; k++) { const f = k / n, j = (Math.sin(b.seed * 13.7 + k * 91.3) * 0.5) * 34; c.lineTo(b.x0 + dx * f + j, b.y0 + dy * f); }
+  c.lineTo(b.x1, b.y1); c.lineWidth = w; c.strokeStyle = color; c.stroke();
+}
+function drawStorm(c, p, q, t) {
+  const y = q.y + Math.sin(t * 3) * 3, top = zoneTop(q.zone);
+  // 빗줄기
+  if (!calmMotion) { c.globalAlpha = 0.35; c.strokeStyle = '#b8c8ff'; c.lineWidth = 2; for (let n = 0; n < 9; n++) { const f = (t * 2.2 + n / 9) % 1, x = q.x - 44 + n * 11; c.beginPath(); c.moveTo(x, y + 26 + f * 90); c.lineTo(x - 5, y + 40 + f * 90); c.stroke(); } c.globalAlpha = 1; }
+  for (const b of q.bolts) {
+    const a = Math.min(1, b.life / 0.25);
+    c.save(); c.lineJoin = c.lineCap = 'round'; c.globalAlpha = a;
+    glow(c, b.x1, b.y1, 60, '#ffe14a', 0.8 * a);
+    zigzag(c, b, 12, '#ffe14a55'); zigzag(c, b, 6, '#ffe14a'); zigzag(c, b, 2.4, '#ffffff');
+    c.restore();
+    if (b.life > 0.3) { c.globalAlpha = 0.18; c.fillStyle = '#fffbe0'; c.fillRect(0, top, WORLD.w, WORLD.zoneH); c.globalAlpha = 1; }
+  }
+  glow(c, q.x, y, 70, '#3a3a6a', 0.5);
+  c.save(); c.translate(q.x, y); c.scale(1.5, 1.5); baked('cloud', -50, -36, 100, 62, cloudArt); c.restore();
+  if (Math.floor(t * 5) % 3 === 0) glow(c, q.x, y, 40, '#ffe14a', 0.35);
+}
+function drawMeteor(c, p, q, t) {
+  for (const b of q.booms) {
+    const f = b.t / 0.9;
+    c.save(); c.translate(b.x, b.y); c.scale(1, 0.5); c.globalAlpha = 1 - f;
+    RAINBOW.forEach((col, k) => { c.lineWidth = 5; c.strokeStyle = col; c.beginPath(); c.arc(0, 0, 18 + f * 120 - k * 6, 0, TAU); c.stroke(); });
+    c.restore(); c.globalAlpha = 1;
+  }
+  if (q.x < -500 || !q.trail.length) return;
+  c.save(); c.lineCap = 'round';
+  for (let k = 0; k < 6; k++) {
+    const o = (k - 2.5) * 4.4;
+    c.beginPath(); q.trail.forEach((s, n) => (n ? c.lineTo(s.x + o * 0.7, s.y - o * 0.7) : c.moveTo(s.x + o * 0.7, s.y - o * 0.7)));
+    c.globalAlpha = 0.85; c.lineWidth = 5; c.strokeStyle = RAINBOW[k]; c.stroke();
+  }
+  c.restore(); c.globalAlpha = 1;
+  glow(c, q.x, q.y, 40, '#ffffff', 0.9); star(c, q.x, q.y, 16 + Math.sin(t * 20) * 2, '#fffbe0'); star(c, q.x, q.y, 8, '#ffffff');
+}
 // 퓨즈 머신 위 주황색 네잎클로버
 function drawLuckClover(c, t) {
   if (!eventOn('fuseluck')) return;
@@ -323,3 +528,5 @@ function drawLuckClover(c, t) {
   if (!calmMotion) for (let n = 0; n < 4; n++) { const a = t * 1.3 + n * TAU / 4; star(c, x + Math.cos(a) * 42, y + Math.sin(a) * 26, 4 + Math.sin(t * 6 + n) * 2, '#ffe9a0'); }
   label('UP', x + 36, y + 18, 16, '#fff3c0');
 }
+// 받침이 있으면 이, 없으면 가
+const iga = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 === 0 ? '가' : '이'); };

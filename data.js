@@ -136,6 +136,8 @@ const ITEM_BY_ID = Object.fromEntries(ITEMS.map(d => [d.id, d]));
 const TRAITS = {
   fire:  { name: '불',     mul: 2.5, chance: 15, color: '#ff8a3a' },
   alien: { name: '외계인', mul: 2,   chance: 20, color: '#8dff6a' },
+  bolt:    { name: '번개',   mul: 3,   chance: 18, color: '#ffe14a' },
+  rainbow: { name: '무지개', mul: 4,   chance: 25, color: '#ff7ad9' },
 };
 // short: 아래 알림 줄에 쓰는 짧은 이름 ("Forge가 2배럭을 활성화 했다!")
 const EVENTS = {
@@ -143,9 +145,13 @@ const EVENTS = {
   fire:     { name: '불 레이저',     short: '불' },
   ufo:      { name: 'UFO 습격',      short: '외계인' },
   luck2:    { name: '서버 행운 2배', short: '2배럭' },   // 희귀, 영웅, 비밀이 지형에 나올 확률 2배
+  storm:    { name: '번개 폭풍',     short: '번개' },    // 먹구름이 지나가며 번개 -> 번개 특성
+  rainbow:  { name: '무지개 유성',   short: '무지개' },  // 무지개 유성이 떨어짐 -> 무지개 특성
 };
 // 타이탄 포지 스냅을 하면 켜지는 이벤트
 const SNAP_EVENTS = ['fuseluck', 'fire', 'ufo', 'luck2'];
+// 스냅2(포위 스냅)를 하면 켜지는 이벤트
+const SNAP2_EVENTS = [...SNAP_EVENTS, 'storm', 'rainbow'];
 const LUCK2_RARITIES = ['rare', 'epic', 'secret'];
 // 이벤트 예약. 적어 둔 시각(한국 시간 +09:00)에 저절로 켜지고 minutes분 뒤에 꺼짐. 같은 시각에 여러 개도 가능
 // 예: { id: 'fire', start: '2026-12-01T20:00+09:00', minutes: 30 },
@@ -205,7 +211,7 @@ const COMMANDS = [
 // 코드: 한 번씩만 사용 가능. 대소문자 구분 없음.
 // 파일을 열면 누구나 볼 수 있으니, 온라인으로 바꿀 때는 서버에서 검사해야 합니다.
 // 기간이 끝난 코드: 입력하면 sold out! (대소문자, 띄어쓰기 상관없음)
-const SOLD_OUT_CODES = ['FIRSTCODE777', 'SUNSUNSUN333', 'FORGE0620'];
+const SOLD_OUT_CODES = ['FIRSTCODE777', 'SUNSUNSUN333', 'FORGE0620', 'FRIENDFORGE', 'FORGEFORGE', 'TOOBADFORME'];
 const CODES = {
   '서버오픈': { coins: 100, ap: 10 },
   'ADMIN':    { coins: 0,   ap: 20 },

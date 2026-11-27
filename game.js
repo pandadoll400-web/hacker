@@ -123,6 +123,15 @@ function rerollItems() {
   R.items = R.items.filter(o => o === R.player.carry || o.away || o.left);
   ZONES.forEach((_, i) => refill(i, 0.5));
 }
+// 관리자 라이브 스폰: 플레이어가 있는 지형(기지면 1지형)에 하늘에서 떨어짐, 2분 동안 있음
+function liveSpawn(id) {
+  if (!Object.hasOwn(ITEM_BY_ID, id) || !R.player) return null;
+  const it = spawnItem(Math.max(0, zoneAt(R.player.y)), id, 0.9, true);
+  it.life = 120;
+  burst(it.x, it.y - 80, '#ffe14a', 24); burst(it.x, it.y - 80, rarOf(it).color, 18);
+  feed(`Forge가 ${josa(defOf(it).name)} 스폰했다!`); toast(`라이브 스폰! ${iga(defOf(it).name)} ${ZONES[it.zone].name}에 떨어졌어요`); sfx('trait');
+  return it;
+}
 function removeItem(it) { R.items = R.items.filter(o => o !== it); }
 function sendHome(it) {
   Object.assign(it, { x: it.home.x, y: it.home.y, away: false, left: false, born: R.time, life: itemLife() });
