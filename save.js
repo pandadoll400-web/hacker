@@ -1,0 +1,59 @@
+'use strict';
+// 저장 입출력: 이 기기(localStorage)에 쓰고, 로그인하면 net.js가 계정에도 올림
+const SAVE_KEY = 'bug-thief-admin';
+const SAVE_VERSION = 2;
+
+function freshSave() {
+  return { v: SAVE_VERSION, coins: 0, ap: BALANCE.startAp, steals: 0, speedLv: 0, pen: [], inv: [], dex: {}, codes: [], fuse: null, sound: true, snapEnd: 0, blocks: {}, at: 0, trade: null };
+}
+const num = (v, max = 1e15) => (Number.isFinite(v) && v > 0 ? Math.min(v, max) : 0);
+const cleanItem = it => {
+  if (!it || !Object.hasOwn(ITEM_BY_ID, it.id)) return null;
+  const out = { id: it.id, gold: !!it.gold }, traits = Object.keys(TRAITS).filter(k => Array.isArray(it.traits) && it.traits.includes(k));
+  if (traits.length) out.traits = traits;
+  return out;
+};
+const cleanList = (a, max) => (Array.isArray(a) ? a.map(cleanItem).filter(Boolean).slice(0, max) : []);
+
+const TRADE_SLOTS = 9;
+const cleanBlocks = b => { const o = {}; for (const id of Object.keys(LUCKY_BLOCKS)) { const n = Math.floor(num(b && b[id], 9999)); if (n) o[id] = n; } return o; };
+
+function parseSave(raw) {
+  const s = freshSave();
+  if (!raw) return s;
+  let d;
+  try { d = JSON.parse(raw); } catch { d = null; }
+  if (!d || (d.v !== 1 && d.v !== SAVE_VERSION)) {
+    try { localStorage.setItem(SAVE_KEY + '-broken', raw); } catch { /* 저장 불가 환경 */ }
+    return s;
+  }
+  s.coins = num(d.coins); s.ap = Math.floor(num(d.ap)); s.steals = Math.floor(num(d.steals));
+  s.speedLv = Math.floor(num(d.speedLv, BALANCE.maxSpeedLv));
+  s.pen = cleanList(d.pen, BALANCE.penSlots);
+  s.inv = cleanList(d.inv, BALANCE.invSlots);
+  const pending = cleanItem(d.pending);              // 버전 1에서 옮겨 오는 물건
+  if (d.v === 1 && pending) s.inv.push(pending);
+  for (const it of ITEMS) { const n = Math.floor(num(d.dex && d.dex[it.id])); if (n) s.dex[it.id] = n; }
+  if (Array.isArray(d.codes)) s.codes = d.codes.filter(c => Object.hasOwn(CODES, c));
+  if (d.fuse && typeof d.fuse.id === 'string' && Object.hasOwn(ITEM_BY_ID, d.fuse.id)) {
+    // 시계가 뒤로 돌아가도 최대 1시간 30분까지만 기다림
+    s.fuse = { end: num(d.fuse.end, Date.now() + BALANCE.fuseMs) || Date.now() + BALANCE.fuseMs, id: d.fuse.id, gold: d.fuse.gold === true, luck: d.fuse.luck === true, bonus: typeof d.fuse.bonus === 'string' && Object.hasOwn(ITEM_BY_ID, d.fuse.bonus) ? d.fuse.bonus : null, mats: cleanList(d.fuse.mats, BALANCE.fuseSlots) };
+  }
+  s.sound = d.sound !== false;
+  s.blocks = cleanBlocks(d.blocks);
+  // 진행 중 거래에 맡겨 둔 물건 (거래가 끝나면 돌려받거나 상대 것을 받음)
+  if (d.trade && typeof d.trade.id === "string" && /^[\w-]{4,40}$/.test(d.trade.id)) s.trade = { id: d.trade.id, items: cleanList(d.trade.items, TRADE_SLOTS), blocks: cleanBlocks(d.trade.blocks) };
+  s.at = num(d.at, 1e14);
+  s.snapEnd = Math.min(num(d.snapEnd), Date.now() + BALANCE.snapMinutes * 60000);
+  return s;
+}
+function loadSave() {
+  try { return parseSave(localStorage.getItem(SAVE_KEY)); } catch { return freshSave(); }
+}
+// now: 거래처럼 바로 계정에 올려야 하는 저장
+function writeSave(now) {
+  S.at = Date.now();
+  if (typeof NET !== "undefined") NET.mark(now === true);
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); return true; } catch { return false; }
+}
+let S = loadSave();

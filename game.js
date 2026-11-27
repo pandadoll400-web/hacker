@@ -1,0 +1,513 @@
+'use strict';
+// ---------- 좌표 / 지형 ----------
+const TILE_W = 75, TILE_H = 80;                       // 보이드 발판
+const PEN = { x: 36, y: WORLD.baseTop + 232, w: 528, h: 150 };
+const SHOP = { x: 474, y: WORLD.baseTop + 128, w: 130, h: 150 };  // y는 건물 바닥
+const FUSE = { x: 112, y: WORLD.baseTop + 128, w: 160, h: 160 };
+const BUILDINGS = { speed: SHOP, fuse: FUSE };
+const SPAWN = { x: 300, y: WORLD.baseTop + 180 };
+const zoneTop = i => WORLD.baseTop - WORLD.zoneH * (i + 1);
+const zoneBottom = i => WORLD.baseTop - WORLD.zoneH * i;
+const zoneAt = y => (y >= WORLD.baseTop ? -1 : Math.min(ZONES.length - 1, Math.floor((WORLD.baseTop - y) / WORLD.zoneH)));
+const bedOf = i => ({ x: WORLD.w / 2, y: zoneTop(i) + 220 });
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+// 숫자 표기: 999, 5.8k, 5.2m, 1.2b, 3.4t, 2.5Qa (소수점 한 자리까지, 버림)
+const NUM_UNITS = [['Qa', 1e15], ['t', 1e12], ['b', 1e9], ['m', 1e6], ['k', 1e3]];
+const fmt = n => {
+  for (const [u, v] of NUM_UNITS) if (n >= v) { const x = n / v; return (x >= 100 ? Math.floor(x) : Math.floor(x * 10 + 1e-9) / 10) + u; }
+  return String(Math.floor(n));
+};
+function seeded(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// 모래 웅덩이, 나무, 용암 위치 (항상 같은 자리). 사이 간격 75 이상이라 항상 지나갈 수 있음
+const FEATURES = ZONES.map((z, i) => {
+  if (z.terrain === 'core') return [[95, 0, 350, 0], [352, 250, 600, 1.2], [462, 0, 350, 2.4], [566, 250, 600, 0.6]].map(([y, x0, x1, ph]) => ({ y: zoneTop(i) + y, x0, x1, ph }));   // 레이저
+  const cfg = { sand: [5, 46, 66], trees: [9, 24, 32], lava: [6, 34, 50] }[z.terrain];
+  if (!cfg) return [];
+  const rnd = seeded(140 + i), out = [];
+  for (let tries = 0; out.length < cfg[0] && tries < 1500; tries++) {
+    const r = cfg[1] + rnd() * (cfg[2] - cfg[1]);
+    const f = { x: r + 14 + rnd() * (WORLD.w - 2 * r - 28), y: zoneTop(i) + r + 60 + rnd() * (WORLD.zoneH - 2 * r - 170), r };
+    if (dist(f, bedOf(i)) < r + 100 || out.some(o => dist(o, f) < o.r + r + 75)) continue;
+    out.push(f);
+  }
+  return out;
+});
+
+// 레이저 상태: on(맞으면 기절), warn(곧 켜짐), off. 한쪽은 항상 비어 있어 돌아갈 수 있음
+function laserState(f) {
+  const len = BALANCE.laserOn + BALANCE.laserOff, t = (R.time + f.ph) % len;
+  return t < BALANCE.laserOn ? 'on' : t > len - BALANCE.laserWarn ? 'warn' : 'off';
+}
+
+// ---------- 실행 중 상태 ----------
+const R = {
+  time: 0, shake: 0, saveTimer: 0, rainTimer: 0, coinTimer: 0, stepTimer: 0,
+  effects: {}, rainZone: 0, items: [], floaters: [], particles: [], passes: [], passTimers: {}, live: {}, tiles: new Map(),
+  snap: null, hammer: null, opening: null, input: { x: 0, y: 0 }, player: null, owners: [], nearest: null, nearBuild: null, fuseSaid: false, seq: 0, camY: null,
+};
+function resetRuntime() {
+  Object.assign(R, { snap: null, hammer: null, opening: null, effects: {}, items: [], floaters: [], particles: [], passes: [], passTimers: {}, shake: 0, seq: 0, nearest: null, camY: null });
+  R.tiles.clear();
+  R.player = { ...SPAWN, vx: 0, vy: 0, carry: null, block: null, stun: 0, inv: 0, scared: false, dir: 'down', face: 1, moving: false, walk: 0 };
+  R.owners = ZONES.map((z, i) => ({ zone: i, ...bedOf(i), state: 'sleep', timer: 0, cycle: 0, face: 1 }));
+  ZONES.forEach((_, i) => refill(i, 0));
+}
+
+// ---------- 능력치 ----------
+const on = cmd => (R.effects[cmd] || 0) > 0;
+const speedStat = () => (BALANCE.baseSpeed + S.speedLv) * (on('speed') ? BALANCE.speedCmd : 1);
+const defOf = it => ITEM_BY_ID[it.id];
+const rarOf = it => RARITY[ITEM_BY_ID[it.id].rarity];
+const itemIncome = it => defOf(it).income * (it.gold ? BALANCE.goldMul : 1) * traitMul(it);
+const sellPrice = it => itemIncome(it) * rarOf(it).sell;
+const totalIncome = () => S.pen.reduce((a, it) => a + itemIncome(it), 0);
+const itemName = it => (it.gold ? '황금 ' : '') + traitsOf(it).map(k => TRAITS[k].name + ' ').join('') + defOf(it).name;
+
+// ---------- 물건 ----------
+// 지금 적용되는 실제 확률(%). 행운 어뷰즈 중에는 RARITY의 luck 배수만큼 커짐
+function spawnWeight(d) {
+  return d.chance * (on('luck') ? RARITY[d.rarity].luck : 1) * (eventOn('luck2') && LUCK2_RARITIES.includes(d.rarity) ? 2 : 1);
+}
+function spawnChance(d) {
+  const sum = ITEMS.reduce((a, o) => a + (o.zone === d.zone ? spawnWeight(o) : 0), 0);
+  return sum ? spawnWeight(d) / sum * 100 : 0;
+}
+function rollItem(i) {
+  const pool = ITEMS.filter(d => d.zone === i && d.chance > 0);
+  let n = Math.random() * pool.reduce((a, d) => a + spawnWeight(d), 0);
+  for (const d of pool) if ((n -= spawnWeight(d)) < 0) return d.id;
+  return pool[0].id;
+}
+// 맵에 놓인 캐릭터는 50~60초 뒤 사라지고, 빈자리는 바로 새로 생김
+const itemLife = () => BALANCE.itemLife[0] + Math.random() * (BALANCE.itemLife[1] - BALANCE.itemLife[0]);
+function ageItems() {
+  const gone = R.items.filter(o => o !== R.player.carry && o.fall <= 0 && R.time - o.born > o.life);
+  if (!gone.length) return;
+  for (const o of gone) if (Math.abs(o.y - R.player.y) < 1200) burst(o.x, o.y, '#ffffff', 12);
+  R.items = R.items.filter(o => !gone.includes(o));
+  for (const q of R.passes) if (q.targets) q.targets = q.targets.filter(o => !gone.includes(o));
+  for (const z of new Set(gone.map(o => o.zone))) refill(z);
+}
+function freeSpot(i) {
+  let p;
+  for (let k = 0; k < 80; k++) {
+    p = { x: 52 + Math.random() * (WORLD.w - 104), y: zoneTop(i) + 70 + Math.random() * (WORLD.zoneH - 190) };
+    if (dist(p, bedOf(i)) < 115) continue;
+    if (ZONES[i].terrain === 'core') { if (FEATURES[i].some(f => Math.abs(f.y - p.y) < 34)) continue; }
+    else if (ZONES[i].terrain !== 'sand' && FEATURES[i].some(f => dist(f, p) < f.r + 40)) continue;
+    if (k < 60 && R.items.some(o => dist(o, p) < 78)) continue;
+    break;
+  }
+  return p;
+}
+function spawnItem(i, id = rollItem(i), fall = 0, rain = false) {
+  const pos = freeSpot(i);
+  const it = { uid: ++R.seq, id, gold: on('gold'), zone: i, x: pos.x, y: pos.y, home: pos, fall, rain, away: false, left: false, born: R.time, life: itemLife() };
+  R.items.push(it);
+  return it;
+}
+// 지형에 있는 기본 물건 (들고 있거나 빼낸 것, 비로 내린 것 제외)
+const basics = i => R.items.filter(o => o.zone === i && !o.away && !o.left && !o.rain);
+const allInZone = i => R.items.filter(o => o.zone === i && !o.away && !o.left).length;
+function refill(i, fall = 0.3) { while (basics(i).length < BALANCE.itemsPerZone) spawnItem(i, undefined, fall); }
+function rerollItems() {
+  R.items = R.items.filter(o => o === R.player.carry || o.away || o.left);
+  ZONES.forEach((_, i) => refill(i, 0.5));
+}
+function removeItem(it) { R.items = R.items.filter(o => o !== it); }
+function sendHome(it) {
+  Object.assign(it, { x: it.home.x, y: it.home.y, away: false, left: false, born: R.time, life: itemLife() });
+  // 이미 충당된 자리가 있으면 가장 최근 것을 빼서 항상 5개 유지
+  const list = basics(it.zone).filter(o => o !== it && o !== R.player.carry);
+  while (basics(it.zone).length > BALANCE.itemsPerZone && list.length) removeItem(list.pop());
+  return true;
+}
+function nearestItem() {
+  let best = null, bd = BALANCE.pickRange;
+  for (const it of R.items) {
+    if (it === R.player.carry || it.fall > 0) continue;
+    const d = dist(it, R.player);
+    if (d < bd) { bd = d; best = it; }
+  }
+  return best;
+}
+function tryGrab() {
+  const p = R.player;
+  if (p.stun > 0 || p.scared || R.snap || R.opening) return;
+  if (p.block) { openBlock(); return; }
+  if (p.carry) { dropCarry(); return; }
+  const it = nearestItem();
+  if (!it) { if (R.nearBuild) openBuilding(R.nearBuild); return; }
+  if (S.inv.length >= BALANCE.invSlots) { toast('인벤토리가 꽉 찼어요. 물건을 팔아 주세요'); return; }
+  p.carry = it;
+  sfx('grab');
+  burst(it.x, it.y, rarOf(it).color, 10);
+  // 어느 지형에 놓여 있든 주우면 그 물건 지형의 주인이 쫓아옴
+  const o = R.owners[it.zone], need = ZONES[it.zone].owner.req;
+  if (speedStat() < need) {                  // 스피드 부족: 바로 잡힘
+    p.scared = true; o.state = 'instant'; R.shake = 0.3;
+    toast(`스피드 부족! ${need} 필요 (지금 ${Math.floor(speedStat())})`);
+  } else if (o.state === 'chase' || o.state === 'return') o.state = 'chase';   // 이미 깨어 있으면 바로 추격
+  else if (o.state !== 'alert') { o.state = 'alert'; o.timer = BALANCE.alertDelay; o.cycle = 0; }
+  sfx('alert');
+}
+// 같은 지형에서 놓으면 원래 자리로, 다른 지형이면 그 자리에 남음
+function dropCarry() {
+  const p = R.player, it = p.carry;
+  p.carry = null;
+  if (zoneAt(p.y) === it.zone) { sendHome(it); toast('같은 지형이라 원래 자리로 돌아갔어요'); }
+  else { layDown(it); toast('여기에 내려놨어요'); }
+  calm(R.owners[it.zone]);
+  sfx('drop');
+}
+function layDown(it) {
+  Object.assign(it, { x: R.player.x, y: R.player.y, away: true });
+  const dropped = R.items.filter(o => o.away && o !== it);
+  if (dropped.length >= BALANCE.maxDropped) removeItem(dropped[0]);
+}
+function calm(o) { if (o.state !== 'sleep') o.state = 'return'; }
+// 잡히면 들고 있던 물건을 그 자리에 떨어뜨리고 잠깐 기절
+function dropHere(it) {
+  const p = R.player;
+  if (zoneAt(p.y) === it.zone) {
+    const spot = { x: p.x, y: p.y };
+    Object.assign(it, { x: spot.x, y: spot.y, home: spot, away: false, left: false, born: R.time, life: itemLife() });
+    const list = basics(it.zone).filter(o => o !== it);
+    while (basics(it.zone).length > BALANCE.itemsPerZone && list.length) removeItem(list.pop());
+  } else { layDown(it); Object.assign(it, { born: R.time, life: itemLife() }); }
+}
+function caught(o) {
+  const p = R.player, it = p.carry;
+  p.carry = null; p.scared = false;
+  if (it) dropHere(it);
+  burst(p.x, p.y, '#ff5a7a', 22);
+  Object.assign(p, { vx: 0, vy: 0, stun: 1, inv: 1.5 });
+  o.state = 'return'; R.shake = 0.4;
+  sfx('caught');
+}
+// 일반 지형 라인을 넘으면 인벤토리로
+function deposit() {
+  const p = R.player, it = p.carry, d = defOf(it), r = rarOf(it), first = !S.dex[d.id];
+  p.carry = null; removeItem(it); calm(R.owners[it.zone]);
+  const ap = (r.ap + d.zone + (first ? r.first : 0)) * (on('flip') ? 2 : 1);
+  S.ap += ap; S.steals++; S.dex[d.id] = (S.dex[d.id] || 0) + 1;
+  S.inv.push(cleanItem(it));
+  float(p.x, p.y - 60, `+${ap} AP`, '#ff9dcd');
+  burst(p.x, p.y - 20, r.color, 28);
+  toast(`${first ? '첫 수집! ' : ''}${itemName(it)}이(가) 인벤토리로 (+${ap} AP)`);
+  flyToInv(it); sfx('win');
+  writeSave();
+}
+
+// ---------- 인벤토리 / 우리 ----------
+function equip(k) {
+  if (!S.inv[k] || S.pen.length >= BALANCE.penSlots) return false;
+  S.pen.push(S.inv.splice(k, 1)[0]); writeSave();
+  return true;
+}
+function unequip(k) {
+  if (!S.pen[k] || S.inv.length >= BALANCE.invSlots) return false;
+  S.inv.push(S.pen.splice(k, 1)[0]); writeSave();
+  return true;
+}
+function sellInv(indexes) {
+  const set = new Set(indexes);
+  let sum = 0;
+  S.inv = S.inv.filter((it, k) => { if (!set.has(k)) return true; sum += sellPrice(it); return false; });
+  S.coins += sum; writeSave();
+  return sum;
+}
+
+// ---------- 럭키블럭 ----------
+// 사면 개수만 늘고, 인벤토리에서 "럭블 까기"로 머리 위에 든 뒤 화면을 누르면 까짐
+const blocksOf = id => (S.blocks && S.blocks[id]) || 0;
+function buyBlocks(id, k) {
+  const pack = LUCKY_BLOCKS[id] && LUCKY_BLOCKS[id].packs[k];
+  if (!pack || S.coins < pack.cost) return false;
+  S.coins -= pack.cost; S.blocks[id] = blocksOf(id) + pack.n; writeSave();
+  return true;
+}
+function holdBlock(id) {
+  const p = R.player;
+  if (!blocksOf(id) || S.inv.length >= BALANCE.invSlots || p.carry || R.opening || R.snap) return false;
+  p.block = id;
+  return true;
+}
+const rollBlock = id => weighted(LUCKY_BLOCKS[id].drops.map(([i, w]) => [ITEM_BY_ID[i], w])).id;
+// 까는 순간 결과를 정해 보관함에 넣고 저장 (연출 중에 꺼도 손해 없음)
+function openBlock() {
+  const p = R.player, id = p.block;
+  if (!id || R.opening) return false;
+  p.block = null;
+  if (!blocksOf(id) || S.inv.length >= BALANCE.invSlots) return false;
+  S.blocks[id]--;
+  const it = { id: rollBlock(id), gold: false }, first = !S.dex[it.id];
+  S.inv.push(it); S.dex[it.id] = (S.dex[it.id] || 0) + 1; writeSave();
+  const y = Math.min(p.y + 80, WORLD.h + 200);
+  R.opening = { t: 0, it, first, x0: p.x, y0: p.y - 78, x: clamp(p.x, 60, WORLD.w - 60), y, popped: false };
+  sfx('grab');
+  return true;
+}
+const OPEN_T = { land: 0.5, shake: 1.1, done: 2.4 };
+function updateOpening(dt) {
+  const o = R.opening;
+  if (!o) return;
+  const was = o.t;
+  o.t += dt;
+  if (was < OPEN_T.land && o.t >= OPEN_T.land) { burst(o.x, o.y + 20, '#fff1c9', 12); sfx('drop'); }
+  if (!o.popped && o.t >= OPEN_T.shake) {
+    o.popped = true;
+    const d = defOf(o.it), color = RARITY[d.rarity].color, big = d.rarity === 'secret';
+    burst(o.x, o.y, color, big ? 60 : 34); burst(o.x, o.y, '#ffffff', 20);
+    R.shake = big ? 0.9 : 0.3; sfx('win'); if (big) sfx('abuse');
+  }
+  if (o.t >= OPEN_T.done) {
+    R.opening = null;
+    flyToInv(o.it);
+    toast(`${o.first ? '새로운 캐릭터! ' : ''}${itemName(o.it)}이(가) 나왔어요`);
+  }
+}
+
+// ---------- 로얄 퓨즈 ----------
+const fuseable = it => defOf(it).zone >= 0;
+const allSecret = mats => mats.length === BALANCE.fuseSlots && mats.every(it => defOf(it).rarity === 'secret');
+// 재료 하나의 확률 줄. 퓨즈럭이면 FUSE_LUCK_TABLE의 같은 줄
+function fuseRow(it, all4, luck) {
+  const r = defOf(it).rarity, key = r === 'secret' && all4 ? 'secret4' : r, table = luck ? FUSE_LUCK_TABLE : FUSE_TABLE;
+  return (table[key] || table.common).map(([id, w]) => [ITEM_BY_ID[id], w]);
+}
+// 결과 id -> 나올 확률(%). 재료마다 25%씩
+function fuseOdds(mats, luck = eventOn('fuseluck')) {
+  const out = {}, all4 = allSecret(mats);
+  for (const it of mats) {
+    const row = fuseRow(it, all4, luck), sum = row.reduce((a, e) => a + e[1], 0);
+    for (const [d, w] of row) out[d.id] = (out[d.id] || 0) + w * 100 / sum / mats.length;
+  }
+  return out;
+}
+const weighted = list => { let n = Math.random() * list.reduce((a, e) => a + e[1], 0); for (const e of list) if ((n -= e[1]) < 0) return e[0]; return list[0][0]; };
+const rollFuse = (mats, luck = false) => weighted(fuseRow(pick(mats), allSecret(mats), luck)).id;
+const fuseLeft = () => (S.fuse ? Math.max(0, S.fuse.end - Date.now()) : 0);
+function startFuse(indexes) {
+  const set = new Set(indexes), mats = [...set].map(k => S.inv[k]);
+  if (S.fuse || set.size !== BALANCE.fuseSlots || !mats.every(it => it && fuseable(it))) return false;
+  // 결과는 지금 정해서 저장 (새로고침으로 다시 뽑기 방지)
+  const luck = eventOn('fuseluck');
+  S.fuse = { end: Date.now() + BALANCE.fuseMs, id: rollFuse(mats, luck), gold: mats.every(it => it.gold), luck, bonus: null, mats: mats.map(cleanItem) };
+  S.inv = S.inv.filter((it, k) => !set.has(k));
+  R.fuseSaid = false;
+  burst(FUSE.x, FUSE.y - 60, '#ffcf33', 34); R.shake = 0.3; sfx('abuse'); writeSave();
+  return true;
+}
+function collectFuse() {
+  if (!S.fuse || fuseLeft() > 0) return null;
+  const need = S.fuse.bonus ? 2 : 1;
+  if (S.inv.length + need > BALANCE.invSlots) { toast(`인벤토리 자리가 ${need}칸 필요해요. 물건을 팔아 주세요`); return null; }
+  const it = { id: S.fuse.id, gold: S.fuse.gold }, first = !S.dex[it.id], bonus = S.fuse.bonus ? { id: S.fuse.bonus, gold: false } : null;
+  for (const o of bonus ? [it, bonus] : [it]) { S.inv.push(o); S.dex[o.id] = (S.dex[o.id] || 0) + 1; }
+  S.fuse = null;
+  burst(FUSE.x, FUSE.y - 60, rarOf(it).color, 40); writeSave();
+  return { it, first, bonus };
+}
+
+// ---------- 스피드 상점 / 코드 ----------
+// packs묶음(1묶음 = 5레벨) 가격. 최대 레벨을 넘으면 null
+function speedPackCost(packs) {
+  const to = S.speedLv + packs * BALANCE.speedStep;
+  if (to > BALANCE.maxSpeedLv) return null;
+  let sum = 0;
+  for (let lv = S.speedLv; lv < to; lv++) sum += BALANCE.speedCost(lv);
+  return sum;
+}
+function buySpeed(packs) {
+  const cost = speedPackCost(packs);
+  if (cost === null || S.coins < cost) return false;
+  S.coins -= cost; S.speedLv += packs * BALANCE.speedStep;
+  burst(R.player.x, R.player.y - 10, '#48ffd2', 24);
+  sfx('buy'); writeSave();
+  return true;
+}
+function redeem(text) {
+  const key = text.replace(/\s+/g, '').toUpperCase();
+  if (SOLD_OUT_CODES.includes(key)) return 'sold out!';
+  if (!Object.hasOwn(CODES, key)) return '없는 코드예요';
+  if (S.codes.includes(key)) return '이미 사용한 코드예요';
+  const c = CODES[key];
+  S.codes.push(key); S.coins += c.coins; S.ap += c.ap;
+  sfx('win'); writeSave();
+  return `보상 획득! ${[c.coins && `${fmt(c.coins)} 코인`, c.ap && `${c.ap} AP`].filter(Boolean).join(', ')}`;
+}
+
+// ---------- 업데이트 ----------
+function update(dt) {
+  R.time += dt;
+  S.coins += totalIncome() * dt;
+  updateEffects(dt);
+  updateEvents(dt);
+  updateSnap(dt);
+  updateOpening(dt);
+  ageItems();
+  updatePlayer(dt);
+  if (!R.snap) for (const o of R.owners) updateOwner(o, dt);
+  for (const it of R.items) if (it.fall > 0 && (it.fall -= dt) <= 0) burst(it.x, it.y + 20, '#ffffff', 5);
+  for (const f of R.floaters) { f.life -= dt; f.y -= 40 * dt; }
+  R.floaters = R.floaters.filter(f => f.life > 0);
+  for (const q of R.particles) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - 2.5 * dt; q.vy *= 1 - 2.5 * dt; }
+  R.particles = R.particles.filter(q => q.life > 0);
+  R.shake = Math.max(0, R.shake - dt);
+  if (S.fuse && !R.fuseSaid && fuseLeft() <= 0) { R.fuseSaid = true; if (panel !== 'fuse') toast('퓨즈 완료! 퓨즈 로얄 퓨즈에서 획득하세요'); sfx('win'); }
+  if ((R.coinTimer += dt) >= 1.5) {
+    R.coinTimer = 0;
+    S.pen.forEach((it, k) => { const c = penPos(k); float(c.x, c.y - 46, '+' + fmt(itemIncome(it) * 1.5), '#ffe14a'); });
+  }
+  if ((R.saveTimer += dt) >= 5) { R.saveTimer = 0; writeSave(); }
+}
+// 우리 안에서 어슬렁거리는 위치
+function penPos(k) {
+  const t = R.time, cx = PEN.x + PEN.w * (k + 0.5) / BALANCE.penSlots;
+  return { x: cx + Math.sin(t * 0.55 + k * 2.1) * 20, y: PEN.y + 84 + Math.sin(t * 0.8 + k * 1.3) * 10 };
+}
+function updatePlayer(dt) {
+  const p = R.player, z = zoneAt(p.y), terr = z < 0 ? 'none' : ZONES[z].terrain;
+  p.stun = Math.max(0, p.stun - dt); p.inv = Math.max(0, p.inv - dt);
+  const stuck = p.stun > 0 || p.scared || !!R.snap;
+  let ix = stuck ? 0 : R.input.x, iy = stuck ? 0 : R.input.y;
+  const len = Math.hypot(ix, iy);
+  if (len > 1) { ix /= len; iy /= len; }
+  let sp = BALANCE.px(speedStat()) * (p.carry ? BALANCE.carrySlow : 1);
+  if (terr === 'sand' && FEATURES[z].some(f => dist(f, p) < f.r)) sp *= 0.65;
+  const k = 1 - Math.exp(-(terr === 'ice' ? 2.4 : 18) * dt);
+  p.vx += (ix * sp - p.vx) * k; p.vy += (iy * sp - p.vy) * k;
+  if (stuck) p.vx = p.vy = 0;
+  p.x = clamp(p.x + p.vx * dt, 22, WORLD.w - 22);
+  p.y = clamp(p.y + p.vy * dt, 40, WORLD.h - 30);
+  const v = Math.hypot(p.vx, p.vy);
+  p.moving = v > 20;
+  if (p.moving) {
+    p.walk += v * dt / 26;
+    if (Math.abs(p.vx) > Math.abs(p.vy) * 1.1) { p.dir = 'side'; p.face = Math.sign(p.vx); } else p.dir = p.vy < 0 ? 'up' : 'down';
+    if ((R.stepTimer += dt) > 0.13) { R.stepTimer = 0; dust(p.x, p.y + 24, terr); }
+  }
+
+  const nz = zoneAt(p.y), nt = nz < 0 ? 'none' : ZONES[nz].terrain;
+  if (nt === 'trees') for (const f of FEATURES[nz]) pushOut(p, f, f.r + 12);
+  if (nt === 'lava' && p.inv <= 0) {
+    const f = FEATURES[nz].find(q => dist(q, p) < q.r - 4);
+    if (f) {
+      pushOut(p, f, f.r + 14);
+      p.vx = p.vy = 0; p.stun = 1; p.inv = 2;
+      burst(p.x, p.y, '#ff7a3a', 18); toast('앗 뜨거워! 1초 기절'); sfx('caught');
+    }
+  }
+  if (nt === 'core' && p.inv <= 0) {
+    const f = FEATURES[nz].find(q => Math.abs(p.y + 14 - q.y) < 15 && p.x > q.x0 && p.x < q.x1 && laserState(q) === 'on');
+    if (f) {
+      p.y += p.y + 14 < f.y ? -16 : 16;
+      p.vx = p.vy = 0; p.stun = 1; p.inv = 2; R.shake = 0.25;
+      burst(p.x, p.y, '#ff3b6a', 18); toast('레이저! 1초 기절'); sfx('caught');
+    }
+  }
+  updateTiles(dt, nt === 'void');
+  const it = p.carry;
+  if (it) {
+    it.x = p.x; it.y = p.y;
+    // 자기 지형 밖으로 나간 순간 빈자리를 바로 채움
+    if (!it.left && !it.away && zoneAt(p.y) !== it.zone) { it.left = true; if (!it.rain) refill(it.zone); }
+    if (p.y >= WORLD.baseTop) deposit();
+  }
+  R.nearest = p.carry ? null : nearestItem();
+  R.nearBuild = Object.keys(BUILDINGS).find(k => Math.abs(p.x - BUILDINGS[k].x) < 95 && Math.abs(p.y - BUILDINGS[k].y) < 70) || null;
+}
+function pushOut(a, f, r) {
+  const dx = a.x - f.x, dy = a.y - f.y, d = Math.hypot(dx, dy) || 1;
+  if (d >= r) return false;
+  a.x = f.x + (dx / d) * r; a.y = f.y + (dy / d) * r;
+  return true;
+}
+// 보이드: 밟은 타일은 0.9초 뒤 3초 동안 사라짐
+function updateTiles(dt, inVoid) {
+  for (const [k, t] of R.tiles) {
+    t.t -= dt;
+    if (t.t > 0) continue;
+    if (t.hole) R.tiles.delete(k); else { t.hole = true; t.t = 3; }
+  }
+  const p = R.player;
+  if (!inVoid || p.scared) return;
+  const key = Math.floor(p.x / TILE_W) + ',' + Math.floor(p.y / TILE_H), t = R.tiles.get(key);
+  if (!t) R.tiles.set(key, { t: 0.9, hole: false });
+  else if (t.hole && p.inv <= 0) {
+    const z = zoneAt(p.y), it = p.carry;
+    p.carry = null;
+    if (it) { if (it.zone === z) { sendHome(it); calm(R.owners[z]); } else layDown(it); }
+    Object.assign(p, { x: WORLD.w / 2, y: zoneBottom(z) + 40, vx: 0, vy: 0, stun: 1, inv: 2 });
+    R.shake = 0.3; toast('발판이 꺼졌다!'); sfx('caught');
+  }
+}
+function moveTo(a, b, step) {
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+  if (Math.abs(dx) > 4) a.face = Math.sign(dx);
+  if (d <= step || d === 0) { a.x = b.x; a.y = b.y; } else { a.x += dx / d * step; a.y += dy / d * step; }
+}
+function updateOwner(o, dt) {
+  const p = R.player, conf = ZONES[o.zone].owner, bed = bedOf(o.zone);
+  const mine = p.carry && p.carry.zone === o.zone;
+  if (o.state === 'sleep') return;
+  if (o.state === 'instant') {               // 스피드 부족일 때. 주인 정지도 통하지 않음
+    if (!mine) { o.state = 'return'; return; }
+    moveTo(o, p, BALANCE.instantSpeed * dt);
+    if (dist(o, p) < BALANCE.catchRange) caught(o);
+    return;
+  }
+  if (on('freeze')) return;
+  if (o.state === 'return') {
+    moveTo(o, bed, 260 * dt);
+    if (dist(o, bed) < 3) o.state = 'sleep';
+    return;
+  }
+  if (o.state === 'alert') {
+    if (!mine) o.state = 'return';
+    else if ((o.timer -= dt) <= 0) o.state = 'chase';
+    return;
+  }
+  // 추격: 기지 라인까지 끝까지 쫓아옴
+  if (!mine || p.y >= WORLD.baseTop) { o.state = 'return'; return; }
+  const sp = BALANCE.px(conf.req) * BALANCE.ownerRatio;
+  o.cycle += dt;
+  if (conf.ai === 'lag') {
+    if (o.cycle >= 0.7) { o.cycle -= 0.7; burst(o.x, o.y, '#fff1c9', 8); moveTo(o, p, sp * 0.7); }
+  } else if (conf.ai === 'dash') {
+    if (o.cycle > 1.1) o.cycle -= 1.1;
+    moveTo(o, p, sp * (o.cycle < 0.5 ? 0.4 : 1.4) * dt);
+  } else if (conf.ai === 'blink') {
+    moveTo(o, p, sp * 0.85 * dt);
+    if (o.cycle >= 2) { o.cycle -= 2; burst(o.x, o.y, '#b9a8ff', 12); moveTo(o, p, 80); }
+  } else moveTo(o, p, sp * dt);
+  const oz = zoneAt(o.y);
+  if (oz >= 0 && ZONES[oz].terrain === 'trees') {
+    for (const f of FEATURES[oz]) if (pushOut(o, f, f.r + 12)) o.x += (o.x < p.x ? 1 : -1) * 60 * dt;
+  }
+  if (p.inv <= 0 && dist(o, p) < BALANCE.catchRange) caught(o);
+}
+
+// ---------- 연출 ----------
+function float(x, y, text, color) { if (R.floaters.length < 80) R.floaters.push({ x, y, text, color, life: 1.1 }); }
+function burst(x, y, color, n) {
+  for (let i = 0; i < n && R.particles.length < 300; i++) {
+    const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 220;
+    R.particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, color, life: 0.35 + Math.random() * 0.45, s: 3 + Math.random() * 5 });
+  }
+}
+function dust(x, y, terr) {
+  if (R.particles.length > 280) return;
+  const color = { none: '#e8f7c8', sand: '#fff0c4', trees: '#b6e0bf', ice: '#ffffff', lava: '#ff9a5a', void: '#b9a8ff', core: '#7dffe8' }[terr];
+  R.particles.push({ x: x + Math.random() * 12 - 6, y, vx: Math.random() * 40 - 20, vy: -20 - Math.random() * 20, color, life: 0.4, s: 5 });
+}

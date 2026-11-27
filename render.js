@@ -1,0 +1,311 @@
+'use strict';
+const cv = document.getElementById('game'), ctx = cv.getContext('2d', { alpha: false }), pen = mkPen(ctx);
+const calmMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const view = { w: WORLD.w, h: 900, scale: 1, dpr: 1, camY: 0 };
+const FONT = '"Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+
+// 가로는 항상 맵 전체가 보이고, 세로만 움직임
+function resize() {
+  const cw = cv.clientWidth || 600, ch = cv.clientHeight || 900;
+  view.dpr = Math.min(1.5, devicePixelRatio || 1);
+  cv.width = Math.round(cw * view.dpr); cv.height = Math.round(ch * view.dpr);
+  view.scale = cw / view.w; view.h = ch / view.scale;
+}
+// 화면 좌표(css px) -> 맵 좌표. 화면이 뒤집혀 있으면 같이 뒤집음
+function toWorld(x, y) {
+  let wx = x / view.scale, wy = y / view.scale;
+  if (on('flip')) { wx = view.w - wx; wy = view.h - wy; }
+  return { x: wx, y: wy + view.camY };
+}
+const hitBuilding = q => Object.keys(BUILDINGS).find(k => { const b = BUILDINGS[k]; return Math.abs(q.x - b.x) < b.w / 2 && q.y > b.y - b.h && q.y < b.y + 14; }) || null;
+const isHot = k => R.nearBuild === k || hoverBuild === k;
+
+function label(text, x, y, size, color, back) {
+  ctx.font = `800 ${size}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (back) {
+    const w = ctx.measureText(text).width + size;
+    ctx.fillStyle = back; ctx.beginPath(); ctx.roundRect(x - w / 2, y - size * 0.8, w, size * 1.6, size * 0.5); ctx.fill();
+  } else { ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.28; ctx.strokeStyle = '#120a24dd'; ctx.strokeText(text, x, y); }
+  ctx.fillStyle = color; ctx.fillText(text, x, y);
+}
+
+function render(dt = 0.016) {
+  const p = R.player, t = R.time;
+  ctx.imageSmoothingQuality = 'high';
+  const target = clamp((R.snap ? R.snap.y - 60 : p.y) - view.h * (!R.snap && p.y >= WORLD.baseTop ? 0.44 : 0.54), -80, Math.max(-80, WORLD.h + BASE_PAD - view.h));
+  R.camY = R.camY === null || Math.abs(target - R.camY) > 900 ? target : R.camY + (target - R.camY) * (1 - Math.exp(-dt * 9));
+  const camY = view.camY = R.camY, k = view.dpr * view.scale, vis = (y, m = 90) => y > camY - m && y < camY + view.h + m;
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#0b0720'; ctx.fillRect(0, 0, view.w, view.h);
+  ctx.save();
+  if (on('flip')) { ctx.translate(view.w, view.h); ctx.rotate(Math.PI); }
+  if (R.shake > 0 && !calmMotion) ctx.translate(view.w / 2, view.h / 2), ctx.scale(1.05, 1.05), ctx.translate(-view.w / 2, -view.h / 2), ctx.translate((Math.random() - 0.5) * 22 * R.shake, (Math.random() - 0.5) * 22 * R.shake);
+  ctx.translate(0, -camY);
+
+  // 바닥: 아래 지형부터 그려서 위 지형 경계가 덮도록
+  if (vis(WORLD.baseTop + 380, 500)) ctx.drawImage(baseGround(), 0, WORLD.baseTop, WORLD.w, WORLD.baseH + BASE_PAD);
+  ZONES.forEach((z, i) => {
+    if (zoneBottom(i) < camY - 40 || zoneTop(i) > camY + view.h + 40) return;
+    ctx.drawImage(ground(i), 0, zoneTop(i), WORLD.w, WORLD.zoneH + EDGE);
+    if (z.terrain === 'void') drawTiles(t, vis, zoneTop(i));
+    if (z.terrain === 'lava') for (const f of FEATURES[i]) if (vis(f.y, 120)) drawLava(ctx, f, t);
+    if (z.terrain === 'core') for (const f of FEATURES[i]) if (vis(f.y)) drawLaser(ctx, pen, f, t);
+    if (z.terrain === 'sand') for (const f of FEATURES[i]) { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(Math.floor(t * 6) * 0.6); ctx.lineWidth = 4; ctx.strokeStyle = '#5a351288'; ctx.beginPath(); ctx.arc(0, 0, f.r * 0.55, 0, 4.2); ctx.stroke(); ctx.restore(); }
+  });
+  ZONES.forEach((z, i) => { if (vis(zoneBottom(i))) drawBorder(z, i, t); });
+  ctx.lineJoin = ctx.lineCap = 'round';
+
+  // y좌표 순서로 그려 앞뒤가 자연스럽게 겹침
+  const list = [];
+  for (const it of R.items) if (it !== p.carry && vis(it.y, 150)) list.push([it.y + 20, () => drawGroundItem(it, t)]);
+  ZONES.forEach((z, i) => { const b = bedOf(i); if (vis(b.y, 150)) list.push([b.y - 30, () => drawBedCached(b, i, R.owners[i].state === 'sleep')]); });
+  for (const o of R.owners) if (vis(o.y, 150)) list.push([o.state === 'sleep' ? o.y + 10 : o.y + 30, () => drawOwner(o, t)]);
+  ZONES.forEach((z, i) => { if (z.terrain === 'trees') FEATURES[i].forEach((f, n) => { if (vis(f.y, 170)) list.push([f.y + f.r * 0.5, () => drawTree(f, n, t)]); }); });
+  if (vis(SHOP.y, 180)) list.push([SHOP.y, () => drawShop(t)], [FUSE.y, () => drawFuse(t)]);
+  if (vis(PEN.y, 260)) {
+    list.push([PEN.y - 4, () => baked('fenceB', PEN.x - 14, PEN.y - 30, PEN.w + 28, 60, q => drawFence(q.c, q, PEN.y - 10, true))], [PEN.y + PEN.h + 6, () => baked('fenceF', PEN.x - 14, PEN.y + PEN.h - 36, PEN.w + 28, 64, q => drawFence(q.c, q, PEN.y + PEN.h - 14, false))]);
+    S.pen.forEach((it, n) => { const c = penPos(n); list.push([c.y + 22, () => drawPenItem(it, c, t, n)]); });
+    list.push([PEN.y + PEN.h + 7, drawPenSign]);
+  }
+  list.push([p.y + 28, () => drawPlayer(p, t)]);
+  if (R.snap || R.hammer) list.push([(R.snap || R.hammer).y + 30, () => drawSnap(ctx, pen, t)]);
+  list.sort((a, b) => a[0] - b[0]);
+  for (const e of list) e[1]();
+  if (R.opening) drawOpening(R.opening, t);   // 럭키블럭 연출은 맨 앞에
+
+  if (!calmMotion) ZONES.forEach((z, i) => { if (zoneBottom(i) > camY && zoneTop(i) < camY + view.h) drawAmbient(ctx, i, t); });
+  for (const q of R.passes) if (zoneBottom(q.zone) > camY - 20 && zoneTop(q.zone) < camY + view.h + 20) drawPass(ctx, pen, q, t);
+  for (const it of R.items) if (it !== p.carry && vis(it.y)) drawItemLabel(it);
+  for (const q of R.particles) { ctx.globalAlpha = Math.min(1, q.life * 3); ctx.fillStyle = q.color; ctx.beginPath(); ctx.arc(q.x, q.y, q.s * Math.min(1, q.life * 2.4), 0, TAU); ctx.fill(); }
+  for (const f of R.floaters) { ctx.globalAlpha = clamp(f.life * 2, 0, 1); label(f.text, f.x, f.y, 15, f.color); }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  drawOverlay(t);
+  drawMinimap();
+  if (stick && stick.moved) {
+    const sx = stick.x / view.scale, sy = stick.y / view.scale;
+    ctx.globalAlpha = 0.4; ctx.fillStyle = '#0b0720'; ctx.beginPath(); ctx.arc(sx, sy, 60, 0, TAU); ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.globalAlpha = 0.85;
+    const kx = sx + stick.dx * 46, ky = sy + stick.dy * 46, g = ctx.createRadialGradient(kx - 8, ky - 8, 2, kx, ky, 26); g.addColorStop(0, '#fff'); g.addColorStop(1, '#9fb0ff'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(kx, ky, 24, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+  }
+}
+// 럭키블럭: 손에서 앞으로 떨어짐 -> 통통 -> 흔들리며 빛 -> 펑! 캐릭터 등장
+function drawOpening(o, t) {
+  const d = defOf(o.it), color = RARITY[d.rarity].color, T = OPEN_T;
+  let x = o.x, y = o.y, rot = 0, s = 64;
+  if (o.t < T.land) {
+    const k = o.t / T.land;
+    x = o.x0 + (o.x - o.x0) * k; y = o.y0 + (o.y - o.y0) * k - Math.sin(k * Math.PI) * 70; rot = k * TAU;
+  } else if (o.t < T.land + 0.2) y -= Math.sin((o.t - T.land) / 0.2 * Math.PI) * 14;
+  else if (o.t < T.shake) { const k = (o.t - T.land - 0.2) / (T.shake - T.land - 0.2); x += Math.sin(o.t * 70) * 5 * k; glow(ctx, x, y, 40 + k * 50, color, 0.4 + k * 0.5); s = 64 + k * 10; }
+  shadow(ctx, o.x, o.y + 30, 28, 0.55);
+  if (!o.popped) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(icon('block'), -s / 2, -s / 2, s, s); ctx.restore(); return; }
+  const k = o.t - T.shake, fade = clamp((T.done - o.t) / 0.4, 0, 1);
+  ctx.save(); ctx.translate(o.x, o.y - 30); ctx.rotate(t * 0.8); ctx.globalAlpha = 0.5 * fade;
+  for (let n = 0; n < 12; n++) { ctx.rotate(TAU / 12); ctx.fillStyle = n % 2 ? color : '#ffffff'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-12, -130); ctx.lineTo(12, -130); ctx.fill(); }
+  ctx.restore(); ctx.globalAlpha = 1;
+  glow(ctx, o.x, o.y - 30, 90, color, 0.7 * fade);
+  const pop = k < 0.25 ? 0.3 + k / 0.25 * 0.95 : k < 0.45 ? 1.25 - (k - 0.25) / 0.2 * 0.25 : 1;
+  drawAura(ctx, d.rarity, o.x, o.y - 30, t);
+  drawItem(ctx, o.it.id, false, o.x, o.y - 30 - Math.min(1, k * 4) * 24, 104 * pop, t, 7);
+  label(d.name, o.x, o.y + 38, 17, '#ffffff', shade(color, -0.55) + 'ee');
+  label(RARITY[d.rarity].name, o.x, o.y + 62, 13, color);
+  if (o.first) label('새로운 캐릭터!', o.x, o.y - 112, 18, '#ffe14a');
+}
+function drawTiles(t, vis, top) {
+  for (let r = 0; r < WORLD.zoneH / TILE_H; r++) for (let c = 0; c < WORLD.w / TILE_W; c++) {
+    const x = c * TILE_W, y = top + r * TILE_H;
+    if (!vis(y)) continue;
+    const s = R.tiles.get(c + ',' + Math.floor(y / TILE_H));
+    if (s && s.hole) { if (s.t < 0.5) { ctx.globalAlpha = 1 - s.t * 2; ctx.drawImage(tileSprite((r + c) % 2), x, y, TILE_W, TILE_H + 14); ctx.globalAlpha = 1; } continue; }
+    ctx.drawImage(tileSprite(s ? 2 : (r + c) % 2), x + (s ? Math.sin(t * 46) * 2 : 0), y + (s ? 2 : Math.sin(t * 1.4 + c + r * 2) * 1.6), TILE_W, TILE_H + 14);
+  }
+}
+// 움직이지 않는 그림은 한 번만 그려 재사용. (x, y, w, h)는 그림이 차지하는 영역
+const bakedCache = new Map();
+function baked(key, x, y, w, h, draw) {
+  let k = bakedCache.get(key);
+  if (!k) { k = layer(Math.ceil(w * 2), Math.ceil(h * 2), c => { c.scale(2, 2); c.translate(-x, -y); draw(mkPen(c)); }); bakedCache.set(key, k); }
+  ctx.drawImage(k, x, y, w, h);
+}
+function bakedText(p, s, x, y, size, color) { p.c.font = `800 ${size}px ${FONT}`; p.c.textAlign = 'center'; p.c.textBaseline = 'middle'; p.c.fillStyle = color; p.c.fillText(s, x, y); }
+function drawBedCached(b, i, occupied) {
+  ctx.save(); ctx.translate(b.x, b.y);
+  baked(`bed${i}${occupied}`, -100, -60, 200, 150, p => drawBed(p, i, occupied, 0));
+  ctx.restore();
+}
+function drawBorder(z, i, t) {
+  const y = zoneBottom(i), ok = speedStat() >= z.owner.req, col = ok ? '#48ffd2' : '#ff4f78', cx = WORLD.w / 2, cy = y - 34;
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineWidth = 12; ctx.strokeStyle = col + '40'; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD.w, y); ctx.stroke();
+  ctx.setLineDash([22, 16]); ctx.lineDashOffset = calmMotion ? 0 : -t * 26; ctx.lineWidth = 5; ctx.strokeStyle = '#120a24aa'; ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = col; ctx.stroke();
+  ctx.restore();
+  for (const x of [16, WORLD.w - 16]) {
+    ctx.save(); ctx.translate(x, y); glow(ctx, 0, -32, 20, col, 0.6 + Math.sin(t * 4) * 0.15);
+    baked(`post${ok}`, -24, -46, 48, 76, p => { shadow(p.c, 0, 14, 14); p.rect(-6, -26, 12, 40, '#39406a', 4, 2.4); p.circ(0, -32, 7, col, 2); });
+    ctx.restore();
+  }
+  ctx.save(); ctx.translate(cx, cy);
+  baked(`sign${i}${ok}`, -170, -50, 340, 100, p => {
+    const c = p.c; c.font = `800 21px ${FONT}`;
+    const w = Math.max(c.measureText(z.name).width + 66, 210);
+    c.save(); c.shadowColor = '#0a042088'; c.shadowBlur = 16; c.shadowOffsetY = 6; c.fillStyle = '#191433f2'; c.beginPath(); c.roundRect(-w / 2, -27, w, 54, 13); c.fill(); c.restore();
+    c.lineWidth = 2.5; c.strokeStyle = col; c.beginPath(); c.roundRect(-w / 2, -27, w, 54, 13); c.stroke();
+    p.circ(-w / 2 + 4, -22, 13, col, 2.4); p.text(i + 1, -w / 2 + 4, -21, 16, '#120a24', FONT);
+    bakedText(p, z.name, 4, -10, 20, '#ffffff'); bakedText(p, `필요 스피드 ${z.owner.req}  ${ok ? '훔치기 가능' : '부족'}`, 0, 13, 13, col);
+  });
+  ctx.restore();
+}
+function drawTree(f, n, t) {
+  const p = R.player, near = Math.abs(p.x - f.x) < 50 && p.y < f.y && p.y > f.y - 105, w = f.r * 4.1, h = w * 1.25;
+  shadow(ctx, f.x, f.y + f.r * 0.55, f.r * 1.5, 0.6);
+  ctx.save(); ctx.translate(f.x, f.y + f.r * 0.8); ctx.transform(1, 0, calmMotion ? 0 : Math.sin(t * 1.2 + n) * 0.022, 1, 0, 0); if (near) ctx.globalAlpha = 0.5;
+  ctx.drawImage(treeSprite(n), -w / 2, -h * 0.9, w, h); ctx.restore();
+}
+function drawGroundItem(it, t) {
+  const d = defOf(it), fall = Math.max(0, it.fall), age = R.time - it.born, pop = fall > 0 ? 1 : Math.min(1, 0.4 + age * 4), size = 82 * pop, near = it === R.nearest;
+  drawAura(ctx, d.rarity, it.x, it.y, t);
+  if (it.gold) glow(ctx, it.x, it.y + 4, 46, '#ffd23f', 0.4);
+  shadow(ctx, it.x, it.y + 27, 24 * (1 - Math.min(0.6, fall)), 0.6);
+  if (near) { ctx.save(); ctx.translate(it.x, it.y + 27); ctx.scale(1, 0.42); ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 33 + Math.sin(t * 8) * 2, 0, TAU); ctx.stroke(); ctx.restore(); }
+  const fade = it.life - age < 3 && !calmMotion && Math.sin(t * 18) > 0;
+  if (fade) ctx.globalAlpha = 0.35;
+  drawItem(ctx, it.id, it.gold, it.x, it.y - fall * fall * 900, size, t, it.uid);
+  ctx.globalAlpha = 1;
+  if (fall <= 0) drawTraits(ctx, pen, it, it.x, it.y, size, t);
+}
+function drawItemLabel(it) {
+  const d = defOf(it), r = rarOf(it), near = it === R.nearest;
+  if (it.fall > 0 || (!near && r.order < 2)) return;
+  label(near ? `[${r.name}] ${itemName(it)}` : r.name, it.x, it.y - 50, near ? 14 : 12, it.gold ? '#ffe07a' : r.color, '#140d2ce6');
+  if (near) {
+    const need = ZONES[it.zone].owner.req, bad = !it.away && speedStat() < need;
+    label(bad ? `스피드 ${need} 필요` : `초당 ${fmt(itemIncome(it))} 코인`, it.x, it.y + 50, 13, bad ? '#ff8a9c' : '#ffe14a', '#140d2ce6');
+  }
+}
+function drawPenItem(it, c, t, n) {
+  drawAura(ctx, defOf(it).rarity, c.x, c.y, t); shadow(ctx, c.x, c.y + 26, 24, 0.55);
+  drawItem(ctx, it.id, it.gold, c.x, c.y, 80, t, n);
+  drawTraits(ctx, pen, it, c.x, c.y, 80, t);
+}
+function drawPenSign() {
+  const x = PEN.x + PEN.w / 2, y = PEN.y - 22;
+  ctx.save(); ctx.translate(x, y);
+  baked('penSign' + S.pen.length, -110, -34, 220, 70, p => {
+    p.c.save(); p.c.shadowColor = '#0a042088'; p.c.shadowBlur = 12; p.c.shadowOffsetY = 6; p.rect(-92, -18, 184, 36, '#d9964f', 9, 2.6); p.c.restore();
+    for (const s of [-84, 84]) p.circ(s, 0, 2.6, '#7a4a22', 0);
+    const text = `내 우리 ${S.pen.length}/${BALANCE.penSlots}`; bakedText(p, text, 0, 1.6, 18, '#4a2810'); bakedText(p, text, 0, 0, 18, '#fff8e8');
+  });
+  ctx.restore();
+  if (!S.pen.length) label('인벤토리에서 물건을 장착하세요', x, PEN.y + 76, 15, '#ffffff', '#1b3d18cc');
+  S.pen.forEach((it, n) => label(`초당 ${fmt(itemIncome(it))}`, PEN.x + PEN.w * (n + 0.5) / BALANCE.penSlots, PEN.y + PEN.h + 4, 12, '#ffe14a', '#140d2ce6'));
+}
+// 스피드 상점 건물
+function drawShop(t) {
+  const hot = isHot('speed'), b = calmMotion ? 0 : Math.sin(t * 2) * 1.6;
+  ctx.save(); ctx.translate(SHOP.x, SHOP.y);
+  if (hot) glow(ctx, 0, -60, 120, '#48ffd2', 0.45);
+  baked('shopBack', -110, -110, 220, 160, p => { shadow(p.c, 0, 2, 78, 0.7); p.rect(-58, -92, 116, 92, '#6a58cc', 8, 3); p.rect(-50, -66, 100, 44, '#2a2156', 5, 2.4); });
+  ctx.save(); ctx.translate(0, b * 0.8);
+  baked('shopClerk', -30, -92, 60, 90, p => p.move(0, -42, () => { p.rect(-14, -6, 28, 24, '#ffb03a', 8, 2.2); p.path(c => c.roundRect(-16, -30, 32, 27, 11), '#e9fff8', 2.4, [-16, -30, 32, 27]); p.rect(-12, -25, 24, 16, '#12302e', 6, 1.8); p.flat(c => { c.roundRect(-8, -22, 4, 8, 2); c.roundRect(4, -22, 4, 8, 2); }, '#ffe14a'); }));
+  ctx.restore();
+  baked('shopFront', -80, -112, 160, 120, p => {
+    p.rect(-64, -28, 128, 14, '#f0b060', 5, 2.6); p.rect(-58, -14, 116, 14, '#43358f', 3, 2.4);
+    for (const k of [-40, 40]) p.move(k, -33, () => { p.rect(-5, -8, 10, 14, k < 0 ? '#48ffd2' : '#ff6fae', 3, 1.8); p.rect(-3, -12, 6, 4, '#ffffff', 1, 1.4); });
+    for (let i = 0; i < 6; i++) p.path(c => { const a = -66 + i * 22; c.moveTo(a, -104); c.lineTo(a + 22, -104); c.lineTo(a + 22, -84); c.arc(a + 11, -84, 11, 0, Math.PI); c.closePath(); }, i % 2 ? '#f5f7ff' : '#28c8a8', 2.2, [-66, -104, 132, 36]);
+  });
+  glow(ctx, 0, -126, 80, '#48ffd2', 0.35 + Math.sin(t * 4) * 0.1, 40);
+  ctx.translate(0, b);
+  baked('shopSign', -70, -156, 140, 60, p => {
+    p.rect(-60, -146, 120, 36, '#231c48', 10, 3); p.c.lineWidth = 2; p.c.strokeStyle = '#48ffd2'; p.c.beginPath(); p.c.roundRect(-56, -142, 112, 28, 7); p.c.stroke();
+    p.poly([-42, -142, -53, -126, -45, -126, -50, -113, -35, -131, -43, -131], '#ffe14a', 2); bakedText(p, '스피드 상점', 10, -127, 15, '#ffffff');
+  });
+  ctx.restore();
+  if (hot) label('눌러서 강화', SHOP.x, SHOP.y + 18, 14, '#08251f', '#48ffd2');
+}
+// 로얄 퓨즈 (그림은 art-royal.js)
+const fuseTime = ms => { const s = Math.ceil(ms / 1000), two = v => String(v).padStart(2, '0'); return `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; };
+const buildingCache = {};
+function buildingSprite(id) {
+  const b = BUILD_ART[id];
+  return buildingCache[id] || (buildingCache[id] = finish(layer(b.box[2] * 2, b.box[3] * 2, c => { c.scale(2, 2); c.translate(-b.box[0], -b.box[1]); b.draw(mkPen(c)); }), 6));
+}
+function drawBuilding(id, x, y, k) {
+  const b = BUILD_ART[id];
+  shadow(ctx, x, y + 2, b.box[2] * k * 0.42, 0.7);
+  ctx.drawImage(buildingSprite(id), x + b.box[0] * k, y + b.box[1] * k, b.box[2] * k, b.box[3] * k);
+}
+function drawFuse(t) {
+  const hot = isHot('fuse'), run = !!S.fuse, left = fuseLeft(), ready = run && left <= 0, k = run ? 1 - left / BALANCE.fuseMs : 0;
+  const x = FUSE.x + 4 + (run && !ready && !calmMotion ? Math.sin(t * 30) * 0.6 : 0), y = FUSE.y, sx = x + 17, sy = y - 28;   // sx, sy: 셔터 가운데
+  if (hot || ready) glow(ctx, sx, y - 70, 130, ready ? '#ffe14a' : '#ffcf33', ready ? 0.5 + Math.sin(t * 5) * 0.15 : 0.4);
+  drawBuilding('royalfuse', x, y, 0.72);
+  if (run && !ready) {
+    glow(ctx, sx, sy, 50, '#ff8a3a', 0.45 + Math.sin(t * 6) * 0.15, 30);
+    S.fuse.mats.forEach((m, n) => { ctx.globalAlpha = 1 - k * 0.6; drawItem(ctx, m.id, m.gold, sx - 30 + n * 20, sy - 6, 24, t, n); });
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#1a1038'; ctx.beginPath(); ctx.roundRect(sx - 36, sy + 14, 72, 8, 4); ctx.fill();
+    ctx.fillStyle = '#ffcf33'; ctx.beginPath(); ctx.roundRect(sx - 35, sy + 15, 70 * Math.max(0.03, k), 6, 3); ctx.fill();
+  }
+  if (ready) {
+    const g = ctx.createLinearGradient(0, sy - 30, 0, sy + 28); g.addColorStop(0, '#fff6c0ee'); g.addColorStop(1, '#ffcf3300');
+    ctx.fillStyle = g; ctx.fillRect(sx - 40, sy - 28, 80, 56);
+    star(ctx, sx, sy - 4, 16 + Math.sin(t * 6) * 2, '#fff3a0'); label('?', sx, sy - 3, 20, '#ffffff');
+    for (let n = 0; n < 5; n++) { const a = t * 1.2 + n * TAU / 5; star(ctx, sx + Math.cos(a) * 70, y - 70 + Math.sin(a) * 50, 5 + Math.sin(t * 6 + n) * 2.4, '#fff3a0'); }
+  }
+  drawLuckClover(ctx, t);
+  if (ready) label('완료! 눌러서 획득', sx, y + 18, 14, '#4a2800', '#ffe14a');
+  else if (run) label(fuseTime(left), sx, y + 18, 14, '#fff3c0', '#3a1c4aee');
+  else label(hot ? '눌러서 퓨즈' : '로얄 퓨즈', sx, y + 18, 13, hot ? '#3a1c08' : '#ffffff', hot ? '#ffcf33' : '#140d2ce6');
+}
+function drawOwner(o, t) {
+  const art = OWNER_ART[o.zone], conf = ZONES[o.zone].owner, frozen = on('freeze') && o.state !== 'instant';
+  const asleep = o.state === 'sleep', chasing = o.state === 'chase' || o.state === 'instant', tt = frozen ? 0 : t;
+  if (asleep) {
+    ctx.save(); ctx.translate(o.x, o.y);
+    baked('sleep' + o.zone, -60, -70, 120, 100, p => p.move(0, 6, () => art.head(p, 'sleep', 0)));
+    ctx.translate(0, 50); ctx.scale(1, 1 + Math.sin(t * 1.8) * 0.035); ctx.translate(0, -50);
+    baked('blanket' + o.zone, -54, -24, 108, 90, p => drawBlanket(p, o.zone, 0));
+    ctx.restore();
+    const b = (Math.sin(t * 1.8) + 1) / 2; ctx.globalAlpha = 0.7; pen.circ(o.x + 15, o.y - 10, 3 + b * 6, '#c8f2ff', 1.4); ctx.globalAlpha = 1;
+    for (let k = 0; k < 3; k++) { const f = (t * 0.45 + k / 3) % 1; ctx.globalAlpha = Math.sin(f * Math.PI); label('Z', o.x + 34 + f * 26, o.y - 34 - f * 48, 14 + f * 12, '#ffffff'); } ctx.globalAlpha = 1;
+    label(conf.name, o.x, o.y + 66, 13, '#ffffff', '#140d2ccc');
+    return;
+  }
+  const mood = o.state === 'alert' ? 'alert' : chasing ? 'chase' : 'walk', run = o.state === 'sleep' || o.state === 'alert' ? 0 : Math.sin(tt * (chasing ? 17 : 9));
+  const hop = o.state === 'alert' ? Math.abs(Math.sin(o.timer * 8)) * 14 : Math.abs(run) * 5, sc = 1.06;
+  shadow(ctx, o.x, o.y + 34, 34, 0.65);
+  pen.move(o.x, o.y - hop, () => { art.body(pen, run, mood, tt); art.head(pen, mood, tt); }, chasing ? o.face * 0.08 : 0, sc);
+  if (chasing && !frozen && !calmMotion) for (let k = 0; k < 3; k++) { ctx.globalAlpha = 0.5; ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; const yy = o.y - 24 + k * 22; ctx.beginPath(); ctx.moveTo(o.x - o.face * 38, yy); ctx.lineTo(o.x - o.face * (56 + Math.sin(t * 30 + k) * 8), yy); ctx.stroke(); ctx.globalAlpha = 1; }
+  if (frozen) { ctx.globalAlpha = 0.55; pen.rect(o.x - 42, o.y - 62, 84, 104, '#9fe6ff', 14, 2.4); ctx.globalAlpha = 1; pen.line([o.x - 28, o.y - 48, o.x - 28, o.y + 10], '#ffffff', 5); }
+  if (o.state === 'alert') { const s = 1 + Math.sin(t * 20) * 0.1; pen.move(o.x, o.y - 88, () => label('!', 0, 0, 46, '#ff3b5c'), 0, s); }
+  else label(chasing ? '거기 서!' : conf.name, o.x, o.y - 80, 14, chasing ? '#ff8a9c' : '#fff', '#140d2ce6');
+}
+function drawPlayer(p, t) {
+  shadow(ctx, p.x, p.y + 29, 22, 0.65);
+  if (on('speed')) { glow(ctx, p.x, p.y, 56, '#ffe14a', 0.35); if (p.moving) for (let k = 1; k < 4; k++) { ctx.globalAlpha = 0.18; ctx.fillStyle = '#ffe14a'; ctx.beginPath(); ctx.ellipse(p.x - p.vx * 0.02 * k, p.y - p.vy * 0.02 * k, 18, 26, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; } }
+  if (p.inv > 0 && Math.floor(t * 12) % 2) ctx.globalAlpha = 0.5;
+  pen.move(p.x, p.y, () => drawPlayerArt(pen, { t, dir: p.dir, face: p.face, moving: p.moving, walk: p.walk, stunned: p.stun > 0 || p.scared, carrying: !!p.carry || !!p.block, boost: on('speed') }));
+  ctx.globalAlpha = 1;
+  if (p.block) { const y = p.y - 80 + Math.sin(t * 3) * 3; glow(ctx, p.x, y, 50, '#9f8cff', 0.55 + Math.sin(t * 5) * 0.12); ctx.drawImage(icon('block'), p.x - 38, y - 38, 76, 76); }
+  if (p.carry) { const y = p.y - 74 + Math.sin(p.walk * 2) * 2.4; drawAura(ctx, defOf(p.carry).rarity, p.x, y, t); drawItem(ctx, p.carry.id, p.carry.gold, p.x, y, 72, t, p.carry.uid); drawTraits(ctx, pen, p.carry, p.x, y, 72, t); }
+}
+let vignette, vigKey = '';
+function drawOverlay(t) {
+  const key = view.w + 'x' + Math.round(view.h);
+  if (key !== vigKey) { vigKey = key; vignette = layer(150, 225, c => { const g = c.createRadialGradient(75, 105, 60, 75, 112, 160); g.addColorStop(0, '#0a042000'); g.addColorStop(1, '#0a042066'); c.fillStyle = g; c.fillRect(0, 0, 150, 225); }); }
+  const tint = c => { ctx.fillStyle = c; ctx.fillRect(0, 0, view.w, view.h); }, z = zoneAt(R.player.y);
+  if (z >= 0) { const k = { lava: '#ff3a1a14', void: '#5a2fd01c', ice: '#8fd8ff12', sand: '#ffb84a10', trees: '#00402a1c', none: '#fff6a00c', core: '#00ffd210' }[ZONES[z].terrain]; tint(k); }
+  ctx.drawImage(vignette, 0, 0, view.w, view.h);
+  if (on('gold')) tint('#ffc4001f');
+  if (on('luck')) tint('#48ff8a16');
+}
+function drawMinimap() {
+  const h = Math.min(250, view.h * 0.28), x = view.w - 19, y0 = view.h * 0.4, sy = y => y0 + clamp(y / WORLD.h, 0, 1) * h;
+  ctx.fillStyle = '#140d2ccc'; ctx.beginPath(); ctx.roundRect(x - 5, y0 - 5, 18, h + 10, 9); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.roundRect(x, y0, 8, h, 4); ctx.clip();
+  ZONES.forEach((z, i) => { ctx.fillStyle = z.color; ctx.fillRect(x, sy(zoneTop(i)), 8, sy(zoneBottom(i)) - sy(zoneTop(i)) - 1); });
+  ctx.fillStyle = '#6d7bbd'; ctx.fillRect(x, sy(WORLD.baseTop), 8, h); ctx.restore();
+  const y = sy(R.player.y); ctx.lineWidth = 2; ctx.strokeStyle = '#120a24'; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x - 2, y); ctx.lineTo(x - 13, y - 7); ctx.lineTo(x - 13, y + 7); ctx.closePath(); ctx.stroke(); ctx.fill();
+}

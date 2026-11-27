@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>업데이트 1: 로얄 퓨즈 · 트리오 머신</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#0b0720;--card:#1b1538;--card2:#241c4a;--line:#3d3270;--txt:#f5f2ff;--dim:#b5acdc;--cy:#48ffd2;--pk:#ff4fa3;--yl:#ffe14a;--rd:#ff5a4a;--gold:#ffcf33}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(circle at 50% 0,#2a1f5c,var(--bg) 60%) fixed;color:var(--txt);font:500 16px/1.65 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+main{max-width:980px;margin:auto;padding:28px 18px 80px}
+h1{font-size:clamp(28px,6vw,44px);line-height:1.2;margin:0 0 6px;text-wrap:balance}
+h1 small{display:block;font-size:16px;color:var(--cy);letter-spacing:.08em;margin-bottom:6px}
+h2{font-size:26px;margin:56px 0 14px;display:flex;align-items:center;gap:10px}
+h2 b{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--cy);color:#06261f;font-size:17px;flex:none}
+h3{font-size:19px;margin:28px 0 10px}
+p{margin:0 0 12px;max-width:68ch}
+.lead{color:var(--dim);font-size:17px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 8px}
+nav a{color:var(--txt);text-decoration:none;background:var(--card);border:1px solid var(--line);padding:6px 12px;border-radius:999px;font-size:14px}
+nav a:hover{border-color:var(--cy)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.two{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}
+.tag{display:inline-block;font-size:12px;font-weight:800;padding:1px 9px;border-radius:999px;vertical-align:middle}
+.fix{background:#123f36;color:var(--cy);border:1px solid #1f7a66}
+.ask{background:#4a3a08;color:var(--yl);border:1px solid #8a6a10}
+.mine{background:#3a1440;color:#ff9dcd;border:1px solid #7a2a6a}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-size:14px;font-weight:700}
+td.n,th.n{text-align:right}
+.scroll{overflow-x:auto}
+.char{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.char video{display:block;width:100%;aspect-ratio:1;background:#0b0720}
+.char div{padding:10px 12px}
+.char b{font-size:17px}
+.char div>span{display:block;color:var(--dim);font-size:14px}
+.char em{font-style:normal;color:var(--yl);font-weight:800}
+figure{margin:0}
+figure img{display:block;width:100%;border-radius:14px;border:1px solid var(--line)}
+figcaption{color:var(--dim);font-size:14px;margin-top:6px}
+.note{border-left:4px solid var(--yl);background:#2a2208;padding:12px 14px;border-radius:0 12px 12px 0;margin:14px 0}
+.note.red{border-color:var(--rd);background:#2e0e14}
+.sum{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-top:18px}
+.sum div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.sum b{display:block;font-size:18px}
+.sum span{color:var(--dim);font-size:14px}
+ol.q li{margin-bottom:10px}
+/* 게임 창 미리보기 */
+.ui{width:100%;max-width:380px;margin:auto;border-radius:18px;overflow:hidden;background:linear-gradient(#2a2156,#150f2e);border:3px solid #ffcf33;box-shadow:0 14px 40px #000a}
+.ui header{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 16px;background:linear-gradient(100deg,#7a3ad0,#c08a1c);font-weight:900;font-size:20px}
+.ui header i{font-style:normal;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#0006;font-size:20px}
+.ui .body{padding:14px}
+.slots4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.slot{aspect-ratio:1;border:2px dashed #8a6ac8;border-radius:12px;background:#0c0820;display:grid;place-items:center;color:#8a7ab8;font-size:24px}
+.slot img{width:88%}
+.res{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.res div{text-align:center;background:#0c0820aa;border:2px solid var(--rc,#6a5ab8);border-radius:12px;padding:4px 2px}
+.res img{width:100%;max-width:70px}
+.res b{display:block;font-size:15px;color:var(--yl)}
+.res small{display:block;font-size:11px;color:var(--dim);line-height:1.2}
+.btn{display:block;text-align:center;font-weight:900;font-size:18px;padding:11px;border-radius:12px;background:linear-gradient(#5dffd8,#18c9a4);color:#04302a}
+.ui.trio{border-color:#48ffd2}
+.ui.trio header{background:linear-gradient(100deg,#1f6e74,#2f6a8a)}
+.row3{display:grid;grid-template-columns:1.1fr 1fr;gap:10px;align-items:center;padding:10px;border:2px solid #3d3270;border-radius:14px;margin-bottom:10px;background:#0c0820aa}
+.row3 .pic{position:relative;text-align:center}
+.row3 .pic img{width:100%;max-width:140px}
+.row3 .pic em{position:absolute;right:0;top:0;font-style:normal;font-weight:900;color:var(--yl);background:#140d2ce6;border-radius:8px;padding:0 7px;font-size:14px}
+.row3 b{display:block;font-size:15px;margin-bottom:4px}
+.row3 .s3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:6px}
+.row3 .s3 span{aspect-ratio:1;border:2px dashed #3fa08a;border-radius:9px;background:#08051a;display:grid;place-items:center}
+.row3 .s3 img{width:90%}
+.row3 .btn{font-size:15px;padding:6px}
+.ui.code{border-color:#f7a01e;background:#141826}
+.ui.code header{background:linear-gradient(100deg,#d9540a,#f7a01e)}
+.codein{height:52px;border:2px solid #f7a01e;border-radius:12px;background:#0a0d16;display:grid;place-items:center;font-weight:800;font-size:18px;margin-bottom:10px}
+.sold{text-align:center;font-weight:900;font-size:30px;color:#ff4a5a;letter-spacing:.06em;transform:rotate(-4deg);border:4px solid #ff4a5a;border-radius:12px;padding:2px 10px;width:max-content;margin:0 auto 12px;text-shadow:0 2px 0 #000}
+.cbtn{display:grid;grid-template-columns:1.7fr 1fr;gap:10px}
+.cbtn span{text-align:center;padding:11px;border-radius:12px;font-weight:800;background:linear-gradient(100deg,#ef7d1c,#f9a41c)}
+.cbtn span+span{background:#2a303c}
+code{font-family:Consolas,monospace;background:#0c0820;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--cy)}
+.kfmt td:last-child{font-weight:900;color:var(--yl)}
+footer{margin-top:60px;color:var(--dim);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1><small>서버 터뜨리기 · 업데이트 1 기획서</small>로얄 퓨즈와 트리오 머신</h1>
+  <p class="lead">보내 주신 손그림 3장을 게임 그림으로 옮긴 모습이에요. <b style="color:var(--cy)">2026년 11월 26일 로얄 퓨즈를 게임에 적용했어요.</b> 일반~영웅 재료는 예전 가을 퓨즈 결과가, 비밀 재료만 로얄 캐릭터가 나와요. <b style="color:var(--yl)">트리오 머신과 트리오 재료 덤은 나중에 넣을 예정이라 지금은 빠져 있어요.</b></p>
+  <div class="note"><b>11월 26일 추가로 바뀐 것.</b> 어뷰즈 한정 캐릭터 7개와 /crash(서버 폭주) 명령을 없앴어요. 로얄 캐릭터 수익을 올렸고(썬 450k, 라 퓨즈 190k), 나머지 비밀은 모두 200k 이하로 맞췄어요. 트리오 머신에 넣을 <b>새 트리오 2개(로얄, 체육)</b>를 3장과 4장에 구상해 뒀어요.</div>
+  <p><span class="tag fix">확정</span> 말씀해 주신 것 &nbsp; <span class="tag ask">확인 필요</span> 손그림을 제가 읽은 것 &nbsp; <span class="tag mine">제안</span> 제가 정한 것</p>
+  <nav>
+    <a href="#s1">1. 한눈에 보기</a><a href="#s2">2. 로얄 퓨즈</a><a href="#s3">3. 트리오 머신</a><a href="#s4">4. 새 캐릭터 14종</a><a href="#s5">5. 비밀 5000과 스폰</a><a href="#s6">6. 숫자 표기</a><a href="#s7">7. sold out 코드</a><a href="#s8">8. 확인할 것</a>
+  </nav>
+
+  <h2 id="s1"><b>1</b>한눈에 보기</h2>
+  <div class="two">
+    <figure><img src="사진/게임화면_PC.png" alt="기지에 로얄 퓨즈와 트리오 머신이 놓인 게임 화면"><figcaption>PC 화면. 왼쪽이 로얄 퓨즈(가을 퓨즈 자리), 가운데가 트리오 머신, 우리에는 새 캐릭터 5종</figcaption></figure>
+    <figure><img src="사진/게임화면_모바일.png" alt="같은 장면의 휴대폰 화면"><figcaption>휴대폰 화면 (390 x 844)</figcaption></figure>
+  </div>
+  <div class="sum">
+    <div><b>로얄 퓨즈</b><span>가을 퓨즈를 없애고 이걸로 교체. 결과 4종</span></div>
+    <div><b>트리오 머신</b><span>정해진 3개를 넣으면 트리오 1개 제작. 3종</span></div>
+    <div><b>새 캐릭터 12종</b><span>로얄 4, 트리오 재료 5, 트리오 3</span></div>
+    <div><b>숫자 k / m / b / t / Qa</b><span>5.4만 → 54k, 523.7만 → 5.2m</span></div>
+  </div>
+
+  <h2 id="s2"><b>2</b>로얄 퓨즈</h2>
+  <div class="two">
+    <div class="char"><video src="영상/royalfuse.webm" autoplay loop muted playsinline></video><div><b>로얄 퓨즈 건물</b><span>왕관 지붕 + 셔터 문 + 옆 레버 기계 <span class="tag ask">확인 필요</span></span></div></div>
+    <div>
+      <div class="ui">
+        <header>Royal Fuse <i>×</i></header>
+        <div class="body">
+          <div class="slots4"><span class="slot">+</span><span class="slot">+</span><span class="slot">+</span><span class="slot">+</span></div>
+          <div class="res">
+            <div style="--rc:#ffcf33"><img src="사진/divinecrown.png" alt=""><b>75%</b><small>디바인 크라운</small></div>
+            <div style="--rc:#dfe8ff"><img src="사진/divinesword.png" alt=""><b>15%</b><small>디바인 소드</small></div>
+            <div style="--rc:#4fc89a"><img src="사진/lafuse.png" alt=""><b>7%</b><small>라 퓨즈</small></div>
+            <div style="--rc:#ff8a2e"><img src="사진/sun.png" alt=""><b>3%</b><small>썬</small></div>
+          </div>
+          <span class="btn">퓨즈</span>
+        </div>
+      </div>
+      <p style="text-align:center;color:var(--dim);font-size:14px;margin-top:8px">손그림 창을 그대로 옮김. 비밀 4개를 넣었을 때 확률이 보이는 모습</p>
+    </div>
+  </div>
+  <h3>규칙</h3>
+  <p><span class="tag fix">확정</span> 재료 4개를 넣고 돌리면 1시간 30분 뒤 결과 1개가 나와요. 지금 퓨즈와 같아요.</p>
+  <p><span class="tag fix">확정</span> 4개가 <b>전부 비밀</b>이면 아래 줄 확률, 하나라도 아니면 위 줄 확률이에요.</p>
+  <div class="box scroll">
+    <table>
+      <thead><tr><th>넣은 재료</th><th class="n">디바인 크라운</th><th class="n">디바인 소드</th><th class="n">라 퓨즈</th><th class="n">썬</th></tr></thead>
+      <tbody>
+        <tr><td>비밀 4개가 아님</td><td class="n">90%</td><td class="n">10%</td><td class="n">-</td><td class="n">-</td></tr>
+        <tr><td>비밀 4개</td><td class="n">75%</td><td class="n">15%</td><td class="n">7% <span class="tag ask">확인 필요</span></td><td class="n">3%</td></tr>
+        <tr><td>초당 수익</td><td class="n">30k</td><td class="n">80k</td><td class="n">190k</td><td class="n">450k</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="margin-top:10px"><span class="tag ask">확인 필요</span> 손글씨 "X%"는 7%로 읽었어요. 75 + 15 + 7 + 3 = 100이 돼요.</p>
+  <p><span class="tag mine">제안</span> 퓨즈 확률 2배 이벤트 때는 크라운을 뺀 나머지가 2배가 돼요. 비밀 4개 기준으로 크라운 50, 소드 30, 라 퓨즈 14, 썬 6%예요.</p>
+  <p><span class="tag mine">제안</span> 트리오 재료 덤: 돌릴 때마다 <b>20%</b> 확률로 트리오 재료 1개를 더 줘요. 위 확률표는 그대로 두고 따로 얹는 방식이에요.</p>
+  <div class="box scroll">
+    <table>
+      <thead><tr><th>덤으로 나오는 재료 (덤이 나왔을 때)</th><th class="n">확률</th><th class="n">실제 확률 (20% x)</th></tr></thead>
+      <tbody>
+        <tr><td>축구공</td><td class="n">30%</td><td class="n">6%</td></tr>
+        <tr><td>테니스공</td><td class="n">30%</td><td class="n">6%</td></tr>
+        <tr><td>안경</td><td class="n">30%</td><td class="n">6%</td></tr>
+        <tr><td>고리 행성</td><td class="n">5%</td><td class="n">1%</td></tr>
+        <tr><td>웃는 행성</td><td class="n">5%</td><td class="n">1%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="note"><b>수익 조정 후.</b> 비밀 4개를 넣었을 때 평균은 30k x 0.75 + 80k x 0.15 + 190k x 0.07 + 450k x 0.03 ≈ <b>61k</b>예요. 예전(14k)보다 훨씬 덜 손해예요. 낮은 비밀(정령 5k, 예티 15k)을 넣으면 이득이고, 높은 비밀(셔틀콕 200k)은 넣지 않는 게 나아요.</div>
+
+  <h2 id="s3"><b>3</b>트리오 머신</h2>
+  <div class="two">
+    <div class="char"><video src="영상/triomachine.webm" autoplay loop muted playsinline></video><div><b>트리오 머신 건물</b><span>손그림에 건물이 없어서 제가 디자인했어요 <span class="tag mine">제안</span>. 투입구 3개(공, 공부, 행성)가 가운데 기계로 들어가요.</span></div></div>
+    <div class="ui trio">
+      <header>Trio machine! <i>×</i></header>
+      <div class="body">
+        <div class="row3"><div class="pic"><img src="사진/balltrio.png" alt=""><em>1.2k</em></div><div><b>ball trios</b><div class="s3"><span><img src="사진/soccerball.png" alt=""></span><span><img src="사진/f_shuttle.png" alt=""></span><span><img src="사진/tennisball.png" alt=""></span></div><span class="btn">제작!</span></div></div>
+        <div class="row3"><div class="pic"><img src="사진/studytrio.png" alt=""><em>35k</em></div><div><b>study trios</b><div class="s3"><span></span><span></span><span></span></div><span class="btn">제작!</span></div></div>
+        <div class="row3"><div class="pic"><img src="사진/planettrio.png" alt=""><em>98k</em></div><div><b>planet trios</b><div class="s3"><span></span><span></span><span></span></div><span class="btn">제작!</span></div></div>
+        <div class="row3"><div class="pic"><img src="사진/royaltrio.png" alt=""><em>300k</em></div><div><b>royal trios</b><div class="s3"><span><img src="사진/divinecrown.png" alt=""></span><span><img src="사진/divinesword.png" alt=""></span><span><img src="사진/lafuse.png" alt=""></span></div><span class="btn">제작!</span></div></div>
+        <div class="row3"><div class="pic"><img src="사진/sporttrio.png" alt=""><em>60k</em></div><div><b>sport trios</b><div class="s3"><span></span><span></span><span></span></div><span class="btn">제작!</span></div></div>
+      </div>
+    </div>
+  </div>
+  <h3>규칙</h3>
+  <p><span class="tag fix">확정</span> 줄마다 정해진 재료 3개를 넣고 <b>제작!</b>을 누르면 트리오 캐릭터 1개가 돼요. 공 트리오 줄은 재료를 넣은 모습이에요.</p>
+  <div class="box scroll">
+    <table>
+      <thead><tr><th>트리오</th><th>재료 3개</th><th class="n">초당 수익</th></tr></thead>
+      <tbody>
+        <tr><td>공 트리오</td><td>축구공 + 셔틀콕 + 테니스공</td><td class="n">1.2k <span class="tag ask">확인 필요</span></td></tr>
+        <tr><td>공부 트리오</td><td>안경 + 연필 + 지우개</td><td class="n">35k <span class="tag ask">확인 필요</span></td></tr>
+        <tr><td>행성 트리오</td><td>고리 행성 + 썬 + 웃는 행성</td><td class="n">98k</td></tr>
+        <tr><td><b>로얄 트리오</b> <span class="tag mine">새 구상</span></td><td>디바인 크라운 + 디바인 소드 + 라 퓨즈</td><td class="n">300k</td></tr>
+        <tr><td><b>체육 트리오</b> <span class="tag mine">새 구상</span></td><td>탁구공 + 라켓 + 줄넘기</td><td class="n">60k</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="margin-top:10px"><span class="tag ask">확인 필요</span> 손글씨 "1.2k"와 "x5k"를 1.2k, 35k로 읽었어요.</p>
+  <p><span class="tag mine">새 구상</span> <b>로얄 트리오</b>는 로얄 퓨즈에서 나오는 3종을 모아요. 재료 수익 합(30k + 80k + 190k = 300k)과 같아서, 우리 칸 3개를 1개로 줄이는 게 이득이에요. <b>체육 트리오</b>는 영웅 재료 퓨즈 결과 3종(탁구공 4k, 라켓 30k, 줄넘기 10k)을 모아요. 라켓이 7%라 모으기 어려워서 합(44k)보다 조금 높은 60k로 정했어요.</p>
+  <p><span class="tag mine">제안</span> 기다리는 시간 없이 바로 만들어지고, 넣은 3개는 사라져요. 특성(불, 외계인)이 붙은 재료를 넣으면 트리오에도 이어져요.</p>
+
+  <h2 id="s4"><b>4</b>새 캐릭터 12종 <span style="font-size:15px;color:var(--dim);font-weight:500">(360도 회전 영상)</span></h2>
+  <h3>로얄 퓨즈에서 나옴</h3>
+  <div class="grid">
+    <div class="char"><video src="영상/divinecrown.webm" autoplay loop muted playsinline></video><div><b>디바인 크라운</b><span>초당 <em>30k</em> · 90% / 75%</span></div></div>
+    <div class="char"><video src="영상/divinesword.webm" autoplay loop muted playsinline></video><div><b>디바인 소드</b><span>초당 <em>80k</em> · 10% / 15%</span></div></div>
+    <div class="char"><video src="영상/lafuse.webm" autoplay loop muted playsinline></video><div><b>라 퓨즈</b><span>초당 <em>190k</em> · 비밀 4개 7%</span></div></div>
+    <div class="char"><video src="영상/sun.webm" autoplay loop muted playsinline></video><div><b>썬</b><span>초당 <em>450k</em> · 비밀 4개 3%</span></div></div>
+  </div>
+  <h3>트리오 재료 <span class="tag mine">제안</span></h3>
+  <div class="grid">
+    <div class="char"><video src="영상/soccerball.webm" autoplay loop muted playsinline></video><div><b>축구공</b><span>초당 <em>300</em> · 로얄 퓨즈 덤 6%</span></div></div>
+    <div class="char"><video src="영상/tennisball.webm" autoplay loop muted playsinline></video><div><b>테니스공</b><span>초당 <em>300</em> · 로얄 퓨즈 덤 6%</span></div></div>
+    <div class="char"><video src="영상/glasses.webm" autoplay loop muted playsinline></video><div><b>안경</b><span>초당 <em>2k</em> · 로얄 퓨즈 덤 6%</span></div></div>
+    <div class="char"><video src="영상/planetring.webm" autoplay loop muted playsinline></video><div><b>고리 행성</b><span>초당 <em>5k</em> · 로얄 퓨즈 덤 1%</span></div></div>
+    <div class="char"><video src="영상/planetsmile.webm" autoplay loop muted playsinline></video><div><b>웃는 행성</b><span>초당 <em>5k</em> · 로얄 퓨즈 덤 1%</span></div></div>
+  </div>
+  <p style="margin-top:10px">셔틀콕, 연필, 지우개는 원래 있던 캐릭터라 새로 그리지 않았어요. 썬은 로얄 퓨즈 결과를 그대로 써요.</p>
+  <h3>트리오 머신에서 나옴</h3>
+  <div class="grid">
+    <div class="char"><video src="영상/balltrio.webm" autoplay loop muted playsinline></video><div><b>공 트리오</b><span>초당 <em>1.2k</em></span></div></div>
+    <div class="char"><video src="영상/studytrio.webm" autoplay loop muted playsinline></video><div><b>공부 트리오</b><span>초당 <em>35k</em></span></div></div>
+    <div class="char"><video src="영상/planettrio.webm" autoplay loop muted playsinline></video><div><b>행성 트리오</b><span>초당 <em>98k</em></span></div></div>
+    <div class="char"><video src="영상/royaltrio.webm" autoplay loop muted playsinline></video><div><b>로얄 트리오 <span class="tag mine">새 구상</span></b><span>초당 <em>300k</em> · 크라운 + 소드 + 라 퓨즈</span></div></div>
+    <div class="char"><video src="영상/sporttrio.webm" autoplay loop muted playsinline></video><div><b>체육 트리오 <span class="tag mine">새 구상</span></b><span>초당 <em>60k</em> · 탁구공 + 라켓 + 줄넘기</span></div></div>
+  </div>
+  <p style="margin-top:10px">영상은 <code>영상</code> 폴더, 큰 그림은 <code>사진</code> 폴더에 따로 있어요. 게임에서는 지금 캐릭터들처럼 숨쉬기, 둥둥 뜨기 같은 움직임이 붙어요.</p>
+
+  <h2 id="s5"><b>5</b>비밀 5000과 스폰 변경</h2>
+  <p><span class="tag fix">확정</span> 비밀 등급 수익은 5000(5k)부터 시작해요. 가을 퓨즈에서 나오던 비밀 3종(테이프, 종이, 셔틀콕)은 이제 지형에 깔려요.</p>
+  <div class="box scroll">
+    <table>
+      <thead><tr><th>지형</th><th>비밀 캐릭터</th><th class="n">지금 수익</th><th class="n">게임 수익</th><th class="n">나올 확률</th></tr></thead>
+      <tbody>
+        <tr><td>3. 텍스처 없는 숲</td><td>원본 없는 숲 정령</td><td class="n">1.2k</td><td class="n">5k</td><td class="n">0.5%</td></tr>
+        <tr><td>4. 미끄럼 빙판</td><td>일시정지 예티</td><td class="n">4.1k</td><td class="n">15k</td><td class="n">0.5%</td></tr>
+        <tr><td>5. 과열 용암</td><td>블루스크린 악마<br>+ <b>테이프</b></td><td class="n">14k<br>250k</td><td class="n">45k<br>60k</td><td class="n">0.6%<br>0.3%</td></tr>
+        <tr><td>6. 보이드</td><td>원점 해파리<br>+ <b>종이</b></td><td class="n">50k<br>700k</td><td class="n">110k<br>150k</td><td class="n">0.7%<br>0.2%</td></tr>
+        <tr><td>7. 서버 코어</td><td>전 어드민 유령<br>+ <b>셔틀콕</b></td><td class="n">175k<br>3m</td><td class="n">180k<br>200k</td><td class="n">0.8%<br>0.1%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="margin-top:10px"><span class="tag mine">제안</span> 테이프, 종이, 셔틀콕은 그 지형의 두 번째 비밀이 되고, 더 드문 대신 수익이 조금 더 높아요. 지형마다 확률 합 100은 일반 캐릭터에서 조금씩 빼서 맞춰요.</p>
+  <p><span class="tag mine">제안</span> 가을 퓨즈의 나머지 12종 중 연필(일반)과 지우개(고급)는 공부 트리오 재료라서 1~2지형에 깔리게 해요. 나머지 10종(풍선, 양말 등)은 이미 가진 사람은 그대로 갖고, 더는 나오지 않아요.</p>
+
+  <h2 id="s6"><b>6</b>숫자 표기 k / m / b / t / Qa</h2>
+  <p><span class="tag fix">확정</span> 코인, 수익, 판매가를 전부 영어 단위로 바꿔요. 소수점은 한 자리까지만 보여요.</p>
+  <div class="box scroll">
+    <table class="kfmt">
+      <thead><tr><th>단위</th><th>뜻</th><th>지금</th><th>바뀐 뒤</th></tr></thead>
+      <tbody>
+        <tr><td>(없음)</td><td>999까지</td><td>850</td><td>850</td></tr>
+        <tr><td>k</td><td>천 (1,000)</td><td>5,894</td><td>5.8k</td></tr>
+        <tr><td>m</td><td>백만 (1,000,000)</td><td>523.7만</td><td>5.2m</td></tr>
+        <tr><td>b</td><td>십억</td><td>12.50억</td><td>1.2b</td></tr>
+        <tr><td>t</td><td>조</td><td>3.40조</td><td>3.4t</td></tr>
+        <tr><td>Qa</td><td>천조</td><td>2500.00조</td><td>2.5Qa</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="s7"><b>7</b>sold out 코드</h2>
+  <div class="two">
+    <div>
+      <p><span class="tag fix">확정</span> 아래 코드를 입력하면 보상 없이 <b style="color:#ff4a5a">sold out!</b>이 떠요. 대소문자와 띄어쓰기는 상관없어요.</p>
+      <div class="box scroll">
+        <table>
+          <thead><tr><th>코드</th><th>원래 보상 (손그림)</th></tr></thead>
+          <tbody>
+            <tr><td><code>firstcode777</code></td><td>디바인 크라운 + 디바인 소드 (15k)</td></tr>
+            <tr><td><code>sunsunsun333</code></td><td>크라운 + 셔틀콕 (10k)</td></tr>
+            <tr><td><code>forge0620</code></td><td>행성 2개 (20k)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="margin-top:10px"><span class="tag ask">확인 필요</span> 코드 옆 그림은 원래 주던 보상이라고 보고 표에만 적었어요.</p>
+    </div>
+    <div class="ui code">
+      <header>코드 입력 <i>×</i></header>
+      <div class="body">
+        <div class="codein">firstcode777</div>
+        <div class="sold">sold out!</div>
+        <div class="cbtn"><span>제출하기</span><span>닫기</span></div>
+      </div>
+    </div>
+  </div>
+
+  <h2 id="s8"><b>8</b>확인할 것</h2>
+  <ol class="q">
+    <li>라 퓨즈 확률이 <b>7%</b> 맞나요?</li>
+    <li>로얄 퓨즈 건물 모양(왕관 지붕 + 셔터 + 레버 기계)이 그리신 것과 맞나요?</li>
+    <li>트리오 수익 <b>1.2k / 35k / 98k</b> 맞나요?</li>
+    <li>새 트리오 2개(로얄 300k, 체육 60k)의 재료와 수익이 괜찮나요?</li>
+    <li>비밀 4개를 넣고 크라운이 나오면 손해인 문제를 어떻게 할까요? (그대로 / 로얄 수익 올리기 / 조건 바꾸기)</li>
+    <li>트리오 재료를 로얄 퓨즈 덤(20%)으로 주는 방식이 괜찮나요?</li>
+    <li>비밀 수익표(5k / 15k / 45k / 110k / 180k, 테이프 60k, 종이 150k, 셔틀콕 200k)와 테이프, 종이, 셔틀콕 위치가 괜찮나요?</li>
+    <li>가을 퓨즈의 나머지 10종은 더는 안 나오게 해도 되나요?</li>
+  </ol>
+  <p>답해 주시면 바로 게임에 넣을게요.</p>
+  <footer>그림 코드: <code>update1-art.js</code> (게임에 넣을 때 그대로 사용) · 사진: <code>사진</code> 폴더 · 영상: <code>영상</code> 폴더</footer>
+</main>
+</body>
+</html>

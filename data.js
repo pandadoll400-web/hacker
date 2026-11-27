@@ -1,0 +1,226 @@
+'use strict';
+// 콘텐츠 설정 파일. 이름, 등급, 확률, 가격, 속도는 여기만 고치면 됩니다.
+// 물건을 새로 추가할 때는 art-items.js에도 같은 id의 그림을 추가하세요.
+
+const WORLD = { w: 600, zoneH: 640, baseH: 460, baseTop: 4480, h: 4940 };   // baseTop = zoneH x 지형 수
+
+// sell: 판매가 = 초당 수익 x sell, ap: 훔칠 때 AP, first: 첫 수집 보너스 AP, luck: 행운 어뷰즈 배수
+const RARITY = {
+  common:   { name: '일반',        order: 0, color: '#cfd8e8', sell: 20, ap: 2,  first: 5,  luck: 1 },
+  uncommon: { name: '고급',        order: 1, color: '#6fe08a', sell: 20, ap: 4,  first: 8,  luck: 1 },
+  rare:     { name: '희귀',        order: 2, color: '#5fb4ff', sell: 20, ap: 8,  first: 12, luck: 10 },
+  epic:     { name: '영웅',        order: 3, color: '#c58bff', sell: 20, ap: 15, first: 20, luck: 10 },
+  secret:   { name: '비밀',        order: 4, color: '#ff5a4a', sell: 20, ap: 60, first: 100, luck: 3 },
+};
+
+// owner.req: 이 지형에서 훔치는 데 필요한 스피드
+// terrain: none | sand | trees | ice | lava | void | core
+// ai: walk(계속 추격) | lag(멈췄다 순간이동) | dash(돌진) | blink(추격 + 짧은 순간이동)
+const ZONES = [
+  { name: '로딩 초원',      terrain: 'none',  color: '#79cc62', owner: { name: '로딩 할배',    ai: 'walk',  req: 20 } },
+  { name: '렉 사막',        terrain: 'sand',  color: '#eac57a', owner: { name: '렉 낙타',      ai: 'lag',   req: 35 } },
+  { name: '텍스처 없는 숲', terrain: 'trees', color: '#2f7d55', owner: { name: '체크무늬 곰',  ai: 'walk',  req: 55 } },
+  { name: '미끄럼 빙판',    terrain: 'ice',   color: '#a9def5', owner: { name: '미끄럼 경비',  ai: 'dash',  req: 75 } },
+  { name: '과열 용암',      terrain: 'lava',  color: '#8c3a36', owner: { name: '과열 팬 로봇', ai: 'walk',  req: 100 } },
+  { name: '보이드',         terrain: 'void',  color: '#4a3a92', owner: { name: '널 감시자',    ai: 'blink', req: 130 } },
+  { name: '서버 코어',      terrain: 'core',  color: '#16566b', owner: { name: '방화벽 골렘',  ai: 'dash',  req: 165 } },
+];
+
+// income: 우리에 장착했을 때 초당 코인
+// chance: 이 지형에서 나올 확률(%). 지형마다 합이 100
+const ITEMS = [
+  // 1 로딩 초원
+  { id: 'tchair',    zone: 0, rarity: 'common',   chance: 24,  name: 'T포즈 의자',        income: 1 },
+  { id: 'mailbox',   zone: 0, rarity: 'common',   chance: 20,  name: '발송중 우편함',     income: 1 },
+  { id: 'pixfly',    zone: 0, rarity: 'common',   chance: 16,  name: '픽셀 나비',         income: 1.5 },
+  { id: 'pot99',     zone: 0, rarity: 'uncommon', chance: 11,  name: '99% 화분',          income: 2 },
+  { id: 'halfbench', zone: 0, rarity: 'uncommon', chance: 9,   name: '반만 뜬 벤치',      income: 2.5 },
+  { id: 'watercan',  zone: 0, rarity: 'uncommon', chance: 7,   name: '거꾸로 물뿌리개',   income: 3 },
+  { id: 'blinkdoor', zone: 0, rarity: 'rare',     chance: 6,   name: '깜빡이는 문',       income: 8 },
+  { id: 'birdhouse', zone: 0, rarity: 'rare',     chance: 4,   name: '재시도 새집',       income: 10 },
+  { id: 'bufsnail',  zone: 0, rarity: 'epic',     chance: 3,   name: '버퍼링 달팽이',     income: 18 },
+  // 2 렉 사막
+  { id: 'upfan',     zone: 1, rarity: 'common',   chance: 23,  name: '거꾸로 선풍기',     income: 5 },
+  { id: 'tumble',    zone: 1, rarity: 'common',   chance: 19,  name: '멈춘 회전초',       income: 5 },
+  { id: 'nosignal',  zone: 1, rarity: 'common',   chance: 16,  name: '신호 없는 물병',    income: 6 },
+  { id: 'cactus',    zone: 1, rarity: 'uncommon', chance: 11,  name: '뚝뚝 선인장',       income: 8 },
+  { id: 'scorpion',  zone: 1, rarity: 'uncommon', chance: 9,   name: '핑 높은 전갈',      income: 9 },
+  { id: 'warpjar',   zone: 1, rarity: 'uncommon', chance: 8,   name: '순간이동 항아리',   income: 10 },
+  { id: 'clock0',    zone: 1, rarity: 'rare',     chance: 6,   name: '0프레임 시계',      income: 28 },
+  { id: 'pyramid',   zone: 1, rarity: 'rare',     chance: 5,   name: '3초 전 피라미드',   income: 34 },
+  { id: 'laglizard', zone: 1, rarity: 'epic',     chance: 3,   name: '버벅 도마뱀',       income: 65 },
+  // 3 텍스처 없는 숲
+  { id: 'gridtree',  zone: 2, rarity: 'common',   chance: 23,  name: '분홍 격자 나무',    income: 18 },
+  { id: 'acorn',     zone: 2, rarity: 'common',   chance: 19,  name: '저화질 도토리',     income: 19 },
+  { id: 'hedgehog',  zone: 2, rarity: 'common',   chance: 15,  name: '가시 누락 고슴도치', income: 21 },
+  { id: 'mushroom',  zone: 2, rarity: 'uncommon', chance: 16,  name: '투명 버섯',         income: 28 },
+  { id: 'owl',       zone: 2, rarity: 'uncommon', chance: 12,  name: '뒤집힌 부엉이',     income: 32 },
+  { id: 'nocat',     zone: 2, rarity: 'rare',     chance: 6.5, name: '텍스처 없는 고양이', income: 95 },
+  { id: 'fox',       zone: 2, rarity: 'rare',     chance: 4.5, name: '속 보이는 여우',    income: 115 },
+  { id: 'wiredeer',  zone: 2, rarity: 'epic',     chance: 3.5, name: '뼈대만 사슴',       income: 220 },
+  { id: 'spirit',    zone: 2, rarity: 'secret',   chance: 0.5, name: '원본 없는 숲 정령', income: 5000 },
+  // 4 미끄럼 빙판
+  { id: 'bluesnow',  zone: 3, rarity: 'common',   chance: 22,  name: '파란화면 눈사람',   income: 65 },
+  { id: 'sled',      zone: 3, rarity: 'common',   chance: 18,  name: '버벅 썰매',         income: 68 },
+  { id: 'igloo',     zone: 3, rarity: 'common',   chance: 15,  name: '저장 안 된 이글루', income: 75 },
+  { id: 'icecursor', zone: 3, rarity: 'uncommon', chance: 16,  name: '얼음 커서',         income: 95 },
+  { id: 'seal',      zone: 3, rarity: 'uncommon', chance: 13,  name: '바닥에 낀 물개',    income: 110 },
+  { id: 'dupduck',   zone: 3, rarity: 'rare',     chance: 6.5, name: '무한복제 오리',     income: 330 },
+  { id: 'mammoth',   zone: 3, rarity: 'rare',     chance: 5,   name: '저해상도 매머드',   income: 400 },
+  { id: 'mirrorpeng',zone: 3, rarity: 'epic',     chance: 4,   name: '좌우반전 펭귄',     income: 750 },
+  { id: 'yeti',      zone: 3, rarity: 'secret',   chance: 0.5, name: '일시정지 예티',     income: 15000 },
+  // 5 과열 용암
+  { id: 'meltmouse', zone: 4, rarity: 'common',   chance: 21.7,  name: '녹는 마우스',       income: 220 },
+  { id: 'battery',   zone: 4, rarity: 'common',   chance: 18,  name: '빵빵한 배터리',     income: 230 },
+  { id: 'popcorn',   zone: 4, rarity: 'common',   chance: 14,  name: '폭주 팝콘',         income: 250 },
+  { id: 'firefolder',zone: 4, rarity: 'uncommon', chance: 16,  name: '불타는 폴더',       income: 320 },
+  { id: 'gpu',       zone: 4, rarity: 'uncommon', chance: 13,  name: '연기 나는 그래픽카드', income: 370 },
+  { id: 'toaster',   zone: 4, rarity: 'rare',     chance: 6.9, name: '과부하 토스터',     income: 1150 },
+  { id: 'kettle',    zone: 4, rarity: 'rare',     chance: 5,   name: '끓어넘친 주전자',   income: 1400 },
+  { id: 'cablesnake',zone: 4, rarity: 'epic',     chance: 4.5, name: '합선 케이블 뱀',    income: 2600 },
+  { id: 'bsdevil',   zone: 4, rarity: 'secret',   chance: 0.6, name: '블루스크린 악마',   income: 45000 },
+  // 6 보이드
+  { id: 'cube',      zone: 5, rarity: 'common',   chance: 20.8,  name: '사라진 큐브',       income: 780 },
+  { id: 'noname',    zone: 5, rarity: 'common',   chance: 17,  name: '이름 없는 파일',    income: 800 },
+  { id: 'nullframe', zone: 5, rarity: 'common',   chance: 14,  name: '빈 액자',           income: 850 },
+  { id: 'halfshade', zone: 5, rarity: 'uncommon', chance: 17,  name: '반쪽 그림자',       income: 1100 },
+  { id: 'crackeye',  zone: 5, rarity: 'uncommon', chance: 13,  name: '금 간 눈동자',      income: 1250 },
+  { id: 'nullstar',  zone: 5, rarity: 'rare',     chance: 7,   name: '널 포인터 별',      income: 4000 },
+  { id: 'holedonut', zone: 5, rarity: 'rare',     chance: 5.3, name: '블랙홀 도넛',       income: 4800 },
+  { id: 'loopwhale', zone: 5, rarity: 'epic',     chance: 5,   name: '무한루프 고래',     income: 9000 },
+  { id: 'jelly',     zone: 5, rarity: 'secret',   chance: 0.7, name: '원점 해파리',       income: 110000 },
+  // 7 서버 코어
+  { id: 'ramcard',   zone: 6, rarity: 'common',   chance: 20.9,  name: '건망증 램',         income: 2800 },
+  { id: 'lanball',   zone: 6, rarity: 'common',   chance: 17,  name: '엉킨 랜선',         income: 3000 },
+  { id: 'thermal',   zone: 6, rarity: 'common',   chance: 13,  name: '짜다 만 서멀',      income: 3200 },
+  { id: 'router',    zone: 6, rarity: 'uncommon', chance: 17,  name: '깜빡이 공유기',     income: 4000 },
+  { id: 'hdd',       zone: 6, rarity: 'uncommon', chance: 13,  name: '딸깍 하드디스크',   income: 4400 },
+  { id: 'cpu',       zone: 6, rarity: 'rare',     chance: 7.2, name: '자아 생긴 CPU',     income: 14000 },
+  { id: 'fwbrick',   zone: 6, rarity: 'rare',     chance: 6,   name: '탈출한 방화벽 벽돌', income: 16000 },
+  { id: 'rootkey',   zone: 6, rarity: 'epic',     chance: 5,   name: '루트 권한 열쇠',    income: 32000 },
+  { id: 'exadmin',   zone: 6, rarity: 'secret',   chance: 0.8, name: '전 어드민 유령',    income: 180000 },
+
+  // 지형에 나오는 비밀 (원래 퓨즈 결과)
+  { id: 'f_tape',    zone: 4, rarity: 'secret',   chance: 0.3, name: '테이프',   income: 60000 },
+  { id: 'f_paper',   zone: 5, rarity: 'secret',   chance: 0.2, name: '종이',     income: 150000 },
+  { id: 'f_shuttle', zone: 6, rarity: 'secret',   chance: 0.1, name: '셔틀콕',   income: 200000 },
+  // 퓨즈 결과: 넣은 재료 등급에 따라 나옴 (확률은 아래 FUSE_TABLE)
+  { id: 'f_pencil',  zone: -1, kind: 'fuse', rarity: 'common',   chance: 0, name: '연필',   income: 60 },
+  { id: 'f_eraser',  zone: -1, kind: 'fuse', rarity: 'common',   chance: 0, name: '지우개', income: 150 },
+  { id: 'f_balloon', zone: -1, kind: 'fuse', rarity: 'common',   chance: 0, name: '풍선',   income: 500 },
+  { id: 'f_sock',    zone: -1, kind: 'fuse', rarity: 'uncommon', chance: 0, name: '양말',   income: 150 },
+  { id: 'f_brush',   zone: -1, kind: 'fuse', rarity: 'uncommon', chance: 0, name: '칫솔',   income: 400 },
+  { id: 'f_yoyo',    zone: -1, kind: 'fuse', rarity: 'uncommon', chance: 0, name: '요요',   income: 1200 },
+  { id: 'f_umbrella',zone: -1, kind: 'fuse', rarity: 'rare',     chance: 0, name: '우산',   income: 600 },
+  { id: 'f_bulb',    zone: -1, kind: 'fuse', rarity: 'rare',     chance: 0, name: '전구',   income: 1500 },
+  { id: 'f_boomer',  zone: -1, kind: 'fuse', rarity: 'rare',     chance: 0, name: '부메랑', income: 5000 },
+  { id: 'f_pingpong',zone: -1, kind: 'fuse', rarity: 'epic',     chance: 0, name: '탁구공', income: 4000 },
+  { id: 'f_rope',    zone: -1, kind: 'fuse', rarity: 'epic',     chance: 0, name: '줄넘기', income: 10000 },
+  { id: 'f_racket',  zone: -1, kind: 'fuse', rarity: 'epic',     chance: 0, name: '라켓',   income: 30000 },
+  // 비밀을 넣으면 나오는 로얄 캐릭터
+  { id: 'divinecrown', zone: -1, kind: 'royal', rarity: 'epic',   chance: 0, name: '디바인 크라운', income: 30000 },
+  { id: 'divinesword', zone: -1, kind: 'royal', rarity: 'epic',   chance: 0, name: '디바인 소드',   income: 80000 },
+  { id: 'lafuse',      zone: -1, kind: 'royal', rarity: 'secret', chance: 0, name: '라 퓨즈',       income: 190000 },
+  { id: 'sun',         zone: -1, kind: 'royal', rarity: 'secret', chance: 0, name: '썬',            income: 450000 },
+  // Celestial 럭키블럭에서만 나옴 (확률은 아래 LUCKY_BLOCKS)
+  { id: 'cl_chick',  zone: -1, kind: 'lucky', rarity: 'rare',   chance: 0, name: '별똥 병아리',       income: 3000 },
+  { id: 'cl_rabbit', zone: -1, kind: 'lucky', rarity: 'rare',   chance: 0, name: '초승달 토끼',       income: 6000 },
+  { id: 'cl_cat',    zone: -1, kind: 'lucky', rarity: 'epic',   chance: 0, name: '성운 고양이',       income: 15000 },
+  { id: 'cl_whale',  zone: -1, kind: 'lucky', rarity: 'epic',   chance: 0, name: '토성 고래',         income: 40000 },
+  { id: 'cl_dragon', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '셀레스티얼 드래곤', income: 150000 },
+  // 트리오 머신(축구공, 테니스공, 안경, 행성, 트리오 3종)은 나중에. 그림은 art-royal.js, 기획은 업데이트 1 폴더
+];
+const ITEM_BY_ID = Object.fromEntries(ITEMS.map(d => [d.id, d]));
+
+// 특성: 이벤트 때 맵에 있는 캐릭터에 붙음. mul: 수익 배수(여러 개면 곱함), chance: 지나갈 때 붙을 확률(%)
+const TRAITS = {
+  fire:  { name: '불',     mul: 2.5, chance: 15, color: '#ff8a3a' },
+  alien: { name: '외계인', mul: 2,   chance: 20, color: '#8dff6a' },
+};
+// short: 아래 알림 줄에 쓰는 짧은 이름 ("Forge가 2배럭을 활성화 했다!")
+const EVENTS = {
+  fuseluck: { name: '퓨즈 확률 UP', short: '퓨즈럭' },
+  fire:     { name: '불 레이저',     short: '불' },
+  ufo:      { name: 'UFO 습격',      short: '외계인' },
+  luck2:    { name: '서버 행운 2배', short: '2배럭' },   // 희귀, 영웅, 비밀이 지형에 나올 확률 2배
+};
+// 타이탄 포지 스냅을 하면 켜지는 이벤트
+const SNAP_EVENTS = ['fuseluck', 'fire', 'ufo', 'luck2'];
+const LUCK2_RARITIES = ['rare', 'epic', 'secret'];
+// 이벤트 예약. 적어 둔 시각(한국 시간 +09:00)에 저절로 켜지고 minutes분 뒤에 꺼짐. 같은 시각에 여러 개도 가능
+// 예: { id: 'fire', start: '2026-12-01T20:00+09:00', minutes: 30 },
+// 각자 기기의 시계를 쓰므로, 온라인으로 바꿀 때는 서버 시간을 써야 합니다.
+const EVENT_SCHEDULE = [
+  { id: 'fuseluck', start: '2026-11-25T21:15+09:00', minutes: 120 },
+  { id: 'fire',     start: '2026-11-25T21:15+09:00', minutes: 120 },
+  { id: 'ufo',      start: '2026-11-25T21:15+09:00', minutes: 120 },
+];
+// 서버 전체 메시지 예약. start에 화면 위에 "대장장이 : 내용"으로 나옴. minutes 안에 들어온 사람에게도 한 번 보여 줌
+// 예: { start: '2026-12-01T20:00+09:00', minutes: 10, text: '불 레이저가 시작됐다!' },
+const SERVER_MESSAGES = [
+  { start: '2026-11-25T21:15+09:00', minutes: 120, text: '대장간 불 지폈다! 불 레이저, UFO, 퓨즈 2배 전부 켰으니 마음껏 훔쳐라!' },
+];
+
+// 로얄 퓨즈 확률표 [결과, 확률(%)]. 재료 하나가 25%씩 차지하고, 그 재료의 등급 줄에서 뽑음
+// 비밀은 secret 줄, 4개가 전부 비밀이면 secret4 줄
+const FUSE_TABLE = {
+  common:   [['f_pencil', 60], ['f_eraser', 30], ['f_balloon', 10]],
+  uncommon: [['f_sock', 60], ['f_brush', 30], ['f_yoyo', 10]],
+  rare:     [['f_umbrella', 65], ['f_bulb', 27], ['f_boomer', 8]],
+  epic:     [['f_pingpong', 70], ['f_rope', 23], ['f_racket', 7]],
+  secret:   [['divinecrown', 90], ['divinesword', 10]],
+  secret4:  [['divinecrown', 75], ['divinesword', 15], ['lafuse', 7], ['sun', 3]],
+};
+// 퓨즈럭 이벤트 중에 쓰는 확률표. 드문 것이 조금 더 잘 나옴 (예: 썬 3% -> 5%)
+const FUSE_LUCK_TABLE = {
+  common:   [['f_pencil', 53], ['f_eraser', 32], ['f_balloon', 15]],
+  uncommon: [['f_sock', 53], ['f_brush', 32], ['f_yoyo', 15]],
+  rare:     [['f_umbrella', 58], ['f_bulb', 30], ['f_boomer', 12]],
+  epic:     [['f_pingpong', 63], ['f_rope', 26], ['f_racket', 11]],
+  secret:   [['divinecrown', 85], ['divinesword', 15]],
+  secret4:  [['divinecrown', 68], ['divinesword', 17], ['lafuse', 10], ['sun', 5]],
+};
+const KIND_TAG = { royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ' };
+
+// 럭키블럭 상점. drops: [캐릭터, 확률(%)] 합 100 / packs: 묶음 개수, 가격(코인), was: 할인 전 가격
+const LUCKY_BLOCKS = {
+  celestial: {
+    name: 'Celestial 럭키블럭', title: 'Celestial Lucky Blocks',
+    drops: [['cl_chick', 40], ['cl_rabbit', 30], ['cl_cat', 20], ['cl_whale', 8.5], ['cl_dragon', 1.5]],
+    packs: [{ n: 1, cost: 250000 }, { n: 3, cost: 699000, was: 750000 }, { n: 10, cost: 2200000, was: 2500000 }],
+  },
+};
+
+// unlock: 누적 훔치기 성공 횟수
+const COMMANDS = [
+  { id: 'rain',  name: '물건 비',     cost: 8,  time: 15, unlock: 0,  desc: '지금 있는 지형에 물건이 쏟아짐', shout: '하늘에서 물건을 뿌립니다!' },
+  { id: 'speed', name: '초고속',      cost: 10, time: 20, unlock: 1,  desc: '스피드 1.5배 (한 단계 위 지형 도전)', shout: '나만 초고속입니다!' },
+  { id: 'flip',  name: '서버 뒤집기', cost: 5,  time: 20, unlock: 3,  desc: '화면이 뒤집히는 대신 AP 2배', shout: '서버를 뒤집어 버렸습니다!' },
+  { id: 'freeze',name: '주인 정지',   cost: 12, time: 8,  unlock: 5,  desc: '주인이 멈춤 (스피드가 부족한 지형엔 안 통함)', shout: '주인들 전부 얼음!' },
+  { id: 'luck',  name: '행운 10배',   cost: 15, time: 30, unlock: 8,  desc: '물건을 다시 뽑고 희귀, 영웅 10배, 비밀 3배', shout: '행운 10배 켰습니다!' },
+  { id: 'gold',  name: '전부 황금',   cost: 25, time: 20, unlock: 15, desc: '물건을 다시 뽑고 전부 황금(수익 5배)', shout: '서버를 황금으로 칠합니다!' },
+  { id: 'snap',  name: '타이탄 포지 스냅', cost: 50, time: 7, unlock: 20, desc: '대장장이가 망치를 꽂아 퓨즈럭, 불, 외계인, 2배럭 5분', shout: 'TITAN FORGE SNAP' },
+];
+
+// 코드: 한 번씩만 사용 가능. 대소문자 구분 없음.
+// 파일을 열면 누구나 볼 수 있으니, 온라인으로 바꿀 때는 서버에서 검사해야 합니다.
+// 기간이 끝난 코드: 입력하면 sold out! (대소문자, 띄어쓰기 상관없음)
+const SOLD_OUT_CODES = ['FIRSTCODE777', 'SUNSUNSUN333', 'FORGE0620'];
+const CODES = {
+  '서버오픈': { coins: 100, ap: 10 },
+  'ADMIN':    { coins: 0,   ap: 20 },
+};
+
+const BALANCE = {
+  startAp: 5,
+  baseSpeed: 20, maxSpeedLv: 200, speedStep: 5,   // 스피드 = baseSpeed + 강화 레벨, speedStep씩 구매
+  px: speed => 190 + speed * 2.0,                 // 스피드 수치 -> 실제 이동속도
+  carrySlow: 0.88, ownerRatio: 0.80, speedCmd: 1.5,
+  speedCost: lv => Math.round(10 * Math.pow(1.1, lv)),
+  penSlots: 5, invSlots: 100, itemsPerZone: 5, itemLife: [50, 60], snapMinutes: 5, rainEvery: 0.5, maxZoneItems: 35, maxDropped: 30,
+  fuseSlots: 4, fuseMs: 90 * 60 * 1000,           // 퓨즈 머신: 재료 수, 걸리는 시간(1시간 30분)
+  laserOn: 1.5, laserOff: 2.1, laserWarn: 0.8,    // 서버 코어 레이저: 켜짐, 꺼짐, 꺼짐 중 경고 시간(초)
+  msgSeconds: 9,                                  // 서버 메시지가 떠 있는 시간(초)
+  passEvery: 12,                                  // 이벤트 중 지형마다 레이저/UFO가 지나가는 간격(초)
+  goldMul: 5, pickRange: 62, catchRange: 36, alertDelay: 0.8, instantSpeed: 1600,
+};

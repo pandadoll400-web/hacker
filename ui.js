@@ -1,0 +1,736 @@
+'use strict';
+const $ = id => document.getElementById(id);
+function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+function btn(text, fn, off, cls = '') { const b = el('button', cls, text); b.type = 'button'; b.disabled = !!off; b.onclick = fn; return b; }
+
+// ---------- 소리 ----------
+let audio = null;
+const SFX = {   // [시작 주파수, 끝 주파수, 길이, 파형, 지연]
+  grab: [[420, 760, 0.1, 'square', 0]], drop: [[420, 220, 0.12, 'triangle', 0]], alert: [[880, 880, 0.07, 'square', 0.02], [1180, 1180, 0.12, 'square', 0.11]],
+  caught: [[300, 70, 0.35, 'sawtooth', 0]], win: [[523, 523, 0.09, 'triangle', 0], [659, 659, 0.09, 'triangle', 0.08], [784, 784, 0.1, 'triangle', 0.16], [1046, 1046, 0.22, 'triangle', 0.24]],
+  buy: [[660, 990, 0.1, 'triangle', 0], [990, 1480, 0.16, 'triangle', 0.09]], abuse: [[90, 900, 0.35, 'sawtooth', 0], [1200, 140, 0.4, 'square', 0.2]], click: [[700, 520, 0.05, 'triangle', 0]], sell: [[1180, 1180, 0.06, 'square', 0], [1570, 1570, 0.16, 'square', 0.06]], trait: [[620, 1240, 0.14, 'triangle', 0], [1240, 1860, 0.2, 'triangle', 0.1]], msg: [[240, 180, 0.1, 'square', 0], [1500, 1400, 0.25, 'triangle', 0.02], [240, 180, 0.1, 'square', 0.28], [1500, 1400, 0.3, 'triangle', 0.3]], bad: [[180, 140, 0.16, 'square', 0]],
+};
+function sfx(name) {
+  if (!S.sound || !audio || audio.state !== 'running') return;
+  for (const [f0, f1, len, type, wait] of SFX[name]) {
+    const t = audio.currentTime + wait, o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
+    g.gain.setValueAtTime(type === 'triangle' ? 0.13 : 0.045, t); g.gain.exponentialRampToValueAtTime(0.0005, t + len);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len + 0.02);
+  }
+}
+// 브라우저 규칙상 첫 입력 뒤에만 소리를 켤 수 있음
+function wakeAudio() {
+  try { audio = audio || new AudioContext(); if (audio.state === 'suspended') audio.resume(); } catch { audio = null; }
+}
+for (const type of ['pointerup', 'keydown']) addEventListener(type, () => setTimeout(wakeAudio));
+
+// ---------- 메시지 ----------
+let toastT, annT;
+function toast(msg) { const n = $('toast'); n.textContent = msg; n.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => n.classList.remove('show'), 2200); }
+function announce(msg) { const n = $('announce'); n.textContent = msg; n.classList.add('show'); clearTimeout(annT); annT = setTimeout(() => n.classList.remove('show'), 2400); }
+// 아래 작은 알림 줄 (최대 4줄, 4.5초)
+function feed(text) {
+  const box = $('feed'), p = el('p', '', text);
+  box.append(p);
+  while (box.children.length > 4) box.firstElementChild.remove();
+  setTimeout(() => { p.classList.add('out'); setTimeout(() => p.remove(), 400); }, 4500);
+}
+// 서버 전체 메시지: 대장장이 머리 + " : 내용". 여러 개면 차례대로
+const msgQueue = [];
+let msgBusy = false;
+function serverMessage(text) { msgQueue.push(text); nextMessage(); }
+function nextMessage() {
+  if (msgBusy || !msgQueue.length) return;
+  msgBusy = true;
+  const box = $('smsg'), img = el('img'), text = msgQueue.shift();
+  img.src = iconURL('smith'); img.alt = '대장장이';
+  box.replaceChildren(img, el('p', '', ': ' + text));
+  box.className = 'show'; $('app').classList.add('talking');
+  sfx('msg');
+  setTimeout(() => { box.className = ''; $('app').classList.remove('talking'); setTimeout(() => { msgBusy = false; nextMessage(); }, 500); }, BALANCE.msgSeconds * 1000);
+}
+// 물건이 인벤토리 버튼으로 날아가는 연출
+function flyToInv(it) {
+  const target = document.querySelector('[data-panel=inv]');
+  const done = () => { target.classList.remove('pop'); void target.offsetWidth; target.classList.add('pop'); };
+  if (calmMotion || !cv.animate) { done(); return; }
+  const img = el('img', 'fly'), app = $('app').getBoundingClientRect(), b = target.getBoundingClientRect();
+  let x = R.player.x * view.scale, y = (R.player.y - 70 - view.camY) * view.scale;
+  if (on('flip')) { x = app.width - x; y = app.height - y; }
+  img.src = spriteURL(it.id, it.gold ? 'gold' : 'main'); img.alt = '';
+  $('app').append(img);
+  const x1 = b.left - app.left + b.width / 2 - 32, y1 = b.top - app.top + b.height / 2 - 32, at = (px, py, s) => `translate(${px}px,${py}px) scale(${s})`;
+  img.style.left = img.style.top = '0';
+  const a = img.animate([{ transform: at(x - 32, y - 32, 1) }, { transform: at((x + x1) / 2 - 10, Math.min(y, y1) - 60, 1.4), offset: 0.45 }, { transform: at(x1, y1, 0.35) }], { duration: 700, easing: 'ease-in-out' });
+  a.onfinish = a.oncancel = () => { img.remove(); done(); };
+}
+
+// 퓨즈 결과: 기계에서 튀어나와 화면 앞에 크게 보였다가 인벤토리로 들어감 (물건은 이미 지급, 저장된 상태)
+function reveal({ it, first, bonus }, from = FUSE, title = '퓨즈 성공!') {
+  const box = $('reveal'), img = el('img', 'r-img'), info = el('div', 'r-info'), target = document.querySelector('[data-panel=inv]'), timers = [];
+  img.src = spriteURL(it.id, it.gold ? 'gold' : 'main', 256); img.alt = '';
+  box.style.setProperty('--r', it.gold ? '#ffd23f' : rarOf(it).color);
+  info.append(el('span', '', first ? '새로운 캐릭터!' : title), el('b', '', itemName(it)), nameTag(defOf(it)), el('small', '', `초당 ${fmt(itemIncome(it))} 코인`));
+  if (bonus) { const b = el('div', 'r-bonus'); b.append(pic(bonus), el('span', '', `덤! ${itemName(bonus)}`)); info.append(b); }
+  box.replaceChildren(el('i', 'r-rays'), img, info);
+  box.className = ''; box.hidden = false;
+  sfx('abuse'); timers.push(setTimeout(() => sfx('win'), 420));
+  let closed = false, leaving = false;
+  const close = () => {
+    if (closed) return;
+    closed = true; timers.forEach(clearTimeout);
+    box.hidden = true; box.onclick = null; box.replaceChildren();
+    target.classList.remove('pop'); void target.offsetWidth; target.classList.add('pop');
+    sfx('sell'); cv.focus();
+  };
+  if (calmMotion || !img.animate) { box.onclick = close; timers.push(setTimeout(close, 2000)); return; }
+  const a = $('app').getBoundingClientRect(), b = target.getBoundingClientRect(), cx = a.width / 2, cy = a.height * 0.4;
+  let x0 = from.x * view.scale, y0 = (from.y - 60 - view.camY) * view.scale;
+  if (on('flip')) { x0 = a.width - x0; y0 = a.height - y0; }
+  if (y0 < -100 || y0 > a.height + 100) { x0 = cx; y0 = a.height; }
+  const at = (x, y, s, turn = 0) => `translate(${x - cx}px,${y - cy}px) scale(${s}) rotate(${turn}deg)`;
+  img.animate([{ transform: at(x0, y0, 0.15, -200) }, { transform: at(cx, cy - 26, 1.22, 8), offset: 0.7 }, { transform: at(cx, cy, 1) }], { duration: 750, easing: 'cubic-bezier(.2,.8,.3,1)' });
+  const leave = () => {
+    if (leaving) return;
+    leaving = true; box.classList.add('out');
+    const out = img.animate([{ transform: at(cx, cy, 1) }, { transform: at(cx, cy - 40, 1.12), offset: 0.25 }, { transform: at(b.left - a.left + b.width / 2, b.top - a.top + b.height / 2, 0.16, 360) }], { duration: 800, easing: 'cubic-bezier(.5,0,.7,1)', fill: 'forwards' });
+    out.onfinish = out.oncancel = close;
+    timers.push(setTimeout(close, 1200));
+  };
+  timers.push(setTimeout(leave, 2400));
+  box.onclick = leave;                               // 누르면 바로 인벤토리로
+}
+
+// ---------- 패널 ----------
+let panel = null, panelSig = '', sortBy = 'rarity', selecting = false, codeMsg = null;
+const picked = new Set();
+let fusePick = [];                                   // 퓨즈 머신에 올려 둔 보관함 번호
+const GIFT = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9C9 9 7 2 11 2s5 4 5 7c0-3 1-7 5-7s2 7-5 7z" fill="#ff5fae" stroke="#4a1404" stroke-width="2" stroke-linejoin="round"/><rect x="3" y="9" width="26" height="7" rx="2" fill="#fff0c0" stroke="#4a1404" stroke-width="2"/><rect x="5" y="16" width="22" height="13" rx="2" fill="#ffd05a" stroke="#4a1404" stroke-width="2"/><path d="M13 9h6v20h-6z" fill="#ff5fae" stroke="#4a1404" stroke-width="1.800"/></svg>';
+const TITLES = { live: '이벤트 (관리자)', login: '계정', savepick: '저장 고르기', shop: '럭키블럭 상점', inv: '인벤토리', trade: '거래', code: '코드 입력', speed: '스피드 상점', fuse: '로얄 퓨즈', admin: '어드민 명령', dex: '버그 도감', set: '설정' };
+function openPanel(name) {
+  panel = panel === name ? null : name;
+  panelSig = ''; selecting = false; picked.clear(); fusePick = []; codeMsg = null;
+  sfx('click');
+  refreshPanel();
+  $('p-body').scrollTop = 0;
+  if (!panel) cv.focus();
+  else if (panel === 'code' && $('code')) $('code').focus();
+}
+function openBuilding(name) { if (panel !== name) openPanel(name); }
+// 내용이 달라질 때만 패널을 다시 그림
+function signature() {
+  if (panel === 'speed') return [S.speedLv, on('speed'), ...[1, 5, 10].map(n => { const c = speedPackCost(n); return c !== null && S.coins >= c; })].join();
+  if (panel === 'fuse') return JSON.stringify([S.inv, fusePick, S.fuse && S.fuse.id, !!S.fuse && fuseLeft() <= 0, eventOn('fuseluck')]);
+  if (panel === 'admin') return S.ap + COMMANDS.map(c => [S.steals >= c.unlock, S.ap >= c.cost, on(c.id)].join()).join();
+  if (panel === 'inv') return JSON.stringify([S.pen, S.inv, sortBy, selecting, [...picked], S.blocks]);
+  if (panel === 'shop') return JSON.stringify([Object.values(LUCKY_BLOCKS).map(b => b.packs.map(k => S.coins >= k.cost)), S.blocks]);
+  if (panel === 'dex') return JSON.stringify([S.dex, on('luck')]);
+  if (panel === 'code') return JSON.stringify(codeMsg);
+  if (panel === 'set') return JSON.stringify([S.sound, NET.state, NET.user, NET.synced, NET.kicked, NET.admin, NET.hasAdmin]);
+  if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()])]);
+  if (panel === 'login') return JSON.stringify([NET.state, NET.busy, NET.user, loginMsg]);
+  if (panel === 'savepick') return String(!!NET.choice);
+  if (panel === 'trade') return JSON.stringify([NET.state, NET.user, NET.conn, NET.synced, NET.kicked, NET.choice && 1, TR.ver, S.inv, S.blocks, S.trade, Math.ceil(TR.confirmLeft() / 1000), Math.ceil(TR.awayLeft() / 1000), TR.out && Math.ceil((TR.out.t + TRADE_REQ_MS - NET.now()) / 1000), tradeAll]);
+  return panel;
+}
+function refreshPanel() {
+  const p = $('panel');
+  p.hidden = !panel;
+  for (const b of document.querySelectorAll('#nav button,#tools button')) b.classList.toggle('sel', b.dataset.panel === panel);
+  if (!panel) return;
+  const sig = panel + signature();
+  if (sig === panelSig) return;
+  panelSig = sig;
+  p.className = panel;
+  const keep = {}, focusId = document.activeElement && document.activeElement.id;
+  for (const id of ['cmd', 'code', 'tnick', 'lname', 'lpw', 'lmsg']) if ($(id)) keep[id] = $(id).value;
+  const body = $('p-body'), scroll = body.scrollTop;
+  if (panel === 'code') $('p-title').innerHTML = GIFT + '<span>코드 입력</span>'; else $('p-title').textContent = panel === 'admin' ? `${TITLES.admin} · ${fmt(S.ap)} AP` : TITLES[panel];
+  body.replaceChildren(...BUILD[panel]());
+  body.scrollTop = scroll;
+  for (const id in keep) if ($(id)) { $(id).value = keep[id]; if (focusId === id) $(id).focus(); }
+}
+function row(title, desc, ...buttons) { const r = el('div', 'row'), d = el('div', '', title); d.append(el('small', '', desc)); r.append(d, ...buttons); return r; }
+function pic(it, kind) { const i = el('img'); i.src = spriteURL(it.id, kind || (it.gold ? 'gold' : 'main')); i.alt = ''; i.draggable = false; return i; }
+function badges(it) {
+  const s = el('span', 'traits');
+  for (const k of traitsOf(it)) { const i = el('img'); i.src = iconURL('t_' + k); i.alt = TRAITS[k].name; i.title = `${TRAITS[k].name}: 수익 ${TRAITS[k].mul}배`; s.append(i); }
+  return s;
+}
+function card(it, lines, o = {}) {
+  const c = el(o.button ? 'button' : 'div', 'card' + (o.on ? ' pickd' : '') + (o.peek ? ' peek' : '')), r = rarOf(it);
+  if (!o.peek) c.style.setProperty('--r', o.hide ? '#4a4272' : it.gold ? '#ffd23f' : r.color);
+  c.append(pic(it, o.hide ? 'dark' : null));
+  const tag = el('span', 'tag', (KIND_TAG[defOf(it).kind] || '') + r.name); tag.style.setProperty('--r', r.color);
+  c.append(tag, el('b', '', o.hide ? '???' : itemName(it)), ...lines.map(x => el('small', '', x)));
+  if (!o.hide && traitsOf(it).length) c.append(badges(it));
+  if (o.acts) { const a = el('div', 'acts'); a.append(...o.acts); c.append(a); }
+  if (o.button) { c.type = 'button'; c.onclick = o.button; }
+  return c;
+}
+const pct = v => Math.round(v * 10) / 10 + '%';
+function soon(svg, title, text, locked) {
+  const d = el('div', 'soon' + (locked ? ' locked' : ''));
+  d.append(svg.cloneNode(true), el('b', '', title), el('span', 'muted', text));
+  return [d];
+}
+const nameTag = d => { const n = el('span', 'tag', RARITY[d.rarity].name); n.style.setProperty('--r', RARITY[d.rarity].color); return n; };
+// 로얄 퓨즈 창: 재료 4칸
+function fuseSlots(mats, acts) {
+  const d = el('div', 'slots4');
+  for (let k = 0; k < BALANCE.fuseSlots; k++) {
+    const it = mats[k], b = btn('', () => acts && acts(k), !it || !acts, 'slot' + (it ? ' full' : ''));
+    if (it) { b.style.setProperty('--r', it.gold ? '#ffd23f' : rarOf(it).color); b.append(pic(it)); b.title = b.ariaLabel = `${itemName(it)} 빼기`; } else { b.textContent = '+'; b.ariaLabel = '빈 재료 칸'; }
+    d.append(b);
+  }
+  return d;
+}
+// 나올 수 있는 결과와 확률 (드문 것부터)
+function oddsList(mats, luck) {
+  const odds = fuseOdds(mats, luck), box = el('div', 'odds');
+  const ids = Object.keys(odds).sort((a, b) => odds[a] - odds[b]);
+  for (const id of ids) {
+    const d = ITEM_BY_ID[id], n = el('div', 'odd');
+    n.style.setProperty('--r', RARITY[d.rarity].color);
+    n.append(pic({ id }, 'main'), el('b', '', d.name), el('em', '', pct(odds[id])), nameTag(d));
+    box.append(n);
+  }
+  return box;
+}
+// 결과표에서 이 캐릭터가 나올 확률
+const chanceOf = (list, id) => { const e = list.find(q => q[0] === id); return e ? pct(e[1] / list.reduce((a, q) => a + q[1], 0) * 100) : '-'; };
+function whereText(d) {
+  if (d.zone >= 0) return `${d.zone + 1}. ${ZONES[d.zone].name}에서 훔치기 (${pct(spawnChance(d))})`;
+  if (d.kind === 'lucky') return `Celestial 럭키블럭에서 (${chanceOf(LUCKY_BLOCKS.celestial.drops, d.id)})`;
+  if (d.kind === 'royal') return `로얄 퓨즈를 통해 (${[['secret', '비밀 재료'], ['secret4', '비밀 4개']].filter(([k]) => chanceOf(FUSE_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(FUSE_TABLE[k], d.id)}`).join(' · ')})`;
+  return `로얄 퓨즈를 통해 (${RARITY[d.rarity].name} 재료 ${chanceOf(FUSE_TABLE[d.rarity], d.id)})`;
+}
+let whereT;
+function showWhere(cardEl, d) {
+  document.querySelectorAll('#p-body .where').forEach(n => n.remove());
+  clearTimeout(whereT);
+  const tip = el('span', 'where', whereText(d)); tip.setAttribute('role', 'status');
+  cardEl.append(tip); sfx('click');
+  // 창 밖으로 나가지 않게 옆으로 밀기
+  const b = $('p-body').getBoundingClientRect(), t = tip.getBoundingClientRect(), dx = Math.max(0, b.left + 6 - t.left) - Math.max(0, t.right - (b.right - 6));
+  if (dx) tip.style.marginLeft = dx + 'px';
+  whereT = setTimeout(() => tip.remove(), 2500);
+}
+// 인벤토리 맨 위: 가진 럭키블럭과 "럭블 까기"
+function blockRows() {
+  return Object.entries(LUCKY_BLOCKS).filter(([id]) => blocksOf(id) > 0).map(([id, b]) => {
+    const row = el('div', 'lb-row'), img = el('img'), full = S.inv.length >= BALANCE.invSlots;
+    img.src = iconURL('block'); img.alt = '';
+    const info = el('div', '', `${b.name} x${blocksOf(id)}`);
+    info.append(el('small', '', full ? '보관함이 꽉 찼어요' : '들고 화면을 누르면 까져요'));
+    row.append(img, info, btn('럭블 까기', () => { if (holdBlock(id)) { openPanel('inv'); sfx('grab'); } else toast(R.player.carry ? '들고 있는 물건을 먼저 내려놓으세요' : '지금은 깔 수 없어요'); }, full, 'go'));
+    return row;
+  });
+}
+// ---------- 관리자 이벤트 탭 ----------
+let liveSent = '';
+const LIVE_NAMES = { fuseluck: '퓨즈 확률 UP', fire: '불 레이저 (불 특성)', ufo: 'UFO 습격 (외계인 특성)', luck2: '서버 행운 2배' };
+async function setLive(id, minutes, label) {
+  const err = await NET.setEvent(id, minutes);
+  if (err) { toast(err); sfx('bad'); return; }
+  toast(!id ? '이벤트를 전부 껐어요' : minutes ? `${EVENTS[id].name} ${label} 켰어요` : `${EVENTS[id].name} 껐어요`); sfx('click');
+  refreshPanel();
+}
+function refreshLiveTimes() {
+  for (const id of LIVE_IDS) {
+    const n = $('lv-' + id);
+    if (!n) continue;
+    const mine = LIVE.events[id] - NET.now();
+    setText('lv-' + id, mine > 0 ? `켜짐 · ${clockText(mine)} 남음` : eventOn(id) ? `예약/스냅으로 켜짐 · ${clockText(eventLeft(id))}` : '꺼짐');
+  }
+}
+
+// ---------- 거래 ----------
+let loginMsg = '', loginBack = null, tradeAll = false;
+// 거래 칸 9개: 캐릭터와 럭키블럭(개수 표시). acts가 있으면 눌러서 내리기
+function offerGrid(o, acts, big) {
+  const g = el('div', big ? 'grid' : 'tr-slots');
+  if (big) { for (const it of o.items) g.append(card(it, [`초당 ${fmt(itemIncome(it))}`])); }
+  else {
+    o.items.forEach((it, k) => {
+      const b = btn('', () => acts && acts.item(k), !acts, 'slot full');
+      b.style.setProperty('--r', it.gold ? '#ffd23f' : rarOf(it).color); b.append(pic(it), el('small', '', fmt(itemIncome(it))));
+      if (traitsOf(it).length) b.append(badges(it));
+      b.title = b.ariaLabel = `${itemName(it)} · ${rarOf(it).name} · 초당 ${fmt(itemIncome(it))}${acts ? ' (눌러서 내리기)' : ''}`;
+      g.append(b);
+    });
+  }
+  for (const [id, n] of Object.entries(o.blocks)) {
+    const b = big ? el('div', 'card') : btn('', () => acts && acts.block(id), !acts, 'slot full lbs'), img = el('img');
+    img.src = iconURL('block'); img.alt = '';
+    b.style.setProperty('--r', '#9f8cff'); b.append(img, el(big ? 'b' : 'small', '', `${big ? LUCKY_BLOCKS[id].name + ' ' : ''}x${n}`));
+    b.title = `${LUCKY_BLOCKS[id].name} ${n}개`;
+    g.append(b);
+  }
+  if (!big) for (let k = offerSlots(o); k < TRADE_SLOTS; k++) g.append(el('span', 'slot'));
+  return g;
+}
+function reqRow(q) {
+  return row(`${q.name}님의 거래 요청`, `${Math.max(0, Math.ceil((q.t + TRADE_REQ_MS - NET.now()) / 1000))}초 안에 답해 주세요`,
+    btn('수락', () => { TR.accept(q.uid); sfx('click'); }, false, 'go'), btn('거절', () => { TR.decline(q.uid); sfx('click'); }));
+}
+// 화면 위 거래 요청 알림 (어디서든 보임)
+let reqKey = '';
+function refreshReq() {
+  const q = TR.inbox[0], box = $('treq'), key = q ? q.uid + (panel === 'trade') : '';
+  if (key !== reqKey) {
+    reqKey = key;
+    box.hidden = !q || panel === 'trade';
+    if (q) {
+      const t = el('p'); t.append(el('b', '', q.name), '님이 거래를 요청했어요');
+      box.replaceChildren(t, btn('수락', () => { TR.accept(q.uid); sfx('click'); }, false, 'go'), btn('거절', () => { TR.decline(q.uid); sfx('click'); }), el('i'));
+      if (panel !== 'trade') sfx('alert');
+    }
+  }
+  if (q && !box.hidden) box.lastElementChild.style.transform = `scaleX(${Math.max(0, 1 - (NET.now() - q.t) / TRADE_REQ_MS)})`;
+}
+function onTradeChange() { if (panel === 'trade' || panel === 'set') refreshPanel(); refreshReq(); }
+function onTradeOpen() { tradeAll = false; openBuilding('trade'); sfx('buy'); }
+function onTradeDone(r) {
+  if (r.done) {
+    r.got.items.slice(0, 6).forEach((it, k) => setTimeout(() => flyToInv(it), k * 120));
+    toast(TR.msg); sfx('win');
+  } else { toast(TR.msg); sfx('drop'); }
+  refreshPanel();
+}
+
+const BUILD = {
+  shop() {
+    const out = [];
+    for (const [id, b] of Object.entries(LUCKY_BLOCKS)) {
+      const card = el('div', 'lb'), art = el('div', 'lb-art'), img = el('img'), main = el('div', 'lb-main'), drops = el('div', 'lb-drops'), buys = el('div', 'lb-buys');
+      img.src = iconURL('block'); img.alt = b.name;
+      art.append(el('span', 'lb-new', 'NEW'), img);
+      const sum = b.drops.reduce((a, e) => a + e[1], 0);
+      for (const [i, w] of b.drops) {
+        const d = ITEM_BY_ID[i], t = el('div', 'lb-drop' + (d.rarity === 'secret' ? ' sec' : ''));
+        t.style.setProperty('--r', RARITY[d.rarity].color); t.title = `${d.name} · ${RARITY[d.rarity].name} · 초당 ${fmt(d.income)}`;
+        t.append(pic({ id: i }, 'main'), el('em', '', pct(w / sum * 100)));
+        drops.append(t);
+      }
+      b.packs.forEach((k, n) => {
+        const bt = btn('', () => {
+          if (buyBlocks(id, n)) { sfx('buy'); toast(`${b.name} ${k.n}개를 샀어요. 인벤토리에서 깔 수 있어요`); const inv = document.querySelector('[data-panel=inv]'); inv.classList.remove('pop'); void inv.offsetWidth; inv.classList.add('pop'); }
+          refreshPanel();
+        }, S.coins < k.cost, 'lb-buy' + (n ? ' gold' : ''));
+        bt.append(el('small', '', `${k.n}x 럭키블럭`));
+        if (k.was) bt.append(el('s', '', fmt(k.was)));
+        bt.append(el('b', '', fmt(k.cost)));
+        buys.append(bt);
+      });
+      main.append(el('b', 'lb-title', b.title), drops);
+      card.append(art, main, buys);
+      out.push(card, el('p', 'muted center', `가진 ${b.name}: ${blocksOf(id)}개 · 인벤토리에서 "럭블 까기"`));
+    }
+    return out;
+  },
+  trade() {
+    const ico = document.querySelector('[data-panel=trade] svg');
+    if (NET.state !== 'ready') return [...soon(ico, NET.state === 'fail' ? '온라인에 연결하지 못했어요' : '온라인에 연결하는 중...', NET.state === 'fail' ? '인터넷 연결을 확인하고 다시 시도해 주세요.' : '잠시만 기다려 주세요.', NET.state === 'fail'), ...(NET.state === 'fail' ? [btn('다시 시도', () => { NET.state = 'idle'; NET.load(); refreshPanel(); }, false, 'go wide')] : [])];
+    if (!NET.user) return [...soon(ico, '로그인하면 거래할 수 있어요', '닉네임으로 다른 플레이어에게 거래를 요청하고, 인벤토리의 캐릭터와 럭키블럭을 주고받아요.'), btn('로그인 / 회원가입', () => { loginBack = 'trade'; openPanel('login'); }, false, 'go wide')];
+    if (NET.kicked) return [...soon(ico, '다른 기기에서 접속 중이에요', '같은 계정으로 다른 곳에서 들어와서 이 기기는 저장과 거래를 멈췄어요.', true), btn('이 기기에서 계속하기', () => NET.retake(), false, 'go wide')];
+    if (!NET.synced) return [...soon(ico, NET.choice ? '저장을 먼저 골라 주세요' : '계정 저장을 불러오는 중...', ''), ...(NET.choice ? [btn('저장 고르기', () => openPanel('savepick'), false, 'go wide')] : [])];
+    const head = el('div', 'tr-head'), dot = el('i', 'dot' + (NET.conn ? ' on' : ''));
+    dot.title = NET.conn ? '연결됨' : '다시 연결하는 중';
+    head.append(dot, el('span', '', NET.conn ? `${NET.user.name} · 연결됨` : `${NET.user.name} · 다시 연결하는 중...`));
+    const st = TR.state(), msg = el('p', 'tr-msg', TR.msg); msg.setAttribute('role', 'status');
+    if (st === 'joining') return [head, el('p', 'muted center', '거래 창을 여는 중...'), msg, btn('거래 취소', () => TR.cancel(), false, 'wide')];
+    if (st !== 'trading') {
+      const f = el('form', 'tr-ask'), i = el('input');
+      i.id = 'tnick'; i.placeholder = '상대 닉네임'; i.maxLength = 12; i.autocomplete = 'off'; i.setAttribute('aria-label', '상대 닉네임');
+      f.append(i, el('button', 'go', '거래 요청'));
+      f.onsubmit = e => { e.preventDefault(); TR.request(i.value).then(refreshPanel); };
+      const out = [head, el('p', 'muted', '닉네임으로 거래를 요청하세요. 상대가 수락하면 거래 창이 열려요.'), f, msg];
+      if (TR.out) out.push(row(`${TR.out.name}님 응답 기다리는 중`, `${Math.max(0, Math.ceil((TR.out.t + TRADE_REQ_MS - NET.now()) / 1000))}초 남음`, btn('요청 취소', () => TR.cancelRequest())));
+      for (const q of TR.inbox) out.push(reqRow(q));
+      if (TR.result && TR.result.done) out.push(el('h3', '', `받은 것 (${TR.result.name}님)`), offerGrid(TR.result.got, null, true));
+      return out;
+    }
+    // 거래 중
+    const name = TR.partner(), mine = TR.mine(), theirs = TR.theirs(), cols = el('div', 'tr-cols');
+    const side = (title, o, who, acts) => {
+      const d = el('div', 'tr-side' + (TR.isConfirmed(who) ? ' conf' : TR.isReady(who) ? ' ready' : '')), h = el('b', '', title);
+      h.append(el('em', '', TR.isConfirmed(who) ? '확정 ✓' : TR.isReady(who) ? '준비 ✓' : ''));
+      d.append(h, offerGrid(o, acts));
+      return d;
+    };
+    cols.append(side('내가 줄 것', mine, 'me', { item: k => { if (TR.take(k)) sfx('drop'); }, block: id => { if (TR.block(id, -1)) sfx('drop'); } }), side(`${name}님이 줄 것`, theirs, 'them'));
+    const out = [head, cols];
+    if (!TR.otherHere()) out.push(el('p', 'tr-away', `${name}님 연결이 끊겼어요. 기다리는 중... ${Math.ceil(TR.awayLeft() / 1000)}초`));
+    const both = TR.bothReady(), left = Math.ceil(TR.confirmLeft() / 1000), bar = el('div', 'tr-btns');
+    bar.append(
+      btn(TR.isReady('me') ? '준비 취소' : '준비', () => { TR.ready(); sfx('click'); }, false, TR.isReady('me') ? 'on' : 'go'),
+      btn(TR.isConfirmed('me') ? '상대 확정 기다리는 중' : both ? (left > 0 ? `거래 확정 (${left})` : '거래 확정') : '거래 확정', () => { if (TR.confirm()) sfx('buy'); }, !both || left > 0 || TR.isConfirmed('me'), 'sell'),
+      btn('취소', () => { if (confirm('거래를 취소할까요? 올린 물건은 돌려받아요.')) TR.cancel(); }, false, 'ghost'));
+    out.push(bar, msg);
+    if (!TR.roomOk()) out.push(el('p', 'no center', '받으면 보관함이 100칸을 넘어요. 몇 개 팔거나 장착해 주세요'));
+    out.push(el('p', 'muted', both ? '둘 다 준비됐어요. 내용을 확인하고 거래 확정을 누르세요.' : '물건을 바꾸면 두 사람의 준비가 풀려요. 둘 다 준비한 뒤 3초가 지나면 확정할 수 있어요.'));
+    // 올릴 것 고르기
+    const blocks = Object.entries(LUCKY_BLOCKS).filter(([id]) => blocksOf(id) > 0 || mine.blocks[id]);
+    for (const [id, b] of blocks) {
+      const rw = el('div', 'lb-row'), img = el('img'); img.src = iconURL('block'); img.alt = '';
+      const info = el('div', '', b.name); info.append(el('small', '', `올림 ${mine.blocks[id] || 0}개 · 남은 것 ${blocksOf(id)}개`));
+      rw.append(img, info, btn('−', () => { if (TR.block(id, -1)) sfx('drop'); }, !mine.blocks[id]), btn('+', () => { if (TR.block(id, 1)) sfx('grab'); }, !blocksOf(id), 'go'));
+      out.push(rw);
+    }
+    out.push(el('h3', '', `보관함에서 올리기 ${S.inv.length}`));
+    if (!S.inv.length) out.push(el('p', 'muted', '보관함에 캐릭터가 없어요. 우리에 장착한 캐릭터는 먼저 해제하세요.'));
+    else {
+      const order = S.inv.map((it, k) => k).sort((a, b) => rarOf(S.inv[b]).order - rarOf(S.inv[a]).order || itemIncome(S.inv[b]) - itemIncome(S.inv[a]));
+      const g = el('div', 'grid');
+      for (const k of (tradeAll ? order : order.slice(0, 30))) g.append(card(S.inv[k], [`초당 ${fmt(itemIncome(S.inv[k]))}`], { button: () => { if (TR.add(k)) sfx('grab'); } }));
+      out.push(g);
+      if (!tradeAll && order.length > 30) out.push(btn(`${order.length - 30}개 더 보기`, () => { tradeAll = true; refreshPanel(); }, false, 'wide'));
+    }
+    return out;
+  },
+  live() {
+    if (!NET.admin) return [el('p', 'center no', '관리자만 쓸 수 있어요')];
+    const h1 = el('h3', '', '서버 메시지'); h1.append(el('span', 'ok', `접속 중 ${NET.online}명`));
+    const f = el('form', 'lv-form'), i = el('input'), pv = el('div', 'lv-prev'), img = el('img'), txt = el('span', '', ': ...');
+    i.id = 'lmsg'; i.maxLength = 200; i.autocomplete = 'off'; i.placeholder = '모두에게 보낼 메시지'; i.setAttribute('aria-label', '서버 메시지');
+    f.append(i, el('button', 'go', '전송'));
+    img.src = iconURL('smith'); img.alt = '대장장이'; pv.append(img, txt);
+    i.oninput = () => { txt.textContent = ': ' + (i.value.trim() || '...'); };
+    setTimeout(() => { if ($('lmsg')) $('lmsg').oninput(); });
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const t = i.value.trim();
+      if (!t) return;
+      const err = await NET.sendMsg(t);
+      if (err) { toast(err); sfx('bad'); return; }
+      if ($('lmsg')) $('lmsg').value = '';
+      liveSent = t; refreshPanel();
+    };
+    const out = [h1, f, pv, el('p', 'muted', '전송을 누르면 바로 접속한 모든 플레이어 화면 위에 "대장장이 : 메시지"로 떠요.')];
+    if (liveSent) out.push(el('p', 'lv-sent', `보냄: ${liveSent}`));
+    out.push(el('h3', '', '이벤트'), el('p', 'muted', '시간을 누르면 모든 플레이어에게 바로 켜져요.'));
+    for (const id of LIVE_IDS) {
+      const on = LIVE.events[id] > NET.now(), d = el('div', 'lv-ev' + (on ? ' on' : '')), ic = el('img'), info = el('div', '', LIVE_NAMES[id]), st = el('small', '', '');
+      ic.src = iconURL(id); ic.alt = ''; st.id = 'lv-' + id; info.append(st);
+      const times = el('div', 'lv-times');
+      for (const [m, label] of [[10, '10분'], [30, '30분'], [60, '1시간'], [120, '2시간']]) times.append(btn(label, () => setLive(id, m, label), false, 'go'));
+      if (on) times.append(btn('끄기', () => setLive(id, 0), false, 'on'));
+      d.append(ic, info, times);
+      out.push(d);
+    }
+    out.push(btn('이벤트 전부 끄기', () => setLive(null, 0), !LIVE_IDS.some(id => LIVE.events[id] > NET.now()), 'wide'));
+    return out;
+  },
+  login() {
+    if (NET.user) return [el('p', 'center', `${NET.user.name}님으로 로그인했어요`), btn('확인', () => openPanel('login'), false, 'go wide')];
+    const f = el('form', 'lgn'), n = el('input'), p = el('input'), m = el('p', 'code-msg no', loginMsg), acts = el('div', 'acts');
+    n.id = 'lname'; n.placeholder = '닉네임 (2~12자)'; n.maxLength = 12; n.autocomplete = 'username'; n.setAttribute('aria-label', '닉네임');
+    p.id = 'lpw'; p.type = 'password'; p.placeholder = '비밀번호 (6자 이상)'; p.autocomplete = 'current-password'; p.setAttribute('aria-label', '비밀번호');
+    m.setAttribute('role', 'status');
+    const go = async isNew => {
+      if (NET.busy) return;
+      loginMsg = ''; refreshPanel();
+      const err = isNew ? await NET.signUp(n.value, p.value) : await NET.signIn(n.value, p.value);
+      if (err) { loginMsg = err; sfx('bad'); refreshPanel(); return; }
+      loginMsg = ''; if ($('lpw')) $('lpw').value = '';
+      toast(`${NET.user.name}님 ${isNew ? '가입을 환영해요!' : '어서 오세요!'}`); sfx('win');
+      if (NET.choice) openBuilding('savepick'); else if (loginBack) openBuilding(loginBack); else openPanel('login');
+      loginBack = null;
+    };
+    const login = el('button', 'go', NET.busy ? '확인 중...' : '로그인');
+    login.disabled = NET.busy || NET.state !== 'ready';
+    acts.append(login, btn('회원가입', () => go(true), NET.busy || NET.state !== 'ready', 'sell'));
+    f.append(n, p, m, acts);
+    f.onsubmit = e => { e.preventDefault(); go(false); };
+    const out = [f, el('p', 'muted', '처음이면 쓰고 싶은 닉네임과 비밀번호를 적고 회원가입을 누르세요. 로그인하면 진행 상황이 계정에 저장되고 다른 기기에서도 이어서 할 수 있어요.'), el('p', 'muted', '비밀번호 찾기는 없어요. 잊지 않게 꼭 기억해 두세요.')];
+    if (NET.state !== 'ready') out.unshift(el('p', 'no center', NET.state === 'fail' ? '온라인에 연결하지 못했어요' : '온라인에 연결하는 중...'));
+    return out;
+  },
+  savepick() {
+    if (!NET.choice) return [el('p', 'center', '저장을 골랐어요'), btn('확인', () => openPanel('savepick'), false, 'go wide')];
+    const box = el('div', 'pick'), when = t => (t ? new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-');
+    for (const [k, title] of [['local', '이 기기 저장'], ['remote', '계정 저장']]) {
+      const v = saveSummary(NET.choice[k]), c = el('div', 'pick-c');
+      c.append(el('b', '', title), el('span', '', `코인 ${fmt(v.coins)}`), el('span', '', `캐릭터 ${v.items}개`), el('span', '', `훔친 수 ${v.steals}`), el('small', '', `마지막 저장 ${when(v.at)}`),
+        btn('이걸로 하기', () => { if (!confirm(`${title}으로 할까요? 다른 쪽 진행 상황은 사라져요.`)) return; NET.pick(k); toast(`${title}을 불러왔어요`); openPanel('savepick'); }, false, k === 'remote' ? 'go' : 'sell'));
+      box.append(c);
+    }
+    return [el('p', '', '이 기기와 계정에 서로 다른 진행 상황이 있어요. 어느 쪽으로 할까요?'), box, el('p', 'muted', '고르지 않은 쪽은 사라져요.')];
+  },
+  code() {
+    const f = el('form'), i = el('input'), go = el('button', 'submit', '제출하기'), acts = el('div', 'acts'), msg = el('p', 'code-msg ' + (codeMsg ? (codeMsg.ok ? 'ok' : codeMsg.sold ? 'no sold' : 'no') : ''), codeMsg ? codeMsg.text : '');
+    i.id = 'code'; i.placeholder = '코드를 입력하세요'; i.autocomplete = 'off'; i.maxLength = 30; i.setAttribute('aria-label', '코드');
+    msg.setAttribute('role', 'status');
+    acts.append(go, btn('닫기', () => openPanel('code'), false, 'ghost'));
+    f.append(i, msg, acts);
+    f.onsubmit = e => {
+      e.preventDefault();
+      if (!i.value.trim()) return;
+      const text = redeem(i.value), ok = text.startsWith('보상'), sold = text === 'sold out!';
+      codeMsg = { text, ok, sold, n: (codeMsg ? codeMsg.n : 0) + 1 };
+      if (ok) i.value = ''; else sfx('bad');
+      refreshPanel();
+    };
+    const d = el('p', 'desc'); d.append('가지고 있는 코드를 적으면', el('br'), '숨겨진 보상을 받을 수 있어요!');
+    return [d, f];
+  },
+  inv() { return [...blockRows(), ...BUILD.invList()]; },
+  invList() {
+    const slots = el('div', 'slots');
+    for (let k = 0; k < BALANCE.penSlots; k++) {
+      const it = S.pen[k], b = btn(it ? '' : '빈 칸', () => { if (!unequip(k)) toast('인벤토리가 꽉 찼어요'); sfx('drop'); refreshPanel(); }, !it, 'slot' + (it ? ' full' : ''));
+      if (it) { b.style.setProperty('--r', it.gold ? '#ffd23f' : rarOf(it).color); b.append(pic(it), el('small', '', `초당 ${fmt(itemIncome(it))}`)); if (traitsOf(it).length) b.append(badges(it)); b.title = b.ariaLabel = `${itemName(it)} 해제`; }
+      slots.append(b);
+    }
+    const h1 = el('h3', '', `우리에 장착 ${S.pen.length}/${BALANCE.penSlots}`), h2 = el('h3', '', `보관함 ${S.inv.length}/${BALANCE.invSlots}`);
+    h1.append(el('span', 'ok', `초당 ${fmt(totalIncome())} 코인`));
+    const order = S.inv.map((it, k) => k).sort((a, b) => {
+      const A = S.inv[a], B = S.inv[b];
+      return sortBy === 'rarity' ? rarOf(B).order - rarOf(A).order || itemIncome(B) - itemIncome(A) : itemIncome(B) - itemIncome(A);
+    });
+    const bar = el('div', 'bar'), sort = (id, name) => btn(name, () => { sortBy = id; refreshPanel(); }, false, sortBy === id ? 'on' : '');
+    bar.append(sort('rarity', '등급순'), sort('income', '수익순'), btn(selecting ? '선택 취소' : '여러 개 팔기', () => { selecting = !selecting; picked.clear(); refreshPanel(); }, !S.inv.length, selecting ? 'on' : ''));
+    if (selecting) bar.append(btn(`${picked.size}개 팔기 (${fmt([...picked].reduce((a, k) => a + sellPrice(S.inv[k]), 0))} 코인)`, () => { const sum = sellInv(picked); picked.clear(); selecting = false; sfx('sell'); toast(`${fmt(sum)} 코인에 팔았어요`); refreshPanel(); }, !picked.size, 'sell'));
+    if (!S.inv.length) return [h1, slots, h2, el('p', 'muted', S.steals ? '보관 중인 물건이 없어요.' : '위쪽 지형에서 물건을 훔쳐 라인을 넘어 오면 여기로 들어와요!')];
+    const g = el('div', 'grid');
+    for (const k of order) {
+      const it = S.inv[k], lines = [`초당 ${fmt(itemIncome(it))}`];
+      if (selecting) g.append(card(it, [...lines, `${fmt(sellPrice(it))} 코인`], { on: picked.has(k), button: () => { picked.has(k) ? picked.delete(k) : picked.add(k); refreshPanel(); } }));
+      else g.append(card(it, lines, { acts: [
+        btn('장착', () => { if (equip(k)) sfx('grab'); else toast('우리는 5칸까지예요. 먼저 하나를 해제하세요'); refreshPanel(); }, false, 'go'),
+        btn(fmt(sellPrice(it)), () => { sellInv([k]); sfx('sell'); refreshPanel(); }, false, 'sell'),
+      ] }));
+    }
+    for (const b of g.querySelectorAll('.sell')) b.title = b.ariaLabel = `${b.textContent} 코인에 팔기`;
+    return [h1, slots, h2, bar, g];
+  },
+  speed() {
+    const now = BALANCE.baseSpeed + S.speedLv, big = el('div', 'big'), packs = el('div', 'packs'), next = ZONES.find(z => z.owner.req > now);
+    big.append(el('span', '', now), el('i', '', '▶'), el('em', '', Math.min(now + BALANCE.speedStep, BALANCE.baseSpeed + BALANCE.maxSpeedLv)));
+    for (const n of [1, 5, 10]) {
+      const cost = speedPackCost(n), b = btn(`+${n * BALANCE.speedStep}`, () => { if (buySpeed(n)) toast(`스피드 ${BALANCE.baseSpeed + S.speedLv}!`); refreshPanel(); }, cost === null || S.coins < cost, 'go');
+      b.append(el('small', '', cost === null ? '최대 초과' : `${fmt(cost)} 코인`));
+      packs.append(b);
+    }
+    const info = el('p', 'muted', next ? `다음 지형 "${next.name}"까지 스피드 ${next.owner.req - now} 남았어요` : '모든 지형에서 훔칠 수 있어요!');
+    info.style.textAlign = 'center';
+    return [big, packs, info, ...ZONES.map((z, i) => {
+      const ok = speedStat() >= z.owner.req;
+      return row(`${i + 1}. ${z.name}`, `필요 스피드 ${z.owner.req}`, el('b', ok ? 'ok' : 'no', ok ? '훔치기 가능' : '부족'));
+    })];
+  },
+  fuse() {
+    if (S.fuse && fuseLeft() <= 0) {
+      const d = el('div', 'fuse-done');
+      d.append(el('em', '', '?'), el('b', '', '퓨즈 완성!'), el('span', 'muted', '어떤 캐릭터가 나왔을까요?'));
+      return [d, btn('획득', () => { const got = collectFuse(); if (got) { openPanel('fuse'); reveal(got); } }, false, 'go wide')];
+    }
+    if (S.fuse) {
+      const time = el('b', 'fuse-time', fuseTime(fuseLeft())), bar = el('div', 'fuse-bar'), fill = el('i');
+      time.id = 'fuse-time'; fill.id = 'fuse-fill'; bar.append(fill);
+      return [fuseSlots(S.fuse.mats), oddsList(S.fuse.mats, !!S.fuse.luck), time, bar, el('p', 'muted center', '게임을 꺼도 시간이 흘러요. 끝나면 여기서 획득할 수 있어요.')];
+    }
+    const mats = fusePick.map(k => S.inv[k]), full = mats.length === BALANCE.fuseSlots, luck = eventOn('fuseluck');
+    const go = btn(full ? `${luck ? '퓨즈럭 ' : ''}퓨즈 (1시간 30분)` : `재료 ${BALANCE.fuseSlots - mats.length}개를 더 넣어 주세요`, () => { if (startFuse(fusePick)) { fusePick = []; toast('퓨즈 시작! 1시간 30분 뒤에 완성돼요'); } refreshPanel(); $('p-body').scrollTop = 0; }, !full, 'go wide');
+    const hint = el('p', 'muted center', allSecret(mats) ? '비밀 4개! 라 퓨즈와 썬이 나올 수 있어요.' : '넣은 재료의 등급에 따라 결과가 달라요. 비밀을 넣으면 로얄 캐릭터!');
+    const out = [fuseSlots(mats, k => { fusePick.splice(k, 1); sfx('drop'); refreshPanel(); }), mats.length ? oddsList(mats, luck) : el('div', 'fuse-empty', '재료를 넣으면 나올 수 있는 캐릭터와 확률이 보여요'), hint, go];
+    const list = S.inv.map((it, k) => k).filter(k => fuseable(S.inv[k]) && !fusePick.includes(k)).sort((a, b) => rarOf(S.inv[b]).order - rarOf(S.inv[a]).order || itemIncome(S.inv[a]) - itemIncome(S.inv[b]));
+    out.push(el('h3', '', `보관함에서 고르기 ${list.length}`));
+    if (list.length) {
+      const g = el('div', 'grid');
+      for (const k of list) g.append(card(S.inv[k], [`초당 ${fmt(itemIncome(S.inv[k]))}`], { button: () => { if (full) { toast('재료 칸이 다 찼어요'); return; } fusePick.push(k); sfx('grab'); refreshPanel(); } }));
+      out.push(g);
+    } else out.push(el('p', 'muted', '넣을 수 있는 물건이 없어요. 우리에 장착한 것은 먼저 해제하세요.'));
+    out.push(el('p', 'muted', '넣은 4개는 사라져요. 지형에서 훔친 캐릭터만 넣을 수 있어요 (퓨즈 결과 제외).'));
+    return out;
+  },
+  admin() {
+    const f = el('form'), i = el('input');
+    i.id = 'cmd'; i.placeholder = '/rain'; i.autocomplete = 'off'; i.setAttribute('aria-label', '명령어');
+    f.append(i, el('button', 'go', '실행'));
+    f.onsubmit = e => { e.preventDefault(); if (i.value.trim() && runCommand(i.value)) { i.value = ''; cv.focus(); } refreshPanel(); };
+    return [f, ...COMMANDS.map(c => {
+      const locked = S.steals < c.unlock;
+      return row(`/${c.id} ${c.name}`, locked ? `물건 ${c.unlock}개를 훔치면 해금` : `${c.desc}, ${c.time}초`,
+        btn(on(c.id) ? '실행 중' : `${c.cost} AP`, () => { runCommand(c.id); cv.focus(); refreshPanel(); }, locked || on(c.id) || S.ap < c.cost, 'on'));
+    })];
+  },
+  dex() {
+    const out = [el('p', '', `${ITEMS.filter(d => S.dex[d.id]).length} / ${ITEMS.length} 수집, 총 ${S.steals}번 훔침${on('luck') ? ' (행운 적용 중)' : ''}`), el('p', 'muted', '캐릭터를 누르면 어디서 얻는지 보여요')];
+    const tap = d => function () { showWhere(this, d); };
+    ZONES.forEach((z, i) => {
+      const g = el('div', 'grid');
+      for (const d of ITEMS) if (d.zone === i) g.append(card({ id: d.id }, [`등장 ${pct(spawnChance(d))}`, S.dex[d.id] ? `${S.dex[d.id]}번 훔침` : '미수집'], { hide: !S.dex[d.id], button: tap(d) }));
+      out.push(el('h3', '', `${i + 1}. ${z.name}`), g);
+    });
+    const line = d => d.kind === 'lucky' ? `럭블 ${chanceOf(LUCKY_BLOCKS.celestial.drops, d.id)}` : d.kind === 'royal' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(FUSE_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(FUSE_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(FUSE_TABLE[d.rarity], d.id)}`;
+    for (const [kind, title] of [['fuse', '로얄 퓨즈: 일반~영웅 재료'], ['royal', '로얄 퓨즈: 비밀 재료'], ['lucky', 'Celestial 럭키블럭']]) {
+      const g = el('div', 'grid');
+      for (const d of ITEMS) if (d.kind === kind) g.append(card({ id: d.id }, [line(d), S.dex[d.id] ? `${S.dex[d.id]}번 획득` : '미획득'], { peek: !S.dex[d.id], button: tap(d) }));
+      out.push(el('h3', '', title), g);
+    }
+    return out;
+  },
+  set: () => [
+    ...(NET.user && !NET.hasAdmin ? [row('관리자 등록', '아직 관리자가 없어요. 이 계정을 관리자로 하면 오른쪽 위에 이벤트 버튼이 생겨요', btn('이 계정을 관리자로', async () => { const e = await NET.claimAdmin(); toast(e || '관리자가 됐어요! 오른쪽 위 이벤트 버튼을 눌러 보세요'); sfx(e ? 'bad' : 'win'); refreshPanel(); }, false, 'go'))] : []),
+    NET.user ? row(`계정: ${NET.user.name}${NET.admin ? ' (관리자)' : ''}`, NET.kicked ? '다른 기기에서 접속 중이라 저장을 멈췄어요' : NET.synced ? '계정에 자동 저장 중 ✓' : NET.choice ? '저장을 골라 주세요' : '계정 저장을 불러오는 중...',
+      ...(NET.kicked ? [btn('이 기기에서 계속', () => NET.retake(), false, 'go')] : NET.choice ? [btn('고르기', () => openPanel('savepick'), false, 'go')] : []),
+      btn('로그아웃', async () => { const err = await NET.signOut(); toast(err || '로그아웃했어요. 이 기기에는 계속 저장돼요'); refreshPanel(); }))
+      : row('계정', NET.state === 'fail' ? '온라인에 연결하지 못했어요' : '로그인하면 계정에 저장되고 다른 플레이어와 거래할 수 있어요',
+        NET.state === 'fail' ? btn('다시 시도', () => { NET.state = 'idle'; NET.load(); refreshPanel(); }) : btn('로그인', () => { loginBack = 'set'; openPanel('login'); }, NET.state !== 'ready', 'go')),
+    row('효과음', S.sound ? '켜짐' : '꺼짐', btn(S.sound ? '끄기' : '켜기', () => { S.sound = !S.sound; writeSave(); refreshPanel(); })),
+    row('조작', '이동: WASD, 방향키 , 조이스틱 또는 화면 드래그 / 들기, 놓기: E 또는 스페이스 / 어드민: Tab'),
+    row('떨어뜨리기', '같은 지형에서는 원래 자리로 돌아가고, 다른 지형에서는 그 자리에 남아요'),
+    row('저장', NET.synced ? '이 브라우저와 계정에 자동 저장돼요' : '이 브라우저에 자동 저장돼요', btn('처음부터 다시', () => {
+      if (S.trade) { toast('진행 중인 거래를 먼저 끝내 주세요'); return; }
+      if (!confirm(NET.synced ? '모든 진행 상황을 지울까요? 계정 저장도 지워져요.' : '모든 진행 상황을 지울까요?')) return;
+      S = freshSave(); writeSave(); resetRuntime(); panelSig = ''; refreshHud();
+    })),
+  ],
+};
+for (const b of document.querySelectorAll('#nav button,#tools button')) b.onclick = () => openPanel(b.dataset.panel);
+$('p-close').onclick = () => { if (panel) openPanel(panel); };
+// 왼쪽 위 계정 버튼: 로그인 전엔 로그인 창, 로그인 뒤엔 설정(계정 칸)
+$('acct').onclick = () => { if (NET.user) openPanel('set'); else { loginBack = null; openPanel('login'); } };
+function refreshAcct() {
+  const name = NET.user ? NET.user.name : '로그인';
+  setText('acct-t', name);
+  $('acct-dot').hidden = !NET.user;
+  $('acct').classList.toggle('in', !!NET.user);
+  $('acct').classList.toggle('sel', panel === 'login' || (panel === 'set' && !!NET.user));
+  $('acct').ariaLabel = NET.user ? `계정: ${name}` : '로그인';
+  $('live-btn').hidden = !NET.admin;
+  if (!NET.admin && panel === 'live') openPanel('live');
+  if (panel === 'live') refreshLiveTimes();
+}
+$('grab').onclick = () => { tryGrab(); cv.focus(); };
+
+// ---------- 입력 ----------
+const keys = new Set();
+let stick = null, hoverBuild = null, joyId = null;
+const MOVE = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+function readKeys() {
+  if (stick || joyId !== null) return;
+  let x = 0, y = 0;
+  for (const k of keys) { x += MOVE[k][0]; y += MOVE[k][1]; }
+  R.input.x = clamp(x, -1, 1); R.input.y = clamp(y, -1, 1);
+}
+function clearInput() { keys.clear(); stick = null; joyId = null; $('joy').firstElementChild.style.transform = ''; R.input.x = R.input.y = 0; }
+addEventListener('keydown', e => {
+  if (e.code === 'Escape' && panel) { openPanel(panel); return; }
+  if (e.target.tagName === 'INPUT' || e.ctrlKey || e.altKey || e.metaKey) return;
+  const inGame = e.target === cv || e.target === document.body;
+  if (MOVE[e.code]) { keys.add(e.code); readKeys(); if (inGame) e.preventDefault(); }
+  else if (e.code === 'KeyE' || (e.code === 'Space' && inGame)) { if (!e.repeat) tryGrab(); e.preventDefault(); }
+  else if (e.code === 'Tab' && !e.shiftKey && inGame) { e.preventDefault(); openPanel('admin'); if ($('cmd')) $('cmd').focus(); }
+});
+addEventListener('keyup', e => { if (keys.delete(e.code)) readKeys(); });
+addEventListener('blur', clearInput);
+$('panel').addEventListener('focusin', e => { if (e.target.tagName === 'INPUT') clearInput(); });
+// 짧게 누르면 클릭(건물), 8px 이상 끌면 이동
+cv.addEventListener('pointerdown', e => {
+  cv.focus();
+  if (stick || e.button > 0) return;
+  const b = cv.getBoundingClientRect();
+  stick = { id: e.pointerId, x: e.clientX - b.left, y: e.clientY - b.top, dx: 0, dy: 0, moved: false, at: e.timeStamp };
+  try { cv.setPointerCapture(e.pointerId); } catch { /* 캡처 불가 */ }
+});
+cv.addEventListener('pointermove', e => {
+  const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+  if (!stick) { hoverBuild = e.pointerType === 'mouse' ? hitBuilding(toWorld(x, y)) : null; cv.classList.toggle('point', !!hoverBuild); return; }
+  if (e.pointerId !== stick.id) return;
+  const dx = x - stick.x, dy = y - stick.y, d = Math.hypot(dx, dy);
+  if (d > 8 && joyId === null) stick.moved = true;
+  const m = !stick.moved || d < 1 ? 0 : Math.min(1, d / 50) / d;
+  stick.dx = dx * m; stick.dy = dy * m;
+  if (stick.moved) { R.input.x = stick.dx; R.input.y = stick.dy; }
+});
+function endStick(e) {
+  if (!stick || e.pointerId !== stick.id) return;
+  const s = stick;
+  stick = null; readKeys();
+  if (e.type !== 'pointerup' || s.moved || e.timeStamp - s.at >= 500) return;
+  if (R.player.block) { tryGrab(); return; }
+  const name = hitBuilding(toWorld(s.x, s.y));
+  if (name) openBuilding(name);
+}
+cv.addEventListener('pointerup', endStick);
+cv.addEventListener('pointercancel', endStick);
+
+// 모바일 조이스틱: 터치 기기에서 왼쪽 아래에 항상 보임
+const joy = $('joy'), knob = joy.firstElementChild;
+joy.hidden = !matchMedia('(pointer: coarse)').matches;
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') joy.hidden = false; }, true);
+function moveJoy(e) {
+  const b = joy.getBoundingClientRect(), r = b.width / 2, dx = e.clientX - b.left - r, dy = e.clientY - b.top - r, d = Math.hypot(dx, dy), max = r * 0.62, k = d > max ? max / d : 1;
+  knob.style.transform = `translate(${dx * k}px,${dy * k}px)`;
+  R.input.x = d < 8 ? 0 : dx * k / max; R.input.y = d < 8 ? 0 : dy * k / max;
+}
+joy.addEventListener('pointerdown', e => {
+  if (joyId !== null || e.button > 0) return;
+  e.preventDefault();
+  stick = null; joyId = e.pointerId;
+  try { joy.setPointerCapture(e.pointerId); } catch { /* 캡처 불가 */ }
+  moveJoy(e);
+});
+joy.addEventListener('pointermove', e => { if (e.pointerId === joyId) moveJoy(e); });
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) joy.addEventListener(type, e => {
+  if (e.pointerId !== joyId) return;
+  joyId = null; knob.style.transform = '';
+  R.input.x = R.input.y = 0; readKeys();
+});
+
+// ---------- 시작 ----------
+let shownCoins = S.coins, effectKey = '', eventKey = '';
+// 오른쪽 아래: 켜진 이벤트 아이콘과 남은 시간
+function refreshEvents() {
+  const live = Object.keys(EVENTS).filter(eventOn), key = live.join();
+  if (key !== eventKey) {
+    eventKey = key;
+    $('events').replaceChildren(...live.map(id => { const d = el('div', 'ev'), i = el('img'), s = el('span'); i.src = iconURL(id); i.alt = d.title = EVENTS[id].name; s.id = 'ev-' + id; d.append(i, s); return d; }));
+  }
+  for (const id of live) setText('ev-' + id, clockText(eventLeft(id)));
+}
+function setText(id, v) { const n = $(id); if (n.textContent !== v) n.textContent = v; }
+function refreshHud() {
+  setText('h-income', `초당 ${fmt(totalIncome())}`);
+  refreshAcct(); setText('h-speed', String(Math.floor(speedStat())));
+  setText('grab-t', R.player.block ? '까기' : R.player.carry ? '놓기' : !R.nearest && R.nearBuild ? { speed: '상점', fuse: '퓨즈' }[R.nearBuild] : '들기');
+  $('holdtip').hidden = !R.player.block;
+  setText('inv-n', String(S.inv.length)); $('inv-n').hidden = !S.inv.length;
+  const list = COMMANDS.filter(c => on(c.id)), key = list.map(c => c.id + Math.ceil(R.effects[c.id])).join();
+  if (key !== effectKey) {
+    effectKey = key;
+    $('effects').replaceChildren(...list.map(c => { const s = el('span'), i = el('i'); i.style.transform = `scaleX(${R.effects[c.id] / c.time})`; s.append(i, `${c.name} ${Math.ceil(R.effects[c.id])}초`); return s; }));
+  }
+  refreshEvents();
+  refreshReq();
+  refreshPanel();
+  if (panel === 'fuse' && $('fuse-time')) { setText('fuse-time', fuseTime(fuseLeft())); $('fuse-fill').style.width = (1 - fuseLeft() / BALANCE.fuseMs) * 100 + '%'; }
+}
+let last = 0, hudT = 0;
+function frame(now) {
+  const dt = clamp((now - last) / 1000, 0, 0.05);
+  last = now;
+  update(dt); render(dt);
+  shownCoins += (S.coins - shownCoins) * (1 - Math.exp(-dt * 10));
+  if (Math.abs(S.coins - shownCoins) < 0.6) shownCoins = S.coins;
+  setText('h-coins', fmt(shownCoins));
+  if ((hudT += dt) > 0.12) { hudT = 0; refreshHud(); }
+  requestAnimationFrame(frame);
+}
+resetRuntime();
+resize();
+addEventListener('resize', () => { resize(); render(0); });
+addEventListener('pagehide', () => { writeSave(); NET.flush(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { writeSave(); NET.flush(); clearInput(); } });
+if (!window.__noNet) NET.load();
+if (!S.steals) toast('위로 올라가 물건을 들고(E) 라인을 넘어 오세요!');
+refreshHud();
+cv.focus();
+requestAnimationFrame(frame);
+// 지형과 물건 그림을 조금씩 미리 준비해서 처음 들어갈 때 끊기지 않게 함
+const warmup = [...ZONES.map((z, i) => () => ground(i)), ...ITEMS.map(d => () => sprite(d.id)), () => treeSprite(0), () => tileSprite(0), ...Object.keys(ICON_ART).map(id => () => icon(id))];
+(function warm() { const job = warmup.shift(); if (!job) return; job(); setTimeout(warm, 60); })();

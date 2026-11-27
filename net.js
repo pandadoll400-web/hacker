@@ -1,0 +1,231 @@
+'use strict';
+// 온라인: Firebase 로그인(닉네임+비밀번호), 계정 저장, 접속 표시
+// Firebase는 일반 스크립트에서 동적 import로 불러옴 (file://로 열어도 동작). 실패해도 게임은 기기 저장으로 계속 돔.
+const FB_VERSION = '13.4.0';
+const FB_CONFIG = {
+  apiKey: 'AIzaSyBgwKhRJPrfY6SKQm8PEFMicgCQ0ytJXRU',
+  authDomain: 'hacker-5ef09.firebaseapp.com',
+  databaseURL: 'https://hacker-5ef09-default-rtdb.asia-southeast1.firebasedatabase.app',
+  projectId: 'hacker-5ef09',
+  storageBucket: 'hacker-5ef09.firebasestorage.app',
+  messagingSenderId: '30254817230',
+  appId: '1:30254817230:web:8e3f53d8570cea4f83559f',
+};
+const NICK_RE = /^[가-힣a-zA-Z0-9_]{2,12}$/;
+const ACCT_KEY = SAVE_KEY + '-acct';                  // 이 기기 저장이 마지막으로 맞춰진 계정
+const DEVICE = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+// 닉네임 -> 내부용 이메일 (소문자 base32, 대소문자 구분 없이 같은 닉네임은 같은 주소)
+function nickEmail(name) {
+  const bytes = new TextEncoder().encode(name.toLowerCase()), A = 'abcdefghijklmnopqrstuvwxyz234567';
+  let bits = 0, v = 0, out = '';
+  for (const b of bytes) { v = (v << 8) | b; bits += 8; while (bits >= 5) { out += A[(v >>> (bits - 5)) & 31]; bits -= 5; } }
+  if (bits) out += A[(v << (5 - bits)) & 31];
+  return 'n' + out + '@bugthief.game';
+}
+const nickKey = name => name.toLowerCase();
+const AUTH_ERR = {
+  'auth/email-already-in-use': '이미 있는 닉네임이에요',
+  'auth/invalid-credential': '닉네임이나 비밀번호가 틀렸어요', 'auth/wrong-password': '닉네임이나 비밀번호가 틀렸어요', 'auth/user-not-found': '닉네임이나 비밀번호가 틀렸어요', 'auth/invalid-login-credentials': '닉네임이나 비밀번호가 틀렸어요',
+  'auth/weak-password': '비밀번호는 6자 이상이어야 해요',
+  'auth/network-request-failed': '인터넷 연결을 확인해 주세요',
+  'auth/too-many-requests': '너무 많이 시도했어요. 잠시 뒤에 다시 해 주세요',
+  'auth/configuration-not-found': '서버에서 로그인이 아직 꺼져 있어요 (firebase/설정방법.txt 참고)', 'auth/operation-not-allowed': '서버에서 로그인이 아직 꺼져 있어요 (firebase/설정방법.txt 참고)',
+};
+const authMsg = e => AUTH_ERR[e && e.code] || '잠시 뒤에 다시 해 주세요';
+const withTimeout = (p, ms, msg = 'timeout') => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error(msg), { code: msg })), ms))]);
+
+// Firebase를 감싼 작은 백엔드. 테스트는 같은 모양의 가짜 백엔드를 넣음.
+async function firebaseBackend() {
+  const V = `https://www.gstatic.com/firebasejs/${FB_VERSION}/`;
+  const [A, U, D] = await Promise.all(['firebase-app', 'firebase-auth', 'firebase-database'].map(m => import(V + m + '.js')));
+  const app = A.initializeApp(FB_CONFIG), auth = U.getAuth(app), db = D.getDatabase(app), ref = p => D.ref(db, p);
+  let offset = 0;
+  D.onValue(ref('.info/serverTimeOffset'), s => { offset = s.val() || 0; });
+  return {
+    TS: D.serverTimestamp(),
+    now: () => Date.now() + offset,
+    signUp: async (email, pw, name) => { const c = await U.createUserWithEmailAndPassword(auth, email, pw); try { await U.updateProfile(c.user, { displayName: name }); } catch { /* 이름은 DB에도 있음 */ } return c.user; },
+    signIn: async (email, pw) => (await U.signInWithEmailAndPassword(auth, email, pw)).user,
+    signOut: () => U.signOut(auth),
+    onAuth: cb => U.onAuthStateChanged(auth, cb),
+    get: async p => (await withTimeout(D.get(ref(p)), 12000)).val(),
+    set: (p, v) => D.set(ref(p), v),
+    update: (p, v) => D.update(ref(p), v),
+    remove: p => D.remove(ref(p)),
+    on: (p, cb, err) => D.onValue(ref(p), s => cb(s.val()), e => err && err(e)),
+    tx: async (p, fn) => { const r = await D.runTransaction(ref(p), fn, { applyLocally: false }); return { committed: r.committed, val: r.snapshot.val() }; },
+    onDisc: (p, v) => (v === null ? D.onDisconnect(ref(p)).remove() : D.onDisconnect(ref(p)).set(v)),
+    cancelDisc: p => D.onDisconnect(ref(p)).cancel(),
+    onConn: cb => D.onValue(ref('.info/connected'), s => cb(!!s.val())),
+  };
+}
+
+// 관리자 페이지에서 보내는 실시간 서버 메시지와 이벤트 (로그인 안 해도 받음)
+const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2'];
+const LIVE = { events: {}, said: new Set() };
+function onLive(v) {
+  v = v && typeof v === 'object' ? v : {};
+  const ev = {};
+  for (const id of LIVE_IDS) { const t = Number(v.events && v.events[id]); if (t > 0) ev[id] = t; }
+  LIVE.events = ev;
+  const m = v.msg;
+  if (!m || typeof m.text !== 'string' || !m.text.trim() || !m.id || LIVE.said.has(String(m.id))) return;
+  LIVE.said.add(String(m.id));
+  const wait = (Number(m.at) || 0) - NET.now();
+  if (wait < -30000) return;                          // 늦게 들어온 사람에게 지난 메시지는 안 띄움
+  setTimeout(() => { if (typeof serverMessage === 'function') serverMessage(m.text.trim().slice(0, 200)); }, Math.max(0, wait));
+}
+
+const NET = {
+  state: 'idle',            // idle, loading, ready, fail
+  b: null, user: null, conn: false, busy: false,
+  choice: null,             // 계정 저장과 기기 저장이 달라서 고르는 중
+  kicked: false,            // 다른 기기에서 같은 계정으로 들어옴
+  synced: false,            // 계정 저장 쓰기가 켜짐
+  ver: 0,                   // 화면 갱신용
+  admin: false,             // 이 계정이 관리자 (admins/{uid} === true)
+  hasAdmin: true,           // 관리자가 이미 있음 (모르면 true로 둬서 등록 버튼을 숨김)
+  online: 0,                // 접속 중인 플레이어 수 (관리자만 받음)
+  aoffs: [],
+  offs: [],
+  changed() { this.ver++; },
+  now() { return this.b ? this.b.now() : Date.now(); },
+  async load(make = firebaseBackend) {
+    if (this.state === 'loading' || this.state === 'ready') return;
+    this.state = 'loading'; this.changed();
+    try { this.use(await withTimeout(make(), 15000)); } catch { this.state = 'fail'; this.changed(); }
+  },
+  use(b) {
+    this.b = b; this.state = 'ready';
+    b.on('live', onLive, () => {});
+    b.onConn(c => { this.conn = c; if (c && this.user) this.presence(); this.changed(); });
+    b.onAuth(u => { if (u) this.afterLogin(u); else if (this.user) this.afterLogout(); });
+    this.changed();
+  },
+  async signUp(name, pw) { return this.auth(name, pw, true); },
+  async signIn(name, pw) { return this.auth(name, pw, false); },
+  async auth(name, pw, isNew) {
+    name = String(name || '').trim();
+    if (!NICK_RE.test(name)) return '닉네임은 2~12자, 한글/영문/숫자/_ 만 쓸 수 있어요';
+    if (String(pw || '').length < 6) return '비밀번호는 6자 이상이어야 해요';
+    if (this.state !== 'ready') return '온라인에 연결되지 않았어요';
+    this.busy = true; this.pendingName = name; this.changed();
+    try {
+      const u = isNew ? await this.b.signUp(nickEmail(name), pw, name) : await this.b.signIn(nickEmail(name), pw);
+      if (isNew) await Promise.all([this.b.set('names/' + nickKey(name), u.uid).catch(() => {}), this.b.set(`users/${u.uid}/name`, name)]);
+      await this.afterLogin(u);
+      return '';
+    } catch (e) { return authMsg(e); } finally { this.busy = false; this.changed(); }
+  },
+  async signOut() {
+    if (S.trade) return '진행 중인 거래를 먼저 끝내 주세요';
+    if (this.b) { this.flush(); try { await this.b.remove('presence/' + this.user.uid); } catch { /* 끊김 */ } await this.b.signOut(); }
+    this.afterLogout();
+    return '';
+  },
+  // 로그인 직후: 이름, 접속 표시, 계정 저장 맞추기, 거래 시작
+  async afterLogin(u) {
+    if (this.user && this.user.uid === u.uid) return this.loginP;
+    this.user = { uid: u.uid, name: u.displayName || this.pendingName || '' };
+    this.kicked = false; this.synced = false; this.choice = null;
+    this.watchAdmin(u.uid);
+    this.loginP = (async () => {
+      try {
+        if (!this.user.name) this.user.name = (await this.b.get(`users/${u.uid}/name`)) || '플레이어';
+        if (this.pendingName && nickKey(this.pendingName) === nickKey(this.user.name)) this.b.get('names/' + nickKey(this.user.name)).then(v => { if (!v) this.b.set('names/' + nickKey(this.user.name), u.uid).catch(() => {}); }).catch(() => {});
+        this.presence();
+        await this.syncSave();
+      } catch { /* 끊겼다가 다시 연결되면 Firebase가 이어 줌 */ }
+      this.changed();
+    })();
+    this.changed();
+    return this.loginP;
+  },
+  afterLogout() {
+    for (const off of this.offs) off();
+    this.offs = []; this.user = null; this.synced = false; this.choice = null; this.kicked = false;
+    for (const off of this.aoffs) off();
+    this.aoffs = []; this.admin = false; this.hasAdmin = true; this.online = 0;
+    if (typeof TR !== 'undefined') TR.stop();
+    this.changed();
+  },
+  // ---------- 관리자 ----------
+  watchAdmin(uid) {
+    for (const off of this.aoffs) off();
+    let onlineOff = null;
+    this.aoffs = [
+      this.b.on('admins', v => {
+        this.hasAdmin = !!v; this.admin = !!(v && v[uid] === true);
+        if (this.admin && !onlineOff) onlineOff = this.b.on('presence', p => { this.online = p ? Object.keys(p).length : 0; this.changed(); }, () => {});
+        this.changed();
+      }, () => { this.admin = false; this.changed(); }),
+      () => { if (onlineOff) onlineOff(); onlineOff = null; },
+    ];
+  },
+  async claimAdmin() {
+    if (!this.user) return '먼저 로그인해 주세요';
+    try { await this.b.set('admins/' + this.user.uid, true); return ''; } catch { return '이미 관리자가 있어요'; }
+  },
+  // 서버 전체 메시지: 보내는 즉시 모두에게 "대장장이 : 내용"
+  async sendMsg(text) {
+    text = String(text || '').trim().slice(0, 200);
+    if (!text) return '메시지를 입력해 주세요';
+    if (!this.admin) return '관리자만 보낼 수 있어요';
+    try { await this.b.set('live/msg', { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, at: this.b.TS }); return ''; } catch { return '보내지 못했어요. 연결을 확인해 주세요'; }
+  },
+  // 이벤트 켜기(분) / 끄기(0). id 없으면 전부 끄기
+  async setEvent(id, minutes) {
+    if (!this.admin) return '관리자만 켤 수 있어요';
+    try {
+      if (!id) await this.b.remove('live/events');
+      else if (minutes > 0) await this.b.set('live/events/' + id, Math.round(this.now() + minutes * 60000));
+      else await this.b.remove('live/events/' + id);
+      return '';
+    } catch { return '바꾸지 못했어요. 연결을 확인해 주세요'; }
+  },
+  presence() {
+    const p = 'presence/' + this.user.uid;
+    this.b.set(p, { n: this.user.name, t: this.b.TS }).catch(() => {});
+    this.b.onDisc(p, null);
+  },
+  // ---------- 계정 저장 ----------
+  async syncSave() {
+    const uid = this.user.uid, cloud = (await this.b.get('users/' + uid)) || {};
+    await this.b.set(`users/${uid}/session`, DEVICE);
+    this.offs.push(this.b.on(`users/${uid}/session`, v => { if (v && v !== DEVICE && this.user && this.user.uid === uid) { this.kicked = true; this.synced = false; this.changed(); if (typeof TR !== 'undefined') TR.stop(); } }));
+    const local = S, mine = localStorage.getItem(ACCT_KEY) === uid;
+    if (!cloud.save) return this.useSave(local);
+    const remote = parseSave(cloud.save);
+    if (mine) return this.useSave((remote.at || 0) > (local.at || 0) ? remote : local);
+    if (isEmptySave(local) || sameSave(local, remote)) return this.useSave(remote);
+    this.choice = { local, remote }; this.changed();
+    if (typeof openPanel === 'function' && panel !== 'savepick') openPanel('savepick');
+  },
+  useSave(s) {
+    if (s !== S) { S = s; if (typeof resetRuntime === 'function') { resetRuntime(); panelSig = ''; } }
+    this.choice = null; this.synced = true;
+    try { localStorage.setItem(ACCT_KEY, this.user.uid); } catch { /* 저장 불가 */ }
+    writeSave(); this.flush();
+    if (typeof TR !== 'undefined') TR.start();
+    this.changed();
+  },
+  pick(which) { if (this.choice) this.useSave(this.choice[which]); },
+  // 다른 기기에 밀려난 뒤 "이 기기에서 계속"
+  async retake() { if (!this.user) return; this.kicked = false; for (const off of this.offs) off(); this.offs = []; this.changed(); await this.syncSave(); },
+  // writeSave가 부를 때마다 3초에 한 번 올림. 거래 중 저장은 바로 올림.
+  saveT: 0,
+  mark(now) {
+    if (!this.synced || this.kicked || !this.user) return;
+    if (now) { this.flush(); return; }
+    if (!this.saveT) this.saveT = setTimeout(() => this.flush(), 3000);
+  },
+  flush() {
+    clearTimeout(this.saveT); this.saveT = 0;
+    if (!this.synced || this.kicked || !this.user || !this.b) return;
+    this.b.update('users/' + this.user.uid, { save: JSON.stringify(S), at: S.at || Date.now() }).catch(() => {});
+  },
+};
+const isEmptySave = s => !s.steals && !s.inv.length && !s.pen.length && s.coins < 1000 && !Object.keys(s.blocks).length && !s.fuse;
+const sameSave = (a, b) => { const k = s => JSON.stringify({ ...s, at: 0, sound: 0 }); return k(a) === k(b); };
+const saveSummary = s => ({ coins: s.coins, items: s.inv.length + s.pen.length, steals: s.steals, at: s.at });
