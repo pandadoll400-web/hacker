@@ -11,6 +11,7 @@ const FB_CONFIG = {
   messagingSenderId: '30254817230',
   appId: '1:30254817230:web:8e3f53d8570cea4f83559f',
 };
+const ADMIN_NICK = 'weqwxe3';                         // 이 닉네임 계정이 로그인하면 자동으로 관리자 (규칙에서도 이 닉네임 주인만 허용)
 const NICK_RE = /^[가-힣a-zA-Z0-9_]{2,12}$/;
 const ACCT_KEY = SAVE_KEY + '-acct';                  // 이 기기 저장이 마지막으로 맞춰진 계정
 const DEVICE = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -26,7 +27,7 @@ function nickEmail(name) {
 const nickKey = name => name.toLowerCase();
 const AUTH_ERR = {
   'auth/email-already-in-use': '이미 있는 닉네임이에요',
-  'auth/invalid-credential': '닉네임이나 비밀번호가 틀렸어요', 'auth/wrong-password': '닉네임이나 비밀번호가 틀렸어요', 'auth/user-not-found': '닉네임이나 비밀번호가 틀렸어요', 'auth/invalid-login-credentials': '닉네임이나 비밀번호가 틀렸어요',
+  'auth/invalid-credential': '로그인 실패! 처음이면 아래 [회원가입]을 눌러 주세요. 이미 가입했다면 비밀번호를 확인하세요', 'auth/wrong-password': '로그인 실패! 처음이면 아래 [회원가입]을 눌러 주세요. 이미 가입했다면 비밀번호를 확인하세요', 'auth/user-not-found': '로그인 실패! 처음이면 아래 [회원가입]을 눌러 주세요. 이미 가입했다면 비밀번호를 확인하세요', 'auth/invalid-login-credentials': '로그인 실패! 처음이면 아래 [회원가입]을 눌러 주세요. 이미 가입했다면 비밀번호를 확인하세요',
   'auth/weak-password': '비밀번호는 6자 이상이어야 해요',
   'auth/network-request-failed': '인터넷 연결을 확인해 주세요',
   'auth/too-many-requests': '너무 많이 시도했어요. 잠시 뒤에 다시 해 주세요',
@@ -146,7 +147,7 @@ const NET = {
     for (const off of this.offs) off();
     this.offs = []; this.user = null; this.synced = false; this.choice = null; this.kicked = false;
     for (const off of this.aoffs) off();
-    this.aoffs = []; this.admin = false; this.hasAdmin = true; this.online = 0;
+    this.aoffs = []; this.admin = false; this.hasAdmin = true; this.online = 0; this.autoClaim = false;
     if (typeof TR !== 'undefined') TR.stop();
     this.changed();
   },
@@ -157,6 +158,7 @@ const NET = {
     this.aoffs = [
       this.b.on('admins', v => {
         this.hasAdmin = !!v; this.admin = !!(v && v[uid] === true);
+        if (!this.admin && !this.autoClaim && this.user && this.user.uid === uid && nickKey(this.user.name) === ADMIN_NICK) { this.autoClaim = true; this.claimAdmin(); }
         if (this.admin && !onlineOff) onlineOff = this.b.on('presence', p => { this.online = p ? Object.keys(p).length : 0; this.changed(); }, () => {});
         this.changed();
       }, () => { this.admin = false; this.changed(); }),
@@ -165,7 +167,8 @@ const NET = {
   },
   async claimAdmin() {
     if (!this.user) return '먼저 로그인해 주세요';
-    try { await this.b.set('admins/' + this.user.uid, true); return ''; } catch { return '이미 관리자가 있어요'; }
+    if (nickKey(this.user.name) !== ADMIN_NICK) return '관리자 계정이 아니에요';
+    try { if (!(await this.b.get('names/' + ADMIN_NICK))) await this.b.set('names/' + ADMIN_NICK, this.user.uid).catch(() => {}); await this.b.set('admins/' + this.user.uid, true); return ''; } catch { this.autoClaim = false; return '관리자로 등록하지 못했어요'; }
   },
   // 서버 전체 메시지: 보내는 즉시 모두에게 "대장장이 : 내용"
   async sendMsg(text) {

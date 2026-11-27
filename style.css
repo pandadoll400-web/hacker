@@ -306,3 +306,8 @@ button.ghost{background:#2a303c;border:1px solid #535b6a;box-shadow:none}
 .lv-ev.on small{color:var(--yl)}
 .lv-times{display:flex;gap:4px;flex-wrap:wrap}
 .lv-times button{min-height:34px;padding:3px 9px;font-size:13px}
+
+.lgn-top{text-align:center;font-size:14px;color:var(--dim)}
+.lgn-top b{color:var(--yl)}
+.lgn .acts.hint .sell{animation:hint .9s ease-in-out infinite}
+@keyframes hint{50%{box-shadow:0 0 0 4px #ffe14a88,0 0 18px #ffe14a}}

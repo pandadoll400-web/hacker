@@ -440,11 +440,13 @@ const BUILD = {
       loginBack = null;
     };
     const login = el('button', 'go', NET.busy ? '확인 중...' : '로그인');
+    if (/회원가입/.test(loginMsg)) acts.classList.add('hint');
     login.disabled = NET.busy || NET.state !== 'ready';
     acts.append(login, btn('회원가입', () => go(true), NET.busy || NET.state !== 'ready', 'sell'));
     f.append(n, p, m, acts);
     f.onsubmit = e => { e.preventDefault(); go(false); };
-    const out = [f, el('p', 'muted', '처음이면 쓰고 싶은 닉네임과 비밀번호를 적고 회원가입을 누르세요. 로그인하면 진행 상황이 계정에 저장되고 다른 기기에서도 이어서 할 수 있어요.'), el('p', 'muted', '비밀번호 찾기는 없어요. 잊지 않게 꼭 기억해 두세요.')];
+    const top = el('p', 'lgn-top'); top.append('처음이에요? 닉네임과 비밀번호를 정하고 ', el('b', '', '회원가입'), '을 누르세요');
+    const out = [top, f, el('p', 'muted', '처음이면 쓰고 싶은 닉네임과 비밀번호를 적고 회원가입을 누르세요. 로그인하면 진행 상황이 계정에 저장되고 다른 기기에서도 이어서 할 수 있어요.'), el('p', 'muted', '비밀번호 찾기는 없어요. 잊지 않게 꼭 기억해 두세요.')];
     if (NET.state !== 'ready') out.unshift(el('p', 'no center', NET.state === 'fail' ? '온라인에 연결하지 못했어요' : '온라인에 연결하는 중...'));
     return out;
   },
@@ -574,7 +576,7 @@ const BUILD = {
     return out;
   },
   set: () => [
-    ...(NET.user && !NET.hasAdmin ? [row('관리자 등록', '아직 관리자가 없어요. 이 계정을 관리자로 하면 오른쪽 위에 이벤트 버튼이 생겨요', btn('이 계정을 관리자로', async () => { const e = await NET.claimAdmin(); toast(e || '관리자가 됐어요! 오른쪽 위 이벤트 버튼을 눌러 보세요'); sfx(e ? 'bad' : 'win'); refreshPanel(); }, false, 'go'))] : []),
+    ...(NET.user && !NET.admin && nickKey(NET.user.name) === ADMIN_NICK ? [row('관리자 등록', '관리자 계정이에요. 등록하면 오른쪽 위에 이벤트 버튼이 생겨요', btn('이 계정을 관리자로', async () => { const e = await NET.claimAdmin(); toast(e || '관리자가 됐어요! 오른쪽 위 이벤트 버튼을 눌러 보세요'); sfx(e ? 'bad' : 'win'); refreshPanel(); }, false, 'go'))] : []),
     NET.user ? row(`계정: ${NET.user.name}${NET.admin ? ' (관리자)' : ''}`, NET.kicked ? '다른 기기에서 접속 중이라 저장을 멈췄어요' : NET.synced ? '계정에 자동 저장 중 ✓' : NET.choice ? '저장을 골라 주세요' : '계정 저장을 불러오는 중...',
       ...(NET.kicked ? [btn('이 기기에서 계속', () => NET.retake(), false, 'go')] : NET.choice ? [btn('고르기', () => openPanel('savepick'), false, 'go')] : []),
       btn('로그아웃', async () => { const err = await NET.signOut(); toast(err || '로그아웃했어요. 이 기기에는 계속 저장돼요'); refreshPanel(); }))

@@ -3,7 +3,7 @@
     "names": {
       ".read": "auth != null",
       "$n": {
-        ".write": "auth != null && !data.exists() && newData.val() === auth.uid"
+        ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()))"
       }
     },
     "users": {
@@ -134,7 +134,7 @@
     "admins": {
       ".read": "auth != null",
       "$uid": {
-        ".write": "auth != null && auth.uid === $uid && !root.child('admins').exists() && newData.val() === true"
+        ".write": "auth != null && auth.uid === $uid && newData.val() === true && root.child('names').child('weqwxe3').val() === auth.uid"
       }
     }
   }
