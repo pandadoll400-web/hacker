@@ -84,6 +84,16 @@ const TRIO_ART = {
     p.gloss(-5, -16, 3, 1.6);
     star(p.c, 24, -30, 4, '#ffffff'); star(p.c, -26, 18, 3.4, '#9ff0ff'); star(p.c, 26, 16, 3, '#ffb0e0');
   },
+  // 베스트 브로: 트리오 피닉스와 셀레스티얼 드래곤이 나란히, 사이에 하트 + BEST BRO 리본
+  bestbro(p) {
+    glow(p.c, 0, -2, 46, '#ffd23f', 0.3);
+    p.move(14, -4, () => ITEM_ART.cl_dragon(p), 0.12, 0.6);
+    p.move(-15, -6, () => TRIO_ART.tb_phoenix(p), -0.12, 0.6);
+    p.move(0, -26, () => p.path(q => { q.moveTo(0, 6); q.bezierCurveTo(-11, -2, -7, -12, 0, -6); q.bezierCurveTo(7, -12, 11, -2, 0, 6); q.closePath(); }, '#ff5fae', 2, [-11, -12, 22, 18]));
+    p.path(q => { q.moveTo(-32, 22); q.lineTo(32, 22); q.lineTo(28, 29); q.lineTo(32, 36); q.lineTo(-32, 36); q.lineTo(-28, 29); q.closePath(); }, '#ffd23f', 2.2, [-32, 22, 64, 14]);
+    p.c.save(); p.c.font = '900 9.5px "Arial Black", Arial, sans-serif'; p.c.textAlign = 'center'; p.c.textBaseline = 'middle'; p.c.fillStyle = '#3a1c08'; p.c.fillText('BEST BRO', 0, 29.5); p.c.restore();
+    star(p.c, -30, -26, 3.6, '#ffffff'); star(p.c, 31, -22, 3.2, '#9ff0ff');
+  },
 };
 Object.assign(ITEM_ART, TRIO_ART);
-Object.assign(ITEM_MOTION, { tb_jelly: 'hop', tb_dango: 'wobble', tb_dice: 'spin', tb_light: 'breathe', tb_phoenix: 'hover' });
+Object.assign(ITEM_MOTION, { bestbro: 'hover', tb_jelly: 'hop', tb_dango: 'wobble', tb_dice: 'spin', tb_light: 'breathe', tb_phoenix: 'hover' });

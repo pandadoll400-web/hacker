@@ -173,6 +173,7 @@ const ITEMS = [
   { id: 'balltrio',  zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '공 트리오',   income: 300000 },
   { id: 'royaltrio', zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '로얄 트리오', income: 350000 },
   { id: 'greentrio', zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '녹차 트리오', income: 460000 },
+  { id: 'bestbro',   zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '베스트 브로', income: 350000 },
 ];
 // 로얄 퓨즈 삭제 / 트리오 머신 출시 예정 시각 (일요일 아침 8시 50분). 기기 시계 기준
 const UPDATE_AT = Date.parse('2026-11-29T08:50+09:00');
@@ -242,7 +243,7 @@ const FUSE_LUCK_TABLE = {
 };
 const KIND_TAG = { royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ', trio: '트리오 ' };
 // 트리오 머신 레시피: 재료 3개(칸 순서대로)를 넣으면 id 캐릭터 1개. 8시 50분(UPDATE_AT)부터 열림
-// gate: phoenix(관리자가 5분 열기), greentea(관리자가 5분 열기), zone9(천상 서버가 생기면)
+// gate: phoenix/greentea(관리자가 5분 열기), bestbro(관리자가 3분 열기), zone9(천상 서버가 생기면)
 const TRIOS = [
   { id: 'sporttrio',  mats: ['f_rope', 'f_racket', 'f_pingpong'] },
   { id: 'balltrio',   mats: ['f_shuttle', 'lanball', 'holedonut'] },
@@ -250,11 +251,17 @@ const TRIOS = [
   { id: 'greentrio',  mats: ['kettle', 'pot99', 'spirit'], gate: 'greentea' },
   { id: 'tb_phoenix', mats: ['bsdevil', 'cablesnake', 'toaster'], gate: 'phoenix' },
   { id: 'hv_patch',   mats: ['hv_gate', 'hv_wing', 'sp_rocket'], gate: 'zone9' },
+  { id: 'bestbro',    mats: ['tb_phoenix', 'cl_dragon', 'tb_jelly'], gate: 'bestbro' },
 ];
 const GREENTEA_MIN = 5;   // 녹차 트리오를 열어 두는 시간(분)
 const PHOENIX_MIN = 5;    // 트리오 피닉스를 열어 두는 시간(분)
-// 관리자가 5분 동안 여는 한정 트리오: 이벤트 id -> 레시피 결과
-const LIMITED_TRIOS = { greentea: { item: 'greentrio', min: GREENTEA_MIN }, phoenix: { item: 'tb_phoenix', min: PHOENIX_MIN } };
+const BESTBRO_MIN = 3;    // 베스트 브로를 열어 두는 시간(분)
+// 관리자가 몇 분 동안만 여는 한정 트리오: 이벤트 id -> 레시피 결과, 시간(분), 머신 위 타이머 색(글씨/바탕/빛)
+const LIMITED_TRIOS = {
+  greentea: { item: 'greentrio', min: GREENTEA_MIN, fg: '#eaffd8', bg: '#1f4a1ce6', glow: '#7dff6a' },
+  phoenix:  { item: 'tb_phoenix', min: PHOENIX_MIN, fg: '#fff0d8', bg: '#5a1f0ce6', glow: '#ff8a3a' },
+  bestbro:  { item: 'bestbro', min: BESTBRO_MIN, fg: '#1c1450', bg: '#ffd23fee', glow: '#ffd23f' },
+};
 
 // 럭키블럭 상점. drops: [캐릭터, 확률(%)] 합 100 / packs: 묶음 개수, 가격(코인), was: 할인 전 가격
 const LUCKY_BLOCKS = {

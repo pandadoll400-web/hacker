@@ -478,8 +478,7 @@ const phoenixOpened = () => eventOn('phoenix');
 const trioOf = id => TRIOS.find(r => r.id === id) || null;
 function recipeOpen(r) {
   if (!r || !trioOpen()) return false;
-  if (r.gate === 'phoenix') return phoenixOpened();
-  if (r.gate === 'greentea') return eventOn('greentea');
+  if (LIMITED_TRIOS[r.gate]) return eventOn(r.gate);
   if (r.gate === 'zone9') return zone9Opened();
   return true;
 }
