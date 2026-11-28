@@ -37,8 +37,9 @@ function updateMessages() {
 const traitsOf = it => it.traits || [];
 const traitMul = it => traitsOf(it).reduce((a, id) => a * TRAITS[id].mul, 1);
 function addTrait(it, id) {
-  if (traitsOf(it).includes(id)) return false;
+  if (traitsOf(it).includes(id) || traitsOf(it).length >= MAX_TRAITS) return false;
   it.traits = [...traitsOf(it), id];
+  if (it.pin && typeof fieldTraits === 'function') fieldTraits(it);
   burst(it.x, it.y, TRAITS[id].color, 22);
   float(it.x, it.y - 56, `${TRAITS[id].name} x${TRAITS[id].mul}`, TRAITS[id].color);
   if (Math.abs(it.y - R.player.y) < 600) sfx('trait');

@@ -259,7 +259,7 @@ function bestPenUI() {
 }
 // ---------- 관리자 이벤트 탭 ----------
 let liveSent = '';
-const LIVE_NAMES = { fuseluck: '퓨즈 확률 UP', fire: '불 레이저 (불 특성)', ufo: 'UFO 습격 (외계인 특성)', luck2: '서버 행운 2배', storm: '번개 폭풍 (번개 특성 x3)', rainbow: '무지개 유성 (무지개 특성 x4)', blizzard: '눈보라 (얼음 특성 x5)', blackhole: '블랙홀 (블랙홀 특성 x6)', triobeam: '트리오 빔 (트리오 특성 x3)' };
+const LIVE_NAMES = { fuseluck: '퓨즈 확률 UP', fire: '불 레이저 (불 특성)', ufo: 'UFO 습격 (외계인 특성)', luck2: '서버 행운 2배', storm: '번개 폭풍 (번개 특성 x3)', rainbow: '무지개 유성 (무지개 특성 x4)', blizzard: '눈보라 (얼음 특성 x4)', blackhole: '블랙홀 (블랙홀 특성 x4)', triobeam: '트리오 빔 (트리오 특성 x3)' };
 // 신규 지형 [생성!]: 한 번 누르면 확인, 한 번 더 누르면 영구 생성
 let zoneArm = false;
 function zoneRows() {
@@ -556,7 +556,7 @@ const BUILD = {
     f.onsubmit = e => {
       e.preventDefault();
       if (!i.value.trim()) return;
-      const text = redeem(i.value), ok = text.startsWith('보상'), sold = text === 'sold out!';
+      const text = redeem(i.value), ok = text.startsWith('보상') || text === 'succeeded!', sold = text === 'sold out!';
       codeMsg = { text, ok, sold, n: (codeMsg ? codeMsg.n : 0) + 1 };
       if (ok) i.value = ''; else sfx('bad');
       refreshPanel();
@@ -681,7 +681,7 @@ const BUILD = {
       const full = picks.every(k => k != null);
       mid.append(title, el('small', 'muted', trioMatsText(r.id)), slots, btn('제작!', () => {
         const got = craftTrio(r.id, picks);
-        if (got) { trioPick = {}; reveal(got, TRIO, '트리오 완성!'); } else toast('재료를 확인해 주세요');
+        if (got) { trioPick = {}; reveal(got, TRIO, '트리오 완성!'); toast(`${ZONES[FIELD_ZONE].name}에 떨어졌어요! 가져와야 인벤토리에 들어와요`); } else toast('재료를 확인해 주세요');
         refreshPanel();
       }, !full, 'go'));
       rw.append(art, mid);

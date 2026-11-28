@@ -71,6 +71,7 @@ function resetRuntime() {
   R.player = { ...SPAWN, vx: 0, vy: 0, carry: null, block: null, stun: 0, inv: 0, scared: false, dir: 'down', face: 1, moving: false, walk: 0 };
   R.owners = ZONES.map((z, i) => ({ zone: i, ...bedOf(i), state: 'sleep', timer: 0, cycle: 0, face: 1 }));
   ZONES.forEach((_, i) => refill(i, 0));
+  for (const f of S.field || []) spawnPinned(f, 0);
 }
 
 // ---------- 능력치 ----------
@@ -127,11 +128,30 @@ function spawnItem(i, id = rollItem(i), fall = 0, rain = false) {
   return it;
 }
 // 지형에 있는 기본 물건 (들고 있거나 빼낸 것, 비로 내린 것 제외)
-const basics = i => R.items.filter(o => o.zone === i && !o.away && !o.left && !o.rain);
+const basics = i => R.items.filter(o => o.zone === i && !o.away && !o.left && !o.rain && !o.pin);
+// 1번 지형에 놓이는 내 캐릭터: 가져갈 때까지 사라지지 않음 (계정 저장 S.field)
+function spawnPinned(src, fall = 0.9) {
+  const it = spawnItem(FIELD_ZONE, src.id, fall, false);
+  Object.assign(it, { gold: !!src.gold, pin: src.pin, life: Infinity });
+  if (src.traits && src.traits.length) it.traits = [...src.traits];
+  return it;
+}
+const newPin = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function addField(src) {
+  const f = { ...cleanItem(src), pin: newPin() };
+  S.field = [...(S.field || []), f];
+  const it = spawnPinned(f);
+  writeSave();
+  return it;
+}
+function fieldTraits(it) {
+  const f = (S.field || []).find(o => o.pin === it.pin);
+  if (f) { const t = capTraits(traitsOf(it)); if (t.length) f.traits = t; else delete f.traits; writeSave(); }
+}
 const allInZone = i => R.items.filter(o => o.zone === i && !o.away && !o.left).length;
 function refill(i, fall = 0.3) { while (basics(i).length < BALANCE.itemsPerZone) spawnItem(i, undefined, fall); }
 function rerollItems() {
-  R.items = R.items.filter(o => o === R.player.carry || o.away || o.left);
+  R.items = R.items.filter(o => o === R.player.carry || o.away || o.left || o.pin);
   ZONES.forEach((_, i) => refill(i, 0.5));
 }
 // 관리자 라이브 스폰: 플레이어가 있는 지형(기지면 1지형)에 하늘에서 떨어짐, 2분 동안 있음
@@ -210,7 +230,7 @@ function openZone(announce, Z = NEW_ZONE, key = ZONE_KEY) {
 }
 function removeItem(it) { R.items = R.items.filter(o => o !== it); }
 function sendHome(it) {
-  Object.assign(it, { x: it.home.x, y: it.home.y, away: false, left: false, born: R.time, life: itemLife() });
+  Object.assign(it, { x: it.home.x, y: it.home.y, away: false, left: false, born: R.time, life: it.pin ? Infinity : itemLife() });
   // 이미 충당된 자리가 있으면 가장 최근 것을 빼서 항상 5개 유지
   const list = basics(it.zone).filter(o => o !== it && o !== R.player.carry);
   while (basics(it.zone).length > BALANCE.itemsPerZone && list.length) removeItem(list.pop());
@@ -256,7 +276,7 @@ function dropCarry() {
 }
 function layDown(it) {
   Object.assign(it, { x: R.player.x, y: R.player.y, away: true });
-  const dropped = R.items.filter(o => o.away && o !== it);
+  const dropped = R.items.filter(o => o.away && o !== it && !o.pin);
   if (dropped.length >= BALANCE.maxDropped) removeItem(dropped[0]);
 }
 function calm(o) { if (o.state !== 'sleep') o.state = 'return'; }
@@ -265,10 +285,10 @@ function dropHere(it) {
   const p = R.player;
   if (zoneAt(p.y) === it.zone) {
     const spot = { x: p.x, y: p.y };
-    Object.assign(it, { x: spot.x, y: spot.y, home: spot, away: false, left: false, born: R.time, life: itemLife() });
+    Object.assign(it, { x: spot.x, y: spot.y, home: spot, away: false, left: false, born: R.time, life: it.pin ? Infinity : itemLife() });
     const list = basics(it.zone).filter(o => o !== it);
     while (basics(it.zone).length > BALANCE.itemsPerZone && list.length) removeItem(list.pop());
-  } else { layDown(it); Object.assign(it, { born: R.time, life: itemLife() }); }
+  } else { layDown(it); Object.assign(it, { born: R.time, life: it.pin ? Infinity : itemLife() }); }
 }
 function caught(o) {
   const p = R.player, it = p.carry;
@@ -284,6 +304,7 @@ function deposit() {
   const p = R.player, it = p.carry, d = defOf(it), r = rarOf(it), first = !S.dex[d.id];
   p.carry = null; removeItem(it); calm(R.owners[it.zone]);
   const ap = (r.ap + d.zone + (first ? r.first : 0)) * (on('flip') ? 2 : 1);
+  if (it.pin) S.field = (S.field || []).filter(f => f.pin !== it.pin);
   S.ap += ap; S.steals++; S.dex[d.id] = (S.dex[d.id] || 0) + 1;
   S.inv.push(cleanItem(it));
   float(p.x, p.y - 60, `+${ap} AP`, '#ff9dcd');
@@ -454,13 +475,14 @@ function craftTrio(id, idx) {
   if (!recipeOpen(r) || !Array.isArray(idx) || idx.length !== 3 || new Set(idx).size !== 3) return null;
   const mats = idx.map(k => S.inv[k]);
   if (!mats.every((it, n) => it && it.id === r.mats[n])) return null;
-  const traits = [...new Set(mats.flatMap(traitsOf))], it = { id: r.id, gold: mats.every(m => m.gold) };
+  const traits = capTraits([...new Set(mats.flatMap(traitsOf))]), it = { id: r.id, gold: mats.every(m => m.gold) };
   if (traits.length) it.traits = traits;
   const set = new Set(idx), first = !S.dex[it.id];
   S.inv = S.inv.filter((o, k) => !set.has(k));
-  S.inv.push(it); S.dex[it.id] = (S.dex[it.id] || 0) + 1;
+  // 결과는 1번 지형에 떨어짐 (가져와야 인벤토리로, 도감도 그때)
+  const placed = addField(it);
   burst(TRIO.x, TRIO.y - 60, '#48ffd2', 40); burst(TRIO.x, TRIO.y - 60, rarOf(it).color, 24); R.shake = 0.3; sfx('win');
-  writeSave();
+  burst(placed.x, placed.y - 80, rarOf(it).color, 30);
   return { it, first };
 }
 
@@ -483,6 +505,16 @@ function buySpeed(packs) {
 }
 function redeem(text) {
   const key = text.replace(/\s+/g, '').toUpperCase();
+  if (Object.hasOwn(USER_CODES, key)) {
+    const c = USER_CODES[key], me = typeof NET !== 'undefined' && NET.user && nickKey(NET.user.name || '');
+    if (me !== c.user) return 'sold out!';
+    if (S.codes.includes(key)) return '이미 사용한 코드예요';
+    S.codes.push(key);
+    const it = addField({ id: c.item, gold: false });
+    burst(it.x, it.y - 80, rarOf(it).color, 30);
+    toast(`${ZONES[FIELD_ZONE].name}에 ${iga(defOf(it).name)} 떨어졌어요! 가져가세요`); sfx('win');
+    return 'succeeded!';
+  }
   if (SOLD_OUT_CODES.includes(key)) return 'sold out!';
   if (!Object.hasOwn(CODES, key)) return '없는 코드예요';
   if (S.codes.includes(key)) return '이미 사용한 코드예요';

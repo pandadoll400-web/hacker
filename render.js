@@ -178,7 +178,9 @@ function drawGroundItem(it, t) {
 }
 function drawItemLabel(it) {
   const d = defOf(it), r = rarOf(it), near = it === R.nearest;
-  if (it.fall > 0 || (!near && r.order < 2)) return;
+  if (it.fall > 0) return;
+  if (it.pin && !near) { label('내 것', it.x, it.y - 50, 12, '#08251f', '#48ffd2'); return; }
+  if (!near && r.order < 2) return;
   label(near ? `[${r.name}] ${itemName(it)}` : r.name, it.x, it.y - 50, near ? 14 : 12, it.gold ? '#ffe07a' : r.color, '#140d2ce6');
   if (near) {
     const need = ZONES[it.zone].owner.req, bad = !it.away && speedStat() < need;

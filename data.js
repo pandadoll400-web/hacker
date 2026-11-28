@@ -186,8 +186,8 @@ const TRAITS = {
   alien: { name: '외계인', mul: 2,   chance: 20, color: '#8dff6a' },
   bolt:    { name: '번개',   mul: 3,   chance: 18, color: '#ffe14a' },
   rainbow: { name: '무지개', mul: 4,   chance: 25, color: '#ff7ad9' },
-  frost:   { name: '얼음',   mul: 5,   chance: 20, color: '#8fe6ff' },
-  hole:    { name: '블랙홀', mul: 6,   chance: 15, color: '#b06bff' },
+  frost:   { name: '얼음',   mul: 4,   chance: 20, color: '#8fe6ff' },
+  hole:    { name: '블랙홀', mul: 4,   chance: 15, color: '#b06bff' },
   trio:    { name: '트리오', mul: 3,   chance: 15, color: '#48ffd2' },
 };
 // short: 아래 알림 줄에 쓰는 짧은 이름 ("Forge가 2배럭을 활성화 했다!")
@@ -288,7 +288,11 @@ const COMMANDS = [
 // 코드: 한 번씩만 사용 가능. 대소문자 구분 없음.
 // 파일을 열면 누구나 볼 수 있으니, 온라인으로 바꿀 때는 서버에서 검사해야 합니다.
 // 기간이 끝난 코드: 입력하면 sold out! (대소문자, 띄어쓰기 상관없음)
-const SOLD_OUT_CODES = ['FIRSTCODE777', 'SUNSUNSUN333', 'FORGE0620', 'FRIENDFORGE', 'FORGEFORGE', 'TOOBADFORME'];
+const SOLD_OUT_CODES = ['FIRSTCODE777', 'SUNSUNSUN333', 'FORGE0620', 'FRIENDFORGE', 'FORGEFORGE', 'TOOBADFORME', 'SUN777', 'ICE67'];
+// 한 계정만 쓸 수 있는 코드 (다른 사람은 sold out!). 보상 캐릭터는 1번 지형에 무한히 놓임
+const USER_CODES = { TREEBUSTER: { user: 'tf141', item: 'f_paper' } };
+const MAX_TRAITS = 3;     // 한 캐릭터에 붙는 특성 최대 개수 (배수는 최대 x4)
+const FIELD_ZONE = 0;     // 트리오 결과 / 코드 보상이 놓이는 지형 (1번 지형)
 const CODES = {
   '서버오픈': { coins: 100, ap: 10 },
   'ADMIN':    { coins: 0,   ap: 20 },
