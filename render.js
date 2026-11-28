@@ -269,6 +269,11 @@ function leftText(ms) {
   const m = Math.max(1, Math.ceil(ms / 60000)), h = Math.floor(m / 60);
   return h ? `${h}시간 ${m % 60}분` : `${m}분`;
 }
+// 어뷰즈까지 남은 시간 "15시간 3분 9초" / "3분 9초"
+function abuseText(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return `${h ? h + '시간 ' : ''}${m}분 ${s % 60}초`;
+}
 // 트리오 머신: 출시 전이라 검정 실루엣만 (눌러도 반응 없음)
 const TRIO_AT = { x: 300, y: FUSE.y, k: 0.6 };
 let trioShadowSprite = null;
@@ -281,6 +286,8 @@ function drawTrioShadow(t) {
   const left = UPDATE_AT - Date.now();
   if (left > 0) { label('8시 50분까지', x, y - 62, 10, '#9ff5ff', '#140d2cd0'); label(`${leftText(left)} 뒤에 출시됩니다`, x, y - 46, 10, '#9ff5ff', '#140d2cd0'); }
   else label('곧 출시됩니다', x, y - 54, 11, '#9ff5ff', '#140d2cd0');
+  const ab = ABUSE_AT - Date.now();
+  if (ab > 0) { label('어뷰즈까지:', x, y - 97, 12, '#ffe14a', '#3a0d2cdd'); label(abuseText(ab), x, y - 80, 12, '#ff9ad0', '#3a0d2cdd'); }
   label('트리오 머신 ???', x, y + 18, 12, '#9a92b8', '#140d2ce6');
 }
 // 맵 위 럭키블럭 (관리자 스폰)

@@ -155,6 +155,8 @@ const ITEMS = [
 ];
 // 로얄 퓨즈 삭제 / 트리오 머신 출시 예정 시각 (일요일 아침 8시 50분). 기기 시계 기준
 const UPDATE_AT = Date.parse('2026-11-29T08:50+09:00');
+// 어뷰즈 시작 시각. 기지의 트리오 실루엣에 "어뷰즈까지: 몇시간 몇분 몇초"로 표시
+const ABUSE_AT = Date.parse('2026-11-29T08:50+09:00');
 const ITEM_BY_ID = Object.fromEntries(ITEMS.map(d => [d.id, d]));
 
 // 특성: 이벤트 때 맵에 있는 캐릭터에 붙음. mul: 수익 배수(여러 개면 곱함), chance: 지나갈 때 붙을 확률(%)
