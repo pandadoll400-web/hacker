@@ -262,16 +262,8 @@ function drawFuse(t) {
   else if (run) label(fuseTime(left), sx, y + 18, 14, '#fff3c0', '#3a1c4aee');
   else label(hot ? '눌러서 퓨즈' : '로얄 퓨즈', sx, y + 18, 13, hot ? '#3a1c08' : '#ffffff', hot ? '#ffcf33' : '#140d2ce6');
   // 삭제 예고 (건물 꼭대기 위에 작게). 삭제된 뒤에는 돌리던 퓨즈가 있는 사람에게만 남음
-  const gone = UPDATE_AT - Date.now();
-  if (gone > 0) {
-    label('일요일 아침 8시 50분에 삭제됩니다', sx - 14, y - 172, 10, '#ffd0d0', '#140d2cd0');
-    label(`${leftText(gone)} 뒤에 삭제됩니다`, sx - 14, y - 156, 11, '#ff8a8a', '#140d2cd0');
-  } else label('결과를 받으면 퓨즈가 사라져요', sx - 14, y - 160, 10, '#ffd0d0', '#140d2cd0');
-}
-// 남은 시간 "3시간 5분" / "59분" / 1분 미만은 "1분"
-function leftText(ms) {
-  const m = Math.max(1, Math.ceil(ms / 60000)), h = Math.floor(m / 60);
-  return h ? `${h}시간 ${m % 60}분` : `${m}분`;
+  if (!trioReleased()) label('곧 삭제됩니다', sx - 14, y - 160, 11, '#ff8a8a', '#140d2cd0');
+  else label('결과를 받으면 퓨즈가 사라져요', sx - 14, y - 160, 10, '#ffd0d0', '#140d2cd0');
 }
 // 어뷰즈까지 남은 시간 "15시간 3분 9초" / "3분 9초"
 function abuseText(ms) {
@@ -288,9 +280,7 @@ function drawTrioShadow(t) {
   shadow(ctx, x, y + 2, b.box[2] * k * 0.42, 0.7);
   glow(ctx, x, y - 50, 95, '#48ffd2', 0.16);
   ctx.globalAlpha = 0.92; ctx.drawImage(trioShadowSprite, x + b.box[0] * k, y + b.box[1] * k, b.box[2] * k, b.box[3] * k); ctx.globalAlpha = 1;
-  const left = UPDATE_AT - Date.now();
-  if (left > 0) { label('8시 50분까지', x, y - 62, 10, '#9ff5ff', '#140d2cd0'); label(`${leftText(left)} 뒤에 출시됩니다`, x, y - 46, 10, '#9ff5ff', '#140d2cd0'); }
-  else label('곧 출시됩니다', x, y - 54, 11, '#9ff5ff', '#140d2cd0');
+  label('곧 출시됩니다', x, y - 54, 11, '#9ff5ff', '#140d2cd0');
   const ab = ABUSE_AT - Date.now();
   if (ab > 0) { label('어뷰즈까지:', x, y - 97, 12, '#ffe14a', '#3a0d2cdd'); label(abuseText(ab), x, y - 80, 12, '#ff9ad0', '#3a0d2cdd'); }
   label('트리오 머신 ???', x, y + 18, 12, '#9a92b8', '#140d2ce6');

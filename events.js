@@ -445,6 +445,7 @@ const ICON_ART = {
   skull: skullArt,
   block: p => luckyBlockArt(p),
   trioblock: p => trioBlockArt(p),
+  adminblock: p => adminBlockArt(p),
   triobeam(p) {
     glow(p.c, 0, 8, 34, '#48ffd2', 0.45);
     TRIO_COLORS.forEach((col, k) => p.poly([-16 + k * 16 - 3, -4, -16 + k * 16 + 3, -4, -16 + k * 16 + 7, 34, -16 + k * 16 - 7, 34], col + 'cc', 0));

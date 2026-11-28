@@ -6,11 +6,11 @@ const SHOP = { x: 474, y: WORLD.baseTop + 128, w: 130, h: 150 };  // y는 건물
 const FUSE = { x: 112, y: WORLD.baseTop + 128, w: 160, h: 160 };
 const TRIO = { x: 300, y: WORLD.baseTop + 128, w: 130, h: 120 };   // 트리오 머신 (8시 50분 전에는 검정 실루엣)
 const BUILDINGS = { speed: SHOP, fuse: FUSE, trio: TRIO };
-// 8시 50분(UPDATE_AT)에 로얄 퓨즈가 사라지고 트리오 머신이 열림. 돌리던 퓨즈가 있으면 결과를 받을 때까지 퓨즈가 남음
-// 관리자(weqwxe3)는 8시 50분 전에도 트리오 머신을 먼저 쓸 수 있음 (퓨즈는 그대로)
-const updateDone = () => Date.now() >= UPDATE_AT;
-const trioOpen = () => updateDone() || !!(typeof NET !== 'undefined' && NET.admin);
-const fuseVisible = () => !updateDone() || !!(typeof S !== 'undefined' && S.fuse);
+// 관리자가 [트리오 머신 출시]를 누르면 모두에게서 로얄 퓨즈가 사라지고 트리오 머신이 열림. 돌리던 퓨즈가 있으면 결과를 받을 때까지 퓨즈가 남음
+// 관리자(weqwxe3)는 출시 전에도 트리오 머신을 먼저 쓸 수 있음 (퓨즈는 그대로)
+const trioReleased = () => trioSaved || !!(typeof LIVE !== 'undefined' && LIVE.trio);
+const trioOpen = () => trioReleased() || !!(typeof NET !== 'undefined' && NET.admin);
+const fuseVisible = () => !trioReleased() || !!(typeof S !== 'undefined' && S.fuse);
 const buildingOn = k => (k === 'fuse' ? fuseVisible() : k === 'trio' ? trioOpen() : true);
 const liveBuildings = () => Object.keys(BUILDINGS).filter(buildingOn);
 const SPAWN = { x: 300, y: WORLD.baseTop + 180 };
@@ -215,6 +215,19 @@ function skipFuse() {
   S.fuse.end = Date.now(); R.fuseSaid = true; writeSave(true);
   burst(FUSE.x, FUSE.y - 60, '#ffcf33', 30);
   toast('대장장이가 퓨즈를 스킵했어요! 퓨즈 머신에서 바로 획득하세요'); sfx('win');
+  return true;
+}
+// 트리오 머신 출시 (관리자 버튼, 한 번만). announce면 큰 글씨 알림
+function openTrio(announce) {
+  const was = trioSaved;
+  trioSaved = true;
+  try { localStorage.setItem(TRIO_KEY, '1'); } catch { /* 저장소 막힘 */ }
+  if (typeof panelSig !== 'undefined') panelSig = '';
+  if (was || !announce) return false;
+  const line = 'Forge가 트리오 머신을 출시했다!';
+  feed(line); showForgeTitle(line, 'royaltrio'); R.shake = 0.5; sfx('abuse');
+  toast(S.fuse ? '트리오 머신 출시! 돌리던 퓨즈는 결과를 받으면 사라져요' : '트리오 머신 출시! 로얄 퓨즈는 사라졌어요');
+  burst(TRIO.x, TRIO.y - 60, '#48ffd2', 30);
   return true;
 }
 // 숨겨진 지형 생성: 관리자가 [생성!]을 누르면 모두에게 영구로 생김 (한 번만, 되돌릴 수 없음)
@@ -452,7 +465,7 @@ const rollFuse = (mats, luck = false) => weighted(fuseRow(pick(mats), allSecret(
 const fuseLeft = () => (S.fuse ? Math.max(0, S.fuse.end - Date.now()) : 0);
 function startFuse(indexes) {
   const set = new Set(indexes), mats = [...set].map(k => S.inv[k]);
-  if (S.fuse || updateDone() || set.size !== BALANCE.fuseSlots || !mats.every(it => it && fuseable(it))) return false;
+  if (S.fuse || trioReleased() || set.size !== BALANCE.fuseSlots || !mats.every(it => it && fuseable(it))) return false;
   // 결과는 지금 정해서 저장 (새로고침으로 다시 뽑기 방지)
   const luck = eventOn('fuseluck');
   S.fuse = { end: Date.now() + BALANCE.fuseMs, id: rollFuse(mats, luck), gold: mats.every(it => it.gold), luck, bonus: null, mats: mats.map(cleanItem) };

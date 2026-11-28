@@ -37,6 +37,10 @@ try {
   if (localStorage.getItem(ZONE_KEY) || z9) ZONES.push(NEW_ZONE);
   if (z9) ZONES.push(NEW_ZONE2);
 } catch { /* 저장소 막힘 */ }
+// 트리오 머신 출시 표시: 관리자가 [트리오 머신 출시]를 누르면 world/trio에 영구로 써지고 이 기기에도 기억함
+const TRIO_KEY = 'abuse_trio';
+let trioSaved = false;
+try { trioSaved = !!localStorage.getItem(TRIO_KEY); } catch { /* 저장소 막힘 */ }
 
 // income: 우리에 장착했을 때 초당 코인
 // chance: 이 지형에서 나올 확률(%). 지형마다 합이 100
@@ -168,6 +172,12 @@ const ITEMS = [
   { id: 'tb_dice',    zone: -1, kind: 'lucky', rarity: 'epic',   chance: 0, name: '트리플 주사위', income: 18000 },
   { id: 'tb_light',   zone: -1, kind: 'lucky', rarity: 'epic',   chance: 0, name: '신호등 삼형제', income: 45000 },
   { id: 'tb_phoenix', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '트리오 피닉스', income: 160000 },
+  // 어드민 럭키블럭에서만 나옴 (관리자 스폰 전용, 상점에 없음)
+  { id: 'ad_cursor', zone: -1, kind: 'lucky', rarity: 'rare',   chance: 0, name: '클릭 커서',   income: 10000 },
+  { id: 'ad_key',    zone: -1, kind: 'lucky', rarity: 'rare',   chance: 0, name: '마스터 키',   income: 25000 },
+  { id: 'ad_hammer', zone: -1, kind: 'lucky', rarity: 'epic',   chance: 0, name: '밴 해머',     income: 60000 },
+  { id: 'ad_shield', zone: -1, kind: 'lucky', rarity: 'epic',   chance: 0, name: '관리자 방패', income: 120000 },
+  { id: 'ad_king',   zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '어드민 킹',   income: 400000 },
   // 트리오 머신에서 만듦 (레시피는 아래 TRIOS). 그림은 art-royal.js
   { id: 'sporttrio', zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '운동 트리오', income: 100000 },
   { id: 'balltrio',  zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '공 트리오',   income: 300000 },
@@ -175,8 +185,6 @@ const ITEMS = [
   { id: 'greentrio', zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '녹차 트리오', income: 460000 },
   { id: 'bestbro',   zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '베스트 브로', income: 350000 },
 ];
-// 로얄 퓨즈 삭제 / 트리오 머신 출시 예정 시각 (일요일 아침 8시 50분). 기기 시계 기준
-const UPDATE_AT = Date.parse('2026-11-29T08:50+09:00');
 // 어뷰즈 시작 시각. 기지의 트리오 실루엣에 "어뷰즈까지: 몇시간 몇분 몇초"로 표시
 const ABUSE_AT = Date.parse('2026-11-29T08:50+09:00');
 const ITEM_BY_ID = Object.fromEntries(ITEMS.map(d => [d.id, d]));
@@ -242,7 +250,7 @@ const FUSE_LUCK_TABLE = {
   secret4:  [['divinecrown', 68], ['divinesword', 17], ['lafuse', 10], ['sun', 5]],
 };
 const KIND_TAG = { royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ', trio: '트리오 ' };
-// 트리오 머신 레시피: 재료 3개(칸 순서대로)를 넣으면 id 캐릭터 1개. 8시 50분(UPDATE_AT)부터 열림
+// 트리오 머신 레시피: 재료 3개(칸 순서대로)를 넣으면 id 캐릭터 1개. 관리자가 출시해야 열림
 // gate: phoenix/greentea(관리자가 5분 열기), bestbro(관리자가 3분 열기), zone9(천상 서버가 생기면)
 const TRIOS = [
   { id: 'sporttrio',  mats: ['f_rope', 'f_racket', 'f_pingpong'] },
@@ -263,7 +271,7 @@ const LIMITED_TRIOS = {
   bestbro:  { item: 'bestbro', min: BESTBRO_MIN, fg: '#1c1450', bg: '#ffd23fee', glow: '#ffd23f' },
 };
 
-// 럭키블럭 상점. drops: [캐릭터, 확률(%)] 합 100 / packs: 묶음 개수, 가격(코인), was: 할인 전 가격
+// 럭키블럭 상점 (admin: true는 상점에 안 나옴). drops: [캐릭터, 확률(%)] 합 100 / packs: 묶음 개수, 가격(코인), was: 할인 전 가격
 const LUCKY_BLOCKS = {
   celestial: {
     name: 'Celestial 럭키블럭', title: 'Celestial Lucky Blocks', icon: 'block',
@@ -274,6 +282,12 @@ const LUCKY_BLOCKS = {
     name: '트리오 럭키블럭', title: 'Trio Lucky Blocks', icon: 'trioblock',
     drops: [['tb_jelly', 40], ['tb_dango', 30], ['tb_dice', 20.5], ['tb_light', 8.7], ['tb_phoenix', 0.8]],
     packs: [{ n: 1, cost: 250000 }, { n: 3, cost: 699000, was: 750000 }, { n: 10, cost: 2200000, was: 2500000 }],
+  },
+  // admin: 상점에 없음. weqwxe3 관리자 패널의 라이브 스폰으로만 얻음
+  admin: {
+    name: '어드민 럭키블럭', title: 'Admin Lucky Blocks', icon: 'adminblock', admin: true,
+    drops: [['ad_cursor', 40], ['ad_key', 30], ['ad_hammer', 20], ['ad_shield', 9.3], ['ad_king', 0.7]],
+    packs: [],
   },
 };
 // 이 캐릭터가 나오는 럭키블럭 키 (없으면 null)

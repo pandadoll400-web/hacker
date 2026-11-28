@@ -130,7 +130,7 @@ function signature() {
   if (panel === 'trio') return JSON.stringify([S.inv, trioPick, trioSel, TRIOS.map(recipeOpen), trioOpen()]);
   if (panel === 'admin') return S.ap + COMMANDS.map(c => [S.steals >= c.unlock, S.ap >= c.cost, on(c.id)].join()).join();
   if (panel === 'inv') return JSON.stringify([S.pen, S.inv, sortBy, selecting, [...picked], S.blocks]);
-  if (panel === 'shop') return JSON.stringify([Object.values(LUCKY_BLOCKS).map(b => b.packs.map(k => S.coins >= k.cost)), S.blocks]);
+  if (panel === 'shop') return JSON.stringify([Object.values(LUCKY_BLOCKS).filter(b => !b.admin).map(b => b.packs.map(k => S.coins >= k.cost)), S.blocks]);
   if (panel === 'bulk') return JSON.stringify([S.pen.length, S.inv.length, penIsBest(), bulkGot.length]);
   if (panel === 'dex') return JSON.stringify([S.dex, on('luck')]);
   if (panel === 'code') return JSON.stringify(codeMsg);
@@ -275,8 +275,16 @@ function zoneRows() {
   return [el('h3', '', '신규 지형'), d];
 }
 // 트리오 머신 관리자 칸: 트리오 피닉스 / 녹차 트리오 5분 한정 열기
+let trioArm = false;
 function trioAdminRows() {
-  const out = [el('h3', '', '트리오 머신')];
+  const out = [el('h3', '', '트리오 머신')], rel = trioReleased(), top = el('div', 'lv-trio');
+  top.append(btn(rel ? '트리오 머신 출시됨' : trioArm ? '정말 출시? 퓨즈가 사라져요 (한 번 더 누르기)' : '트리오 머신 출시 (퓨즈 삭제, 모두에게)', async () => {
+    if (!trioArm) { trioArm = true; panelSig = ''; refreshPanel(); return; }
+    trioArm = false;
+    const e = await NET.releaseTrio();
+    toast(e || '트리오 머신 출시! 모든 플레이어에게서 퓨즈가 사라졌어요'); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel();
+  }, rel, trioArm ? 'sell wide' : 'snap2 wide'), el('small', '', rel ? '모두에게 열려 있어요. 돌리던 퓨즈는 결과를 받으면 사라져요' : '누르면 모두에게서 로얄 퓨즈가 사라지고 트리오 머신이 나타나요. 되돌릴 수 없어요'));
+  out.push(top);
   for (const [id, lt] of Object.entries(LIMITED_TRIOS)) {
     const d = ITEM_BY_ID[lt.item], row = el('div', 'lv-trio'), st = el('small', '', '');
     st.id = 'lv-' + id;
@@ -370,7 +378,7 @@ function onTradeDone(r) {
 const BUILD = {
   shop() {
     const out = [];
-    for (const [id, b] of Object.entries(LUCKY_BLOCKS)) {
+    for (const [id, b] of Object.entries(LUCKY_BLOCKS).filter(([, b]) => !b.admin)) {
       const card = el('div', 'lb'), art = el('div', 'lb-art'), img = el('img'), main = el('div', 'lb-main'), drops = el('div', 'lb-drops'), buys = el('div', 'lb-buys');
       img.src = iconURL(b.icon); img.alt = b.name;
       art.append(el('span', 'lb-new', 'NEW'), img);
@@ -622,7 +630,7 @@ const BUILD = {
     })];
   },
   fuse() {
-    if (updateDone() && !S.fuse) return [el('p', 'center muted', '로얄 퓨즈는 끝났어요. 트리오 머신을 이용하세요!')];
+    if (trioReleased() && !S.fuse) return [el('p', 'center muted', '로얄 퓨즈는 끝났어요. 트리오 머신을 이용하세요!')];
     if (S.fuse && fuseLeft() <= 0) {
       const d = el('div', 'fuse-done');
       d.append(el('em', '', '?'), el('b', '', '퓨즈 완성!'), el('span', 'muted', '어떤 캐릭터가 나왔을까요?'));
@@ -648,7 +656,7 @@ const BUILD = {
     return out;
   },
   trio() {
-    if (!trioOpen()) return [el('p', 'center muted', '트리오 머신은 8시 50분에 열려요')];
+    if (!trioOpen()) return [el('p', 'center muted', '트리오 머신은 곧 출시돼요')];
     const used = new Set(Object.values(trioPick).flat().filter(k => k != null));
     // 고르는 중: 그 칸의 필요 재료만 보여 줌
     if (trioSel) {
