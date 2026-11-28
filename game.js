@@ -28,7 +28,7 @@ function seeded(seed) {
   };
 }
 // 모래 웅덩이, 나무, 용암 위치 (항상 같은 자리). 사이 간격 75 이상이라 항상 지나갈 수 있음
-const FEATURES = ZONES.map((z, i) => {
+function makeFeatures(z, i) {
   if (z.terrain === 'core') return [[95, 0, 350, 0], [352, 250, 600, 1.2], [462, 0, 350, 2.4], [566, 250, 600, 0.6]].map(([y, x0, x1, ph]) => ({ y: zoneTop(i) + y, x0, x1, ph }));   // 레이저
   const cfg = { sand: [5, 46, 66], trees: [9, 24, 32], lava: [6, 34, 50] }[z.terrain];
   if (!cfg) return [];
@@ -40,7 +40,10 @@ const FEATURES = ZONES.map((z, i) => {
     out.push(f);
   }
   return out;
-});
+}
+const FEATURES = ZONES.map(makeFeatures);
+// 맨 위 지형의 위쪽 끝 (숨겨진 지형이 생성되면 y가 음수까지 올라감)
+const worldTop = () => zoneTop(ZONES.length - 1);
 
 // 레이저 상태: on(맞으면 기절), warn(곧 켜짐), off. 한쪽은 항상 비어 있어 돌아갈 수 있음
 function laserState(f) {
@@ -143,7 +146,7 @@ function spawnBlocks(key, n = 1) {
     let pos = null;
     for (let k = 0; k < 40; k++) {
       const a = Math.random() * TAU, r = 110 + Math.random() * 130;
-      const q = { x: clamp(p.x + Math.cos(a) * r, 50, WORLD.w - 50), y: clamp(p.y + Math.sin(a) * r * 0.7, 60, WORLD.h - 40) };
+      const q = { x: clamp(p.x + Math.cos(a) * r, 50, WORLD.w - 50), y: clamp(p.y + Math.sin(a) * r * 0.7, worldTop() + 60, WORLD.h - 40) };
       pos = q;
       if (zoneAt(q.y) === z && !R.gifts.some(g => dist(g, q) < 60)) break;
     }
@@ -170,6 +173,24 @@ function skipFuse() {
   S.fuse.end = Date.now(); R.fuseSaid = true; writeSave(true);
   burst(FUSE.x, FUSE.y - 60, '#ffcf33', 30);
   toast('대장장이가 퓨즈를 스킵했어요! 퓨즈 머신에서 바로 획득하세요'); sfx('win');
+  return true;
+}
+// 숨겨진 지형 생성: 관리자가 [생성!]을 누르면 모두에게 영구로 생김 (한 번만, 되돌릴 수 없음)
+const zoneOpened = () => ZONES.includes(NEW_ZONE);
+function openZone(announce) {
+  try { localStorage.setItem(ZONE_KEY, '1'); } catch { /* 저장소 막힘 */ }
+  if (zoneOpened()) return false;
+  const i = ZONES.length;
+  ZONES.push(NEW_ZONE); FEATURES.push(makeFeatures(NEW_ZONE, i));
+  if (typeof groundCache !== 'undefined') delete groundCache[i - 1];   // 아래 지형의 꼭대기 그림자 다시 그림
+  R.passTimers = {};
+  if (R.player) { R.owners.push({ zone: i, ...bedOf(i), state: 'sleep', timer: 0, cycle: 0, face: 1 }); refill(i, 0); }
+  if (typeof panelSig !== 'undefined') panelSig = '';
+  if (announce) {
+    feed(`Forge가 ${josa(NEW_ZONE.name)} 생성했다!`);
+    toast(`새 지형 ${NEW_ZONE.name} 생성! 맨 위로 올라가 보세요 (스피드 ${NEW_ZONE.owner.req} 필요)`);
+    R.shake = Math.max(R.shake, 0.5); sfx('win');
+  }
   return true;
 }
 function removeItem(it) { R.items = R.items.filter(o => o !== it); }
@@ -435,11 +456,11 @@ function updatePlayer(dt) {
   if (len > 1) { ix /= len; iy /= len; }
   let sp = BALANCE.px(speedStat()) * (p.carry ? BALANCE.carrySlow : 1);
   if (terr === 'sand' && FEATURES[z].some(f => dist(f, p) < f.r)) sp *= 0.65;
-  const k = 1 - Math.exp(-(terr === 'ice' ? 2.4 : 18) * dt);
+  const k = 1 - Math.exp(-(terr === 'ice' ? 2.4 : terr === 'space' ? 6 : 18) * dt);
   p.vx += (ix * sp - p.vx) * k; p.vy += (iy * sp - p.vy) * k;
   if (stuck) p.vx = p.vy = 0;
   p.x = clamp(p.x + p.vx * dt, 22, WORLD.w - 22);
-  p.y = clamp(p.y + p.vy * dt, 40, WORLD.h - 30);
+  p.y = clamp(p.y + p.vy * dt, worldTop() + 40, WORLD.h - 30);
   const v = Math.hypot(p.vx, p.vy);
   p.moving = v > 20;
   if (p.moving) {
@@ -558,6 +579,6 @@ function burst(x, y, color, n) {
 }
 function dust(x, y, terr) {
   if (R.particles.length > 280) return;
-  const color = { none: '#e8f7c8', sand: '#fff0c4', trees: '#b6e0bf', ice: '#ffffff', lava: '#ff9a5a', void: '#b9a8ff', core: '#7dffe8' }[terr];
+  const color = { none: '#e8f7c8', sand: '#fff0c4', trees: '#b6e0bf', ice: '#ffffff', lava: '#ff9a5a', void: '#b9a8ff', core: '#7dffe8', space: '#c9d0ff' }[terr];
   R.particles.push({ x: x + Math.random() * 12 - 6, y, vx: Math.random() * 40 - 20, vy: -20 - Math.random() * 20, color, life: 0.4, s: 5 });
 }

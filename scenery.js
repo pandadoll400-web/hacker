@@ -90,6 +90,24 @@ GROUND.core = (c, p, rnd, w, h) => {
   for (const [r, col, lw] of [[150, '#08222e', 12], [150, '#48ffd2', 3], [112, '#08222e', 8], [112, '#ff5fae', 2]]) { c.beginPath(); c.arc(w / 2, 220, r, 0, TAU); c.lineWidth = lw; c.strokeStyle = col; c.stroke(); }
   for (let k = 0; k < 12; k++) { const a = k * TAU / 12; p.line([w / 2 + Math.cos(a) * 124, 220 + Math.sin(a) * 124, w / 2 + Math.cos(a) * 140, 220 + Math.sin(a) * 140], '#48ffd2', 4); }
 };
+// 버그 우주: 짙은 우주 + 성운 + 별 + 떠 있는 깨진 행성 조각 + 픽셀 오류 줄
+GROUND.space = (c, p, rnd, w, h) => {
+  c.fillStyle = vgrad(c, h, '#070a24', '#10164a', '#1a1f5c'); c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 26; i++) blot(c, rnd() * w, rnd() * h, 70 + rnd() * 150, ['#6a3fd0', '#1f8fd0', '#d03f9a', '#2fd0a0'][i % 4], 0.18);
+  for (let i = 0; i < 320; i++) { c.globalAlpha = 0.3 + rnd() * 0.7; c.fillStyle = ['#ffffff', '#c9d0ff', '#fff3b0', '#9ff0ff'][i % 4]; const s = rnd() > 0.95 ? 2.8 : 1.3; c.fillRect(rnd() * w, rnd() * h, s, s); } c.globalAlpha = 1;
+  for (let i = 0; i < 12; i++) star(c, rnd() * w, rnd() * h, 3 + rnd() * 3, '#ffffff');
+  // 떠 있는 깨진 행성 조각
+  for (const [x, y, r, col] of [[70, 110, 26, '#ff6a8a'], [530, 300, 32, '#5fb4ff'], [80, 520, 22, '#ffb02e'], [540, 590, 18, '#8dff6a']]) {
+    shadow(c, x, y + r + 8, r * 0.8, 0.4); p.circ(x, y, r, col, 2.4);
+    p.clip(q => q.arc(x, y, r - 1, 0, TAU), () => { p.checker(x, y - r, r, r, 3, '#ff3fd2', '#140a1e'); p.flat(q => q.ellipse(x - r * 0.3, y + r * 0.4, r * 0.4, r * 0.2, 0, 0, TAU), '#00000033'); });
+    p.line([x - r * 0.2, y - r, x + r * 0.1, y - r * 0.2, x - r * 0.3, y + r * 0.5], '#140a1e', 2);
+  }
+  // 픽셀 오류 줄
+  for (let i = 0; i < 9; i++) { const y = rnd() * h, x = rnd() * (w - 140); c.globalAlpha = 0.35; c.fillStyle = ['#ff3fd2', '#48ffd2', '#ffe14a'][i % 3]; c.fillRect(x, y, 60 + rnd() * 90, 3); c.fillRect(x + 20, y + 5, 30 + rnd() * 40, 2); } c.globalAlpha = 1;
+  // 가운데 원형 착륙장 (침대 주변)
+  for (const [r, col, lw] of [[150, '#070a24', 12], [150, '#9f8cff', 3], [114, '#070a24', 8], [114, '#48ffd2', 2]]) { c.beginPath(); c.arc(w / 2, 220, r, 0, TAU); c.lineWidth = lw; c.strokeStyle = col; c.stroke(); }
+  for (let k = 0; k < 8; k++) { const a = k * TAU / 8; p.circ(w / 2 + Math.cos(a) * 132, 220 + Math.sin(a) * 132, 3.4, k % 2 ? '#ffe14a' : '#48ffd2', 1.4); }
+};
 // 레이저: 켜짐 / 경고 / 꺼짐
 function drawLaser(c, p, f, t) {
   const st = laserState(f), y = f.y, a = Math.max(26, f.x0 + 8), b = Math.min(WORLD.w - 26, f.x1 - 8);
@@ -191,6 +209,7 @@ function drawAmbient(c, i, t) {
     if (kind === 'lava') { const f = loop(ry * h + t * (40 + k * 2), h); glow(c, loop(rx * w + Math.sin(t * 1.6 + k) * 22, w), top + h - f, 7, '#ffb04a', (1 - f / h) * 0.9); }
     if (kind === 'void') { const s = 3 + (k % 4) * 2; c.globalAlpha = 0.5; c.fillStyle = k % 3 ? '#8f7dff' : '#48ffd2'; c.fillRect(rx * w, top + h - loop(ry * h + t * (16 + k * 2), h), s, s); }
     if (kind === 'core') { const up = loop(ry * h + t * (60 + k * 5), h); c.globalAlpha = 0.75; c.font = '700 12px Consolas, monospace'; c.fillStyle = k % 4 ? '#7dffe8' : '#ff8fc4'; c.fillText((k + Math.floor(t * 2)) % 2 ? '1' : '0', 44 + rx * (w - 88), top + h - up); }
+    if (kind === 'space') { if (k < 3) { const f = loop(t * 0.35 + rx * 3, 3); if (f < 0.6) { const x = rx * w + f * 260, y = top + ry * h * 0.8 + f * 140; c.globalAlpha = 1 - f / 0.6; c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 36, y - 20); c.stroke(); } } else { c.globalAlpha = 0.3 + Math.abs(Math.sin(t * 2 + k * 1.7)) * 0.7; star(c, rx * w, top + ry * h, 2 + (k % 3), k % 4 ? '#ffffff' : '#9ff0ff'); } }
     c.globalAlpha = 1;
   }
 }

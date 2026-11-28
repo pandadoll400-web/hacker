@@ -50,12 +50,14 @@ const rollTrait = (it, id) => Math.random() * 100 < TRAITS[id].chance && addTrai
 // 들고 있거나 떨어지는 중인 것은 제외
 const reachable = i => R.items.filter(o => o !== R.player.carry && o.fall <= 0 && zoneAt(o.y) === i);
 // 지나다니며 특성을 붙이는 이벤트: 이벤트 id -> 지나가는 것
-const PASS_IDS = ['fire', 'ufo', 'storm', 'rainbow'];
+const PASS_IDS = ['fire', 'ufo', 'storm', 'rainbow', 'blizzard', 'blackhole'];
 const pickTargets = (i, trait, n) => reachable(i).filter(o => !traitsOf(o).includes(trait)).sort(() => Math.random() - 0.5).slice(0, n);
 function newPass(id, i) {
   const dir = Math.random() < 0.5 ? 1 : -1, q = { id, zone: i, dir, x: dir > 0 ? -70 : WORLD.w + 70 };
   if (id === 'fire') q.hit = new Set();
   else if (id === 'storm') { q.hit = new Set(); q.bolts = []; q.x = dir > 0 ? -110 : WORLD.w + 110; q.y = zoneTop(i) + 44; }
+  else if (id === 'blizzard') { q.hit = new Set(); q.x = dir > 0 ? -90 : WORLD.w + 90; }
+  else if (id === 'blackhole') { q.x = 130 + Math.random() * (WORLD.w - 260); q.y = zoneTop(i) + 170 + Math.random() * 300; q.t = 0; q.next = 1; q.pull = null; q.targets = pickTargets(i, 'hole', 4); }
   else if (id === 'rainbow') { q.targets = pickTargets(i, 'rainbow', 3); q.trail = []; q.booms = []; q.wait = 0; meteorFrom(q); }
   else { q.y = zoneTop(i) + 200 + Math.random() * 260; q.beam = 0; q.targets = pickTargets(i, 'alien', 5); }
   return q;
@@ -148,7 +150,40 @@ function stepUfo(q, dt) {
   if (q.beam >= 0.9) { rollTrait(it, 'alien'); q.targets.shift(); q.beam = 0; }
 }
 
-const PASS_STEP = { fire: stepFire, ufo: stepUfo, storm: stepStorm, rainbow: stepRainbow };
+// 눈보라: 넓은 눈 띠가 지형을 가로질러 지나가며 닿은 캐릭터를 얼림
+function stepBlizzard(q, dt) {
+  const x0 = q.x;
+  q.x += q.dir * 120 * dt;
+  const lo = Math.min(x0, q.x) - 40, hi = Math.max(x0, q.x) + 40;
+  for (const it of reachable(q.zone)) if (it.x > lo && it.x < hi && !q.hit.has(it.uid)) {
+    q.hit.add(it.uid);
+    burst(it.x, it.y - 8, '#e6fbff', 10);
+    rollTrait(it, 'frost');
+  }
+  if (q.x < -140 || q.x > WORLD.w + 140) q.done = true;
+}
+// 블랙홀: 지형에 5초 동안 열려서 주변 캐릭터를 하나씩 빨아들이듯 감쌈
+const HOLE_T = { open: 0.8, close: 4.4, end: 5.2 };
+function stepHole(q, dt) {
+  q.t += dt;
+  if (q.pull) { q.pull.t += dt; if (q.pull.t >= 0.5) q.pull = null; }
+  if (q.t > HOLE_T.open && q.t < HOLE_T.close && (q.next -= dt) <= 0) {
+    q.next = 0.7;
+    const gone = o => !R.items.includes(o) || o === R.player.carry || zoneAt(o.y) !== q.zone;
+    while (q.targets.length && gone(q.targets[0])) q.targets.shift();
+    const it = q.targets.shift();
+    if (it) {
+      q.pull = { x: it.x, y: it.y - 8, t: 0 };
+      burst(it.x, it.y - 8, '#b06bff', 12);
+      if (Math.abs(it.y - R.player.y) < 500) R.shake = Math.max(R.shake, 0.18);
+      rollTrait(it, 'hole');
+    }
+  }
+  if (q.t >= HOLE_T.end) q.done = true;
+}
+const holeSize = q => (q.t < HOLE_T.open ? q.t / HOLE_T.open : q.t > HOLE_T.close ? Math.max(0, 1 - (q.t - HOLE_T.close) / (HOLE_T.end - HOLE_T.close)) : 1);
+
+const PASS_STEP = { fire: stepFire, ufo: stepUfo, storm: stepStorm, rainbow: stepRainbow, blizzard: stepBlizzard, blackhole: stepHole };
 const RAINBOW = ['#ff4a5a', '#ff9a2e', '#ffe14a', '#5dff7a', '#48b8ff', '#a26bff'];
 
 // "Forge가 2배럭을 활성화 했다!" (받침이 있으면 을, 없으면 를)
@@ -394,6 +429,18 @@ const ICON_ART = {
     for (const s of [-1, 1]) { p.circ(s * 22, 18, 8, '#ffffff', 2); p.circ(s * 14, 21, 7, '#ffffff', 2); p.circ(s * 28, 21, 6, '#ffffff', 2); }
     p.eyes(0, 6, 6, 2.4); p.grin(0, 12, 3);
   },
+  blizzard(p) {
+    glow(p.c, 0, 10, 34, '#8fe6ff', 0.5);
+    for (const [x, y, s] of [[-14, 18, 9], [12, 26, 7], [20, 8, 6], [-2, 32, 5]]) flakeArt(p.c, x, y, s, '#ffffff', 2.4);
+    p.move(0, -14, () => cloudArt(p, '#cfe8ff'), 0, 0.95);
+  },
+  blackhole(p) { holeArt(p.c, 0, 0, 30, 0); },
+  t_frost(p) {
+    p.poly([0, -30, 22, -6, 14, 26, -14, 26, -22, -6], '#9fe8ff', 2.6);
+    p.poly([0, -24, 8, -6, -8, -6], '#e6fbff', 0);
+    p.eyes(0, 4, 6, 2.6); p.smile(0, 10, 3); flakeArt(p.c, 20, -22, 7, '#ffffff', 2.2);
+  },
+  t_hole(p) { holeArt(p.c, 0, 2, 26, 0.6); p.eyes(0, 2, 6, 2.4); },
   t_fire(p) { flameArt(p, 0, 19, 27, 0.5); p.eyes(0, 8, 7, 3); p.grin(0, 13, 4); },
   t_alien(p) {
     for (const s of [-1, 1]) { p.line([s * 8, -18, s * 14, -29], '#3a8a2a', 3); p.circ(s * 14, -29, 4, '#b8ff9a', 1.8); }
@@ -402,6 +449,20 @@ const ICON_ART = {
     arc(p, 0, 12, 5, 0.3, 2.8, INK, 2); p.gloss(-9, -17, 5, 2.4);
   },
 };
+// 눈송이 (선 3개)
+function flakeArt(c, x, y, s, color, lw = 2) {
+  c.save(); c.lineCap = 'round'; c.lineWidth = lw + 2; c.strokeStyle = INK;
+  for (const pass of [0, 1]) { if (pass) { c.lineWidth = lw; c.strokeStyle = color; } for (let k = 0; k < 3; k++) { const a = k * Math.PI / 3; c.beginPath(); c.moveTo(x - Math.cos(a) * s, y - Math.sin(a) * s); c.lineTo(x + Math.cos(a) * s, y + Math.sin(a) * s); c.stroke(); } }
+  c.restore();
+}
+// 블랙홀 (가운데 검은 원 + 보라 고리 + 빛)
+function holeArt(c, x, y, r, rot) {
+  glow(c, x, y, r * 1.9, '#b06bff', 0.55);
+  c.save(); c.translate(x, y); c.rotate(rot);
+  for (const [k, col, lw] of [[1.25, '#24104e', r * 0.36], [1.25, '#b06bff', r * 0.2], [1.25, '#ffd0ff', r * 0.06]]) { c.beginPath(); c.ellipse(0, 0, r * k, r * k * 0.36, 0, 0, TAU); c.lineWidth = lw; c.strokeStyle = col; c.stroke(); }
+  c.restore();
+  c.beginPath(); c.arc(x, y, r * 0.62, 0, TAU); c.fillStyle = '#05010e'; c.fill(); c.lineWidth = Math.max(1.5, r * 0.08); c.strokeStyle = '#e0b8ff'; c.stroke();
+}
 // 번개 모양 (가운데가 0,0, 높이 약 60)
 function boltArt(p) { p.poly([5, -30, -13, 3, -2, 3, -8, 30, 14, -6, 3, -6, 11, -30], '#ffe14a', 2.6); p.poly([4, -24, -7, 1, 0, 1], '#fffbe0', 0); }
 // 먹구름 (가운데가 0,0, 폭 약 90)
@@ -446,6 +507,20 @@ function drawTraits(c, p, it, x, y, size, t) {
     const a = t * 1.6;
     star(c, x + Math.cos(a) * r * 0.95, y - r * 0.5 + Math.sin(a * 2) * 5, 5, RAINBOW[Math.floor(t * 4) % 6]);
   }
+  if (list.includes('frost')) {
+    glow(c, x, y, r * 1.4, '#8fe6ff', 0.3);
+    c.save(); c.globalAlpha = 0.55; c.lineWidth = 2.4; c.strokeStyle = '#e6fbff'; c.fillStyle = '#bff0ff22';
+    c.beginPath(); c.moveTo(x, y - r * 1.15); c.lineTo(x + r * 0.95, y - r * 0.2); c.lineTo(x + r * 0.7, y + r * 0.95); c.lineTo(x - r * 0.7, y + r * 0.95); c.lineTo(x - r * 0.95, y - r * 0.2); c.closePath(); c.fill(); c.stroke();
+    c.restore();
+    for (let k = 0; k < 3; k++) { const a = t * 1.2 + k * TAU / 3; flakeArt(c, x + Math.cos(a) * r * 1.05, y + Math.sin(a) * r * 0.5, size * 0.06, '#ffffff', 1.6); }
+  }
+  if (list.includes('hole')) {
+    c.save(); c.translate(x, y + r * 0.2); c.rotate(-0.3); c.scale(1, 0.34); c.lineWidth = 5;
+    for (let k = 0; k < 3; k++) { const a0 = -t * 3 + k * TAU / 3; c.strokeStyle = k % 2 ? '#b06bff' : '#ffd0ff'; c.beginPath(); c.arc(0, 0, r * 1.15, a0, a0 + TAU / 3 * 0.7); c.stroke(); }
+    c.restore();
+    const a = -t * 1.5, hx = x + Math.cos(a) * r * 1.0, hy = y - r * 0.6 + Math.sin(a) * r * 0.3;
+    holeArt(c, hx, hy, size * 0.08, t);
+  }
   if (list.includes('alien')) {
     glow(c, x, y, r * 1.5, '#7dff5a', 0.28 + Math.sin(t * 4) * 0.08);
     c.save(); c.translate(x, y); c.lineWidth = 2; c.strokeStyle = '#b8ff9a';
@@ -458,6 +533,8 @@ function drawTraits(c, p, it, x, y, size, t) {
 function drawPass(c, p, q, t) {
   if (q.id === 'storm') { drawStorm(c, p, q, t); return; }
   if (q.id === 'rainbow') { drawMeteor(c, p, q, t); return; }
+  if (q.id === 'blizzard') { drawBlizzard(c, p, q, t); return; }
+  if (q.id === 'blackhole') { drawHole(c, p, q, t); return; }
   if (q.id === 'fire') {
     const top = zoneTop(q.zone), y0 = top + 26, y1 = top + WORLD.zoneH - 14, k = 1 + Math.sin(t * 34) * 0.15;
     c.globalAlpha = 0.28; c.fillStyle = '#ff5a22'; c.fillRect(q.x - 15 * k, y0, 30 * k, y1 - y0); c.globalAlpha = 0.6; c.fillRect(q.x - 7 * k, y0, 14 * k, y1 - y0); c.globalAlpha = 1; c.fillStyle = '#fff3a0'; c.fillRect(q.x - 2.6, y0, 5.2, y1 - y0);
@@ -501,6 +578,35 @@ function drawStorm(c, p, q, t) {
   glow(c, q.x, y, 70, '#3a3a6a', 0.5);
   c.save(); c.translate(q.x, y); c.scale(1.5, 1.5); baked('cloud', -50, -36, 100, 62, cloudArt); c.restore();
   if (Math.floor(t * 5) % 3 === 0) glow(c, q.x, y, 40, '#ffe14a', 0.35);
+}
+function drawBlizzard(c, p, q, t) {
+  const top = zoneTop(q.zone), h = WORLD.zoneH;
+  const g = c.createLinearGradient(q.x - 70, 0, q.x + 70, 0); g.addColorStop(0, '#e6fbff00'); g.addColorStop(0.5, '#e6fbff55'); g.addColorStop(1, '#e6fbff00');
+  c.fillStyle = g; c.fillRect(q.x - 70, top + 20, 140, h - 30);
+  for (let n = 0; n < 22; n++) {
+    const f = ((calmMotion ? 0 : t) * (0.5 + (n % 5) * 0.08) + n / 22) % 1;
+    const x = q.x - 60 + ((n * 53) % 120) + Math.sin(t * 3 + n) * 8, y = top + 30 + f * (h - 50);
+    c.globalAlpha = Math.sin(f * Math.PI); flakeArt(c, x, y, 3 + (n % 3) * 1.6, '#ffffff', 1.4);
+  }
+  c.globalAlpha = 1;
+  glow(c, q.x, top + 40, 70, '#bfe8ff', 0.5);
+  c.save(); c.translate(q.x, top + 40 + Math.sin(t * 3) * 3); c.scale(1.5, 1.5); baked('snowcloud', -50, -36, 100, 62, k => cloudArt(k, '#cfe8ff')); c.restore();
+}
+function drawHole(c, p, q, t) {
+  const k = holeSize(q);
+  if (k <= 0.01) return;
+  if (!calmMotion) for (let n = 0; n < 14; n++) {
+    const f = (t * 0.7 + n / 14) % 1, a = n * 2.4 + f * 5, rr = (1 - f) * 120 * k;
+    c.globalAlpha = f * 0.9; c.fillStyle = n % 2 ? '#d8b0ff' : '#ffffff'; c.fillRect(q.x + Math.cos(a) * rr, q.y + Math.sin(a) * rr * 0.5, 3, 3);
+  }
+  c.globalAlpha = 1;
+  if (q.pull) {
+    const f = q.pull.t / 0.5;
+    c.save(); c.globalAlpha = 1 - f; c.lineCap = 'round';
+    for (const [w, col] of [[12, '#b06bff55'], [5, '#b06bff'], [2, '#ffffff']]) { c.beginPath(); c.moveTo(q.pull.x, q.pull.y); c.quadraticCurveTo((q.pull.x + q.x) / 2 + 40, (q.pull.y + q.y) / 2 - 40, q.x, q.y); c.lineWidth = w; c.strokeStyle = col; c.stroke(); }
+    c.restore();
+  }
+  holeArt(c, q.x, q.y, 34 * k, t * 1.5);
 }
 function drawMeteor(c, p, q, t) {
   for (const b of q.booms) {

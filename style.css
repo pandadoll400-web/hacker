@@ -319,8 +319,8 @@ button.ghost{background:#2a303c;border:1px solid #535b6a;box-shadow:none}
 @keyframes smin{from{opacity:0;transform:translateY(-14px) scale(.85)}}
 #smsg .sm-row+.sm-row p,#smsg .sm-row:has(+.sm-row) p{font-size:clamp(17px,4.6vw,24px)}
 #smsg .sm-row+.sm-row img,#smsg .sm-row:has(+.sm-row) img{width:52px;height:52px}
-.lv-snap,.lv-spawn{display:flex;flex-direction:column;gap:4px;margin-bottom:6px}
-.lv-snap small,.lv-spawn small{color:var(--dim);font-weight:600;text-align:center}
+.lv-snap,.lv-spawn,.lv-zone{display:flex;flex-direction:column;gap:4px;margin-bottom:6px}
+.lv-snap small,.lv-spawn small,.lv-zone small{color:var(--dim);font-weight:600;text-align:center}
 
 /* 다른 기기에 밀려남 */
 #kicked{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:20px;background:#0a0618d9;backdrop-filter:blur(3px)}

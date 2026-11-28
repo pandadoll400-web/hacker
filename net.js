@@ -72,8 +72,16 @@ async function firebaseBackend() {
 }
 
 // 관리자 페이지에서 보내는 실시간 서버 메시지와 이벤트 (로그인 안 해도 받음)
-const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow'];
-const LIVE = { events: {}, said: new Set(), raw: {} };
+const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole'];
+const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0 };
+// 숨겨진 지형 생성 표시 (world/z8 또는 예전 규칙용 live/msg의 zone8). 받으면 영구로 열림, 15초 안이면 알림
+function gotZone(at) {
+  at = Number(at) || 1;
+  if (LIVE.zone) return;
+  LIVE.zone = at;
+  if (typeof openZone === 'function') openZone(NET.now() - at < 15000);
+}
+function onWorld(v) { if (v && v.z8) gotZone(v.z8.at); }
 function onLive(v) {
   v = v && typeof v === 'object' ? v : {};
   LIVE.raw = v;
@@ -81,6 +89,7 @@ function onLive(v) {
   const ev = {}, mev = v.msg && v.msg.ev && typeof v.msg.ev === 'object' ? v.msg.ev : {};
   for (const id of LIVE_IDS) { const t = Math.max(Number(v.events && v.events[id]) || 0, Number(mev[id]) || 0); if (t > 0) ev[id] = t; }
   LIVE.events = ev;
+  if (v.msg && v.msg.zone8) gotZone(v.msg.zone8);
   // 관리자 스냅: 10초 안의 것만, 같은 것은 한 번만 (live/snap 또는 예전 규칙용 live/msg의 snap 표시)
   const trySnap = sn => {
     if (!sn || !sn.id || LIVE.said.has('s' + sn.id)) return;
@@ -135,6 +144,7 @@ const NET = {
   use(b) {
     this.b = b; this.state = 'ready';
     b.on('live', onLive, () => {});
+    b.on('world', onWorld, () => {});
     b.onConn(c => { this.conn = c; if (c && this.user) this.presence(); this.changed(); });
     b.onAuth(u => { if (u) this.afterLogin(u); else if (this.user) this.afterLogout(); });
     this.changed();
@@ -244,7 +254,20 @@ const NET = {
   },
   // live/msg에 쓸 때 그 안에 담아 둔 이벤트(ev)가 지워지지 않게 붙여서 씀
   msgEv() { const m = LIVE.raw && LIVE.raw.msg; return m && m.ev && typeof m.ev === 'object' ? { ...m.ev } : {}; },
-  writeMsg(o) { const ev = this.msgEv(); return this.b.set('live/msg', Object.keys(ev).length ? { ...o, ev } : o); },
+  writeMsg(o) {
+    const m = LIVE.raw && LIVE.raw.msg, ev = this.msgEv(), out = Object.keys(ev).length ? { ...o, ev } : { ...o };
+    if (m && m.zone8 && !out.zone8) out.zone8 = m.zone8;     // 생성된 지형 표시도 계속 이어 담음
+    return this.b.set('live/msg', out);
+  },
+  // 숨겨진 지형 영구 생성 (한 번만, 지울 수 없음). 예전 콘솔 규칙이면 live/msg 안에 zone8로 담음
+  async createZone() {
+    if (!this.admin) return '관리자만 쓸 수 있어요';
+    if (LIVE.zone || (typeof zoneOpened === 'function' && zoneOpened())) return '이미 생성됐어요';
+    const at = Math.round(this.now());
+    try { await this.b.set('world/z8', { at, by: (this.user && this.user.name) || '' }); return ''; } catch {
+      try { await this.writeMsg({ id: 'zone' + at.toString(36), text: '', at: this.b.TS, zone8: at }); return ''; } catch (e) { return writeFail(e); }
+    }
+  },
   // 이벤트 켜기(분) / 끄기(0). id 없으면 전부 끄기
   // 콘솔 규칙이 예전 것이라 새 이벤트(번개, 무지개)가 막히면 live/msg 안(ev)에 담아서 보냄
   async setEvent(id, minutes) {

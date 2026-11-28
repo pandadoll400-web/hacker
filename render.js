@@ -32,7 +32,7 @@ function label(text, x, y, size, color, back) {
 function render(dt = 0.016) {
   const p = R.player, t = R.time;
   ctx.imageSmoothingQuality = 'high';
-  const target = clamp((R.snap ? (R.snap.kind === 2 ? R.snap.y : R.snap.y - 60) : p.y) - view.h * (!R.snap && p.y >= WORLD.baseTop ? 0.44 : 0.54), -80, Math.max(-80, WORLD.h + BASE_PAD - view.h));
+  const target = clamp((R.snap ? (R.snap.kind === 2 ? R.snap.y : R.snap.y - 60) : p.y) - view.h * (!R.snap && p.y >= WORLD.baseTop ? 0.44 : 0.54), worldTop() - 80, Math.max(worldTop() - 80, WORLD.h + BASE_PAD - view.h));
   R.camY = R.camY === null || Math.abs(target - R.camY) > 900 ? target : R.camY + (target - R.camY) * (1 - Math.exp(-dt * 9));
   const camY = view.camY = R.camY, k = view.dpr * view.scale, vis = (y, m = 90) => y > camY - m && y < camY + view.h + m;
   ctx.setTransform(k, 0, 0, k, 0, 0);
@@ -309,13 +309,13 @@ function drawOverlay(t) {
   const key = view.w + 'x' + Math.round(view.h);
   if (key !== vigKey) { vigKey = key; vignette = layer(150, 225, c => { const g = c.createRadialGradient(75, 105, 60, 75, 112, 160); g.addColorStop(0, '#0a042000'); g.addColorStop(1, '#0a042066'); c.fillStyle = g; c.fillRect(0, 0, 150, 225); }); }
   const tint = c => { ctx.fillStyle = c; ctx.fillRect(0, 0, view.w, view.h); }, z = zoneAt(R.player.y);
-  if (z >= 0) { const k = { lava: '#ff3a1a14', void: '#5a2fd01c', ice: '#8fd8ff12', sand: '#ffb84a10', trees: '#00402a1c', none: '#fff6a00c', core: '#00ffd210' }[ZONES[z].terrain]; tint(k); }
+  if (z >= 0) { const k = { lava: '#ff3a1a14', void: '#5a2fd01c', ice: '#8fd8ff12', sand: '#ffb84a10', trees: '#00402a1c', none: '#fff6a00c', core: '#00ffd210', space: '#3a2fff18' }[ZONES[z].terrain]; tint(k); }
   ctx.drawImage(vignette, 0, 0, view.w, view.h);
   if (on('gold')) tint('#ffc4001f');
   if (on('luck')) tint('#48ff8a16');
 }
 function drawMinimap() {
-  const h = Math.min(250, view.h * 0.28), x = view.w - 19, y0 = view.h * 0.4, sy = y => y0 + clamp(y / WORLD.h, 0, 1) * h;
+  const h = Math.min(250, view.h * 0.28), x = view.w - 19, y0 = view.h * 0.4, top = worldTop(), sy = y => y0 + clamp((y - top) / (WORLD.h - top), 0, 1) * h;
   ctx.fillStyle = '#140d2ccc'; ctx.beginPath(); ctx.roundRect(x - 5, y0 - 5, 18, h + 10, 9); ctx.fill();
   ctx.save(); ctx.beginPath(); ctx.roundRect(x, y0, 8, h, 4); ctx.clip();
   ZONES.forEach((z, i) => { ctx.fillStyle = z.color; ctx.fillRect(x, sy(zoneTop(i)), 8, sy(zoneBottom(i)) - sy(zoneTop(i)) - 1); });

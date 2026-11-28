@@ -25,6 +25,11 @@ const ZONES = [
   { name: '보이드',         terrain: 'void',  color: '#4a3a92', owner: { name: '널 감시자',    ai: 'blink', req: 130 } },
   { name: '서버 코어',      terrain: 'core',  color: '#16566b', owner: { name: '방화벽 골렘',  ai: 'dash',  req: 165 } },
 ];
+// 숨겨진 8번째 지형: 관리자 패널의 [생성!]으로 모두에게 영구 생성됨 (생성 전에는 ZONES에 없어서 맵, 도감, 상점에 안 보임)
+const NEW_ZONE = { name: '버그 우주', terrain: 'space', color: '#2a2f6b', owner: { name: '오류 외계왕', ai: 'blink', req: 190 } };
+const NEW_ZONE_ID = 7;
+const ZONE_KEY = 'abuse_zone8';
+try { if (localStorage.getItem(ZONE_KEY)) ZONES.push(NEW_ZONE); } catch { /* 저장소 막힘 */ }
 
 // income: 우리에 장착했을 때 초당 코인
 // chance: 이 지형에서 나올 확률(%). 지형마다 합이 100
@@ -99,6 +104,17 @@ const ITEMS = [
   { id: 'fwbrick',   zone: 6, rarity: 'rare',     chance: 6,   name: '탈출한 방화벽 벽돌', income: 16000 },
   { id: 'rootkey',   zone: 6, rarity: 'epic',     chance: 5,   name: '루트 권한 열쇠',    income: 32000 },
   { id: 'exadmin',   zone: 6, rarity: 'secret',   chance: 0.8, name: '전 어드민 유령',    income: 180000 },
+  // 8 버그 우주 (숨겨진 지형, 관리자가 생성하면 나옴)
+  { id: 'sp_star',   zone: 7, rarity: 'common',   chance: 26,  name: '깨진 별',           income: 9000 },
+  { id: 'sp_sat',    zone: 7, rarity: 'common',   chance: 22,  name: '렉 걸린 위성',      income: 9500 },
+  { id: 'sp_ufo',    zone: 7, rarity: 'common',   chance: 18,  name: '금 간 비행접시',    income: 10000 },
+  { id: 'sp_astro',  zone: 7, rarity: 'uncommon', chance: 13,  name: '투명 우주인',       income: 13000 },
+  { id: 'sp_comet',  zone: 7, rarity: 'uncommon', chance: 9,   name: '되감기 혜성',       income: 14500 },
+  { id: 'sp_planet', zone: 7, rarity: 'rare',     chance: 6,   name: '404 행성',          income: 40000 },
+  { id: 'sp_rocket', zone: 7, rarity: 'epic',     chance: 4,   name: '무한로딩 로켓',     income: 85000 },
+  { id: 'sp_galaxy', zone: 7, rarity: 'secret',   chance: 1.2, name: '버그 은하',         income: 120000 },
+  { id: 'sp_sun',    zone: 7, rarity: 'secret',   chance: 0.5, name: '오버클럭 태양',     income: 160000 },
+  { id: 'sp_god',    zone: 7, rarity: 'secret',   chance: 0.3, name: '서버의 신',         income: 200000 },
 
   // 지형에 나오는 비밀 (원래 퓨즈 결과)
   { id: 'f_tape',    zone: 4, rarity: 'secret',   chance: 0.3, name: '테이프',   income: 60000 },
@@ -138,6 +154,8 @@ const TRAITS = {
   alien: { name: '외계인', mul: 2,   chance: 20, color: '#8dff6a' },
   bolt:    { name: '번개',   mul: 3,   chance: 18, color: '#ffe14a' },
   rainbow: { name: '무지개', mul: 4,   chance: 25, color: '#ff7ad9' },
+  frost:   { name: '얼음',   mul: 5,   chance: 20, color: '#8fe6ff' },
+  hole:    { name: '블랙홀', mul: 6,   chance: 15, color: '#b06bff' },
 };
 // short: 아래 알림 줄에 쓰는 짧은 이름 ("Forge가 2배럭을 활성화 했다!")
 const EVENTS = {
@@ -147,6 +165,8 @@ const EVENTS = {
   luck2:    { name: '서버 행운 2배', short: '2배럭' },   // 희귀, 영웅, 비밀이 지형에 나올 확률 2배
   storm:    { name: '번개 폭풍',     short: '번개' },    // 먹구름이 지나가며 번개 -> 번개 특성
   rainbow:  { name: '무지개 유성',   short: '무지개' },  // 무지개 유성이 떨어짐 -> 무지개 특성
+  blizzard: { name: '눈보라',        short: '얼음' },    // 눈보라가 지형을 가로지름 -> 얼음 특성
+  blackhole:{ name: '블랙홀',        short: '블랙홀' },  // 지형 가운데 블랙홀이 생김 -> 블랙홀 특성
 };
 // 타이탄 포지 스냅을 하면 켜지는 이벤트
 const SNAP_EVENTS = ['fuseluck', 'fire', 'ufo', 'luck2'];

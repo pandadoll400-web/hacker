@@ -234,7 +234,20 @@ function blockRows() {
 }
 // ---------- 관리자 이벤트 탭 ----------
 let liveSent = '';
-const LIVE_NAMES = { fuseluck: '퓨즈 확률 UP', fire: '불 레이저 (불 특성)', ufo: 'UFO 습격 (외계인 특성)', luck2: '서버 행운 2배', storm: '번개 폭풍 (번개 특성 x3)', rainbow: '무지개 유성 (무지개 특성 x4)' };
+const LIVE_NAMES = { fuseluck: '퓨즈 확률 UP', fire: '불 레이저 (불 특성)', ufo: 'UFO 습격 (외계인 특성)', luck2: '서버 행운 2배', storm: '번개 폭풍 (번개 특성 x3)', rainbow: '무지개 유성 (무지개 특성 x4)', blizzard: '눈보라 (얼음 특성 x5)', blackhole: '블랙홀 (블랙홀 특성 x6)' };
+// 신규 지형 [생성!]: 한 번 누르면 확인, 한 번 더 누르면 영구 생성
+let zoneArm = false;
+function zoneRows() {
+  if (zoneOpened() || LIVE.zone) return [];
+  const d = el('div', 'lv-zone');
+  d.append(btn(zoneArm ? '정말 생성? 되돌릴 수 없어요 (한 번 더 누르기)' : '생성!', async () => {
+    if (!zoneArm) { zoneArm = true; panelSig = ''; refreshPanel(); return; }
+    zoneArm = false;
+    const e = await NET.createZone();
+    toast(e || `${NEW_ZONE.name} 생성! 모든 플레이어에게 영구로 생겼어요`); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel();
+  }, false, zoneArm ? 'sell wide' : 'snap2 wide'), el('small', '', `${NEW_ZONE.name} · 스피드 ${NEW_ZONE.owner.req} · 캐릭터 10종 (비밀 3). 누르면 모두에게 영구로 생기고 지울 수 없어요`));
+  return [el('h3', '', '신규 지형'), d];
+}
 // 럭키블럭 스폰 줄: 1개 / 5개 / 7개
 function blockSpawnRows() {
   return Object.entries(LUCKY_BLOCKS).map(([key, b]) => {
@@ -433,7 +446,7 @@ const BUILD = {
       btn(R.snap ? '스냅 진행 중...' : '스냅2 · 포위 스냅 (모두에게)', () => sendSnapUI(2), !!R.snap, 'snap2 wide'), el('small', '', '괴물들이 플레이어를 둘러싸고 하늘에서 대장장이가 망치를 찍어요. 이벤트 6개 전부 5분'));
     const fuse = el('div', 'lv-spawn lv-fuse');
     fuse.append(btn('퓨즈 스킵 (진행 중인 사람 모두)', async () => { const e = await NET.sendSkipFuse(); toast(e || '퓨즈 스킵! 퓨즈 중인 사람들은 바로 획득할 수 있어요'); sfx(e ? 'bad' : 'win'); }, false, 'go wide'), el('small', '', '누른 순간 퓨즈 중인 접속자 모두 바로 획득. 다음 퓨즈는 다시 1시간 30분'));
-    out.push(el('h3', '', '라이브 스폰'), spawn, ...blockSpawnRows(), el('h3', '', '퓨즈'), fuse, el('h3', '', '스냅'), snap, el('h3', '', '이벤트'), el('p', 'muted', '시간을 누르면 모든 플레이어에게 바로 켜져요.'));
+    out.push(...zoneRows(), el('h3', '', '라이브 스폰'), spawn, ...blockSpawnRows(), el('h3', '', '퓨즈'), fuse, el('h3', '', '스냅'), snap, el('h3', '', '이벤트'), el('p', 'muted', '시간을 누르면 모든 플레이어에게 바로 켜져요.'));
     for (const id of LIVE_IDS) {
       const on = LIVE.events[id] > NET.now(), d = el('div', 'lv-ev' + (on ? ' on' : '')), ic = el('img'), info = el('div', '', LIVE_NAMES[id]), st = el('small', '', '');
       ic.src = iconURL(id); ic.alt = ''; st.id = 'lv-' + id; info.append(st);
@@ -593,7 +606,7 @@ const BUILD = {
     })];
   },
   dex() {
-    const out = [el('p', '', `${ITEMS.filter(d => S.dex[d.id]).length} / ${ITEMS.length} 수집, 총 ${S.steals}번 훔침${on('luck') ? ' (행운 적용 중)' : ''}`), el('p', 'muted', '캐릭터를 누르면 어디서 얻는지 보여요')];
+    const out = [el('p', '', `${ITEMS.filter(d => S.dex[d.id] && d.zone < ZONES.length).length} / ${ITEMS.filter(d => d.zone < ZONES.length).length} 수집, 총 ${S.steals}번 훔침${on('luck') ? ' (행운 적용 중)' : ''}`), el('p', 'muted', '캐릭터를 누르면 어디서 얻는지 보여요')];
     const tap = d => function () { showWhere(this, d); };
     ZONES.forEach((z, i) => {
       const g = el('div', 'grid');
