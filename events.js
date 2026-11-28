@@ -74,6 +74,10 @@ function updateEvents(dt) {
   if (begun.length) { for (const id of begun) feed(forgeLine(id)); sfx('trait'); }
   if (ended.length) toast(`${ended.join(', ')} 종료`);
   updateMessages();
+  // 녹차 트리오 5분 한정 (관리자가 열면 알림)
+  const gt = eventOn('greentea');
+  if (gt && !R.live.greentea && trioOpen()) { feed(`Forge가 녹차 트리오를 ${GREENTEA_MIN}분 동안 열었다!`); toast('녹차 트리오 한정! 트리오 머신에서 만들 수 있어요'); sfx('trait'); }
+  R.live.greentea = gt;
   for (const id of PASS_IDS) {
     if (!R.live[id]) { R.passTimers[id] = null; continue; }
     const here = zoneAt(R.player.y);

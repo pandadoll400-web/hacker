@@ -82,12 +82,36 @@ const U1_ART = {
 // 트리오 결과: 재료 3개를 한 그림에 모음
 const trio = (ids, xs) => p => ids.forEach((id, k) => p.move(xs[k][0], xs[k][1], () => (U1_ART[id] || ITEM_ART[id])(p), xs[k][3] || 0, xs[k][2]));
 Object.assign(U1_ART, {
-  balltrio: trio(['soccerball', 'f_shuttle', 'tennisball'], [[-19, 9, 0.56], [0, -8, 0.62], [19, 9, 0.56]]),
+  balltrio: trio(['lanball', 'f_shuttle', 'holedonut'], [[-19, 10, 0.54], [0, -9, 0.6], [19, 10, 0.54]]),
   studytrio: trio(['glasses', 'f_pencil', 'f_eraser'], [[-19, 6, 0.6], [1, -4, 0.66, -0.4], [20, 9, 0.56]]),
   planettrio: trio(['planetring', 'sun', 'planetsmile'], [[-20, 11, 0.5], [0, -6, 0.68], [20, 11, 0.5]]),
   royaltrio: trio(['divinesword', 'divinecrown', 'lafuse'], [[-21, 8, 0.52, -0.25], [0, -10, 0.62], [21, 9, 0.52]]),
   sporttrio: trio(['f_rope', 'f_racket', 'f_pingpong'], [[19, -8, 0.5], [-19, -4, 0.56, -0.3], [2, 15, 0.5]]),
 });
+// 녹차 트리오: 김 나는 녹차 찻잔, 웃는 찻잎, 키위 조각 (직접 디자인)
+U1_ART.greentrio = p => {
+  glow(p.c, 0, 4, 40, '#7dff6a', 0.35);
+  // 찻잎 (뒤, 가운데)
+  p.move(0, -14, () => {
+    p.path(q => { q.moveTo(0, 18); q.bezierCurveTo(-20, 8, -16, -16, 0, -22); q.bezierCurveTo(16, -16, 20, 8, 0, 18); q.closePath(); }, '#5fcf4a', 2.4, [-20, -22, 40, 40]);
+    p.line([0, 16, 0, -16], '#2f8a2a', 1.6); for (const s of [-1, 1]) p.line([0, -2, s * 9, -9], '#2f8a2a', 1.3);
+    p.eyes(0, 0, 5, 2); p.smile(0, 5, 2.2); p.gloss(-6, -10, 3, 1.6);
+  }, 0, 0.8);
+  // 키위 조각 (오른쪽)
+  p.move(18, 10, () => {
+    p.circ(0, 0, 13, '#8a5a2a', 2.2); p.circ(0, 0, 10.5, '#9fdc4a', 0); p.circ(0, 0, 4, '#f4ffd0', 0);
+    for (let k = 0; k < 10; k++) { const a = k * TAU / 10; p.circ(Math.cos(a) * 6.6, Math.sin(a) * 6.6, 0.9, '#1a1a10', 0); }
+    p.eyes(0, -1, 3.6, 1.5); p.smile(0, 2.6, 1.6);
+  });
+  // 녹차 찻잔 (왼쪽 앞)
+  p.move(-16, 12, () => {
+    for (const s of [-4, 3]) p.tube([s, -16, s - 3, -22, s + 1, -27], '#ffffffaa', 2.4);
+    p.path(q => { q.moveTo(-13, -10); q.lineTo(13, -10); q.quadraticCurveTo(12, 10, 0, 11); q.quadraticCurveTo(-12, 10, -13, -10); q.closePath(); }, '#f4fff0', 2.4, [-13, -10, 26, 21]);
+    p.oval(0, -10, 13, 3.4, '#7fcf4a', 1.8);
+    p.c.save(); p.c.beginPath(); p.c.arc(14, -2, 5, -1.2, 1.2); p.c.lineWidth = 2.6; p.c.strokeStyle = INK; p.c.stroke(); p.c.restore();
+    p.eyes(0, -1, 4.4, 1.8); p.smile(0, 3.6, 2); p.blush(0, 3, 7, 1.8);
+  });
+};
 Object.assign(ITEM_ART, U1_ART);
 
 
@@ -134,4 +158,4 @@ function trioMachineArt(p) {
   p.gloss(-70, -88, 10, 3, 0, 0.4);
 }
 const BUILD_ART = { royalfuse: { draw: royalFuseArt, box: [-130, -210, 250, 220] }, triomachine: { draw: trioMachineArt, box: [-100, -180, 200, 190] } };
-Object.assign(ITEM_MOTION, { divinecrown: "hop", divinesword: "hover", lafuse: "breathe", sun: "spin", soccerball: "hop", tennisball: "hop", glasses: "wobble", planetring: "hover", planetsmile: "hover", balltrio: "breathe", studytrio: "breathe", planettrio: "hover", royaltrio: "hover", sporttrio: "hop" });
+Object.assign(ITEM_MOTION, { divinecrown: "hop", divinesword: "hover", lafuse: "breathe", sun: "spin", soccerball: "hop", tennisball: "hop", glasses: "wobble", planetring: "hover", planetsmile: "hover", balltrio: "breathe", studytrio: "breathe", planettrio: "hover", royaltrio: "hover", sporttrio: "hop", greentrio: "breathe" });

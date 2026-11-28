@@ -17,7 +17,7 @@ function toWorld(x, y) {
   if (on('flip')) { wx = view.w - wx; wy = view.h - wy; }
   return { x: wx, y: wy + view.camY };
 }
-const hitBuilding = q => Object.keys(BUILDINGS).find(k => { const b = BUILDINGS[k]; return Math.abs(q.x - b.x) < b.w / 2 && q.y > b.y - b.h && q.y < b.y + 14; }) || null;
+const hitBuilding = q => liveBuildings().find(k => { const b = BUILDINGS[k]; return Math.abs(q.x - b.x) < b.w / 2 && q.y > b.y - b.h && q.y < b.y + 14; }) || null;
 const isHot = k => R.nearBuild === k || hoverBuild === k;
 
 function label(text, x, y, size, color, back) {
@@ -62,7 +62,7 @@ function render(dt = 0.016) {
   ZONES.forEach((z, i) => { const b = bedOf(i); if (vis(b.y, 150)) list.push([b.y - 30, () => drawBedCached(b, i, R.owners[i].state === 'sleep')]); });
   for (const o of R.owners) if (vis(o.y, 150)) list.push([o.state === 'sleep' ? o.y + 10 : o.y + 30, () => drawOwner(o, t)]);
   ZONES.forEach((z, i) => { if (z.terrain === 'trees') FEATURES[i].forEach((f, n) => { if (vis(f.y, 170)) list.push([f.y + f.r * 0.5, () => drawTree(f, n, t)]); }); });
-  if (vis(SHOP.y, 180)) list.push([SHOP.y, () => drawShop(t)], [FUSE.y, () => drawFuse(t)], [TRIO_AT.y, () => drawTrioShadow(t)]);
+  if (vis(SHOP.y, 180)) list.push([SHOP.y, () => drawShop(t)], [FUSE.y, () => { if (fuseVisible()) drawFuse(t); }], [TRIO_AT.y, () => drawTrioShadow(t)]);
   if (vis(PEN.y, 260)) {
     list.push([PEN.y - 4, () => baked('fenceB', PEN.x - 14, PEN.y - 30, PEN.w + 28, 60, q => drawFence(q.c, q, PEN.y - 10, true))], [PEN.y + PEN.h + 6, () => baked('fenceF', PEN.x - 14, PEN.y + PEN.h - 36, PEN.w + 28, 64, q => drawFence(q.c, q, PEN.y + PEN.h - 14, false))]);
     S.pen.forEach((it, n) => { const c = penPos(n); list.push([c.y + 22, () => drawPenItem(it, c, t, n)]); });
@@ -259,10 +259,12 @@ function drawFuse(t) {
   if (ready) label('완료! 눌러서 획득', sx, y + 18, 14, '#4a2800', '#ffe14a');
   else if (run) label(fuseTime(left), sx, y + 18, 14, '#fff3c0', '#3a1c4aee');
   else label(hot ? '눌러서 퓨즈' : '로얄 퓨즈', sx, y + 18, 13, hot ? '#3a1c08' : '#ffffff', hot ? '#ffcf33' : '#140d2ce6');
-  // 삭제 예고 (건물 꼭대기 위에 작게)
+  // 삭제 예고 (건물 꼭대기 위에 작게). 삭제된 뒤에는 돌리던 퓨즈가 있는 사람에게만 남음
   const gone = UPDATE_AT - Date.now();
-  label('일요일 아침 8시 50분에 삭제됩니다', sx - 14, y - 172, 10, '#ffd0d0', '#140d2cd0');
-  label(gone > 0 ? `${leftText(gone)} 뒤에 삭제됩니다` : '곧 삭제됩니다', sx - 14, y - 156, 11, '#ff8a8a', '#140d2cd0');
+  if (gone > 0) {
+    label('일요일 아침 8시 50분에 삭제됩니다', sx - 14, y - 172, 10, '#ffd0d0', '#140d2cd0');
+    label(`${leftText(gone)} 뒤에 삭제됩니다`, sx - 14, y - 156, 11, '#ff8a8a', '#140d2cd0');
+  } else label('결과를 받으면 퓨즈가 사라져요', sx - 14, y - 160, 10, '#ffd0d0', '#140d2cd0');
 }
 // 남은 시간 "3시간 5분" / "59분" / 1분 미만은 "1분"
 function leftText(ms) {
@@ -279,6 +281,7 @@ const TRIO_AT = { x: 300, y: FUSE.y, k: 0.6 };
 let trioShadowSprite = null;
 function drawTrioShadow(t) {
   const b = BUILD_ART.triomachine, { x, y, k } = TRIO_AT;
+  if (trioOpen()) { drawTrioMachine(t); return; }
   if (!trioShadowSprite) trioShadowSprite = silhouette(buildingSprite('triomachine'), '#05030c');
   shadow(ctx, x, y + 2, b.box[2] * k * 0.42, 0.7);
   glow(ctx, x, y - 50, 95, '#48ffd2', 0.16);
@@ -289,6 +292,14 @@ function drawTrioShadow(t) {
   const ab = ABUSE_AT - Date.now();
   if (ab > 0) { label('어뷰즈까지:', x, y - 97, 12, '#ffe14a', '#3a0d2cdd'); label(abuseText(ab), x, y - 80, 12, '#ff9ad0', '#3a0d2cdd'); }
   label('트리오 머신 ???', x, y + 18, 12, '#9a92b8', '#140d2ce6');
+}
+// 열린 트리오 머신 (8시 50분부터)
+function drawTrioMachine(t) {
+  const { x, y, k } = TRIO_AT, hot = isHot('trio'), gt = eventOn('greentea');
+  if (hot || gt) glow(ctx, x, y - 60, 120, gt ? '#7dff6a' : '#48ffd2', 0.4 + (gt ? Math.sin(t * 5) * 0.12 : 0));
+  drawBuilding('triomachine', x + (calmMotion ? 0 : Math.sin(t * 2) * 0.4), y, k);
+  if (gt) label(`녹차 트리오 ${clockText(eventLeft('greentea'))}`, x, y - 120, 11, '#eaffd8', '#1f4a1ce6');
+  label(hot ? '눌러서 트리오' : '트리오 머신', x, y + 18, 13, hot ? '#08251f' : '#ffffff', hot ? '#48ffd2' : '#140d2ce6');
 }
 // 맵 위 럭키블럭 (관리자 스폰)
 function drawGift(g, t) {
@@ -339,7 +350,7 @@ function drawOverlay(t) {
   const key = view.w + 'x' + Math.round(view.h);
   if (key !== vigKey) { vigKey = key; vignette = layer(150, 225, c => { const g = c.createRadialGradient(75, 105, 60, 75, 112, 160); g.addColorStop(0, '#0a042000'); g.addColorStop(1, '#0a042066'); c.fillStyle = g; c.fillRect(0, 0, 150, 225); }); }
   const tint = c => { ctx.fillStyle = c; ctx.fillRect(0, 0, view.w, view.h); }, z = zoneAt(R.player.y);
-  if (z >= 0) { const k = { lava: '#ff3a1a14', void: '#5a2fd01c', ice: '#8fd8ff12', sand: '#ffb84a10', trees: '#00402a1c', none: '#fff6a00c', core: '#00ffd210', space: '#3a2fff18' }[ZONES[z].terrain]; tint(k); }
+  if (z >= 0) { const k = { lava: '#ff3a1a14', void: '#5a2fd01c', ice: '#8fd8ff12', sand: '#ffb84a10', trees: '#00402a1c', none: '#fff6a00c', core: '#00ffd210', space: '#3a2fff18', heaven: '#fff6c014' }[ZONES[z].terrain]; tint(k); }
   ctx.drawImage(vignette, 0, 0, view.w, view.h);
   if (on('gold')) tint('#ffc4001f');
   if (on('luck')) tint('#48ff8a16');

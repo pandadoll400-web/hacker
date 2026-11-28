@@ -4,7 +4,13 @@ const TILE_W = 75, TILE_H = 80;                       // 보이드 발판
 const PEN = { x: 36, y: WORLD.baseTop + 232, w: 528, h: 150 };
 const SHOP = { x: 474, y: WORLD.baseTop + 128, w: 130, h: 150 };  // y는 건물 바닥
 const FUSE = { x: 112, y: WORLD.baseTop + 128, w: 160, h: 160 };
-const BUILDINGS = { speed: SHOP, fuse: FUSE };
+const TRIO = { x: 300, y: WORLD.baseTop + 128, w: 130, h: 120 };   // 트리오 머신 (8시 50분 전에는 검정 실루엣)
+const BUILDINGS = { speed: SHOP, fuse: FUSE, trio: TRIO };
+// 8시 50분(UPDATE_AT)에 로얄 퓨즈가 사라지고 트리오 머신이 열림. 돌리던 퓨즈가 있으면 결과를 받을 때까지 퓨즈가 남음
+const trioOpen = () => Date.now() >= UPDATE_AT;
+const fuseVisible = () => !trioOpen() || !!(typeof S !== 'undefined' && S.fuse);
+const buildingOn = k => (k === 'fuse' ? fuseVisible() : k === 'trio' ? trioOpen() : true);
+const liveBuildings = () => Object.keys(BUILDINGS).filter(buildingOn);
 const SPAWN = { x: 300, y: WORLD.baseTop + 180 };
 const zoneTop = i => WORLD.baseTop - WORLD.zoneH * (i + 1);
 const zoneBottom = i => WORLD.baseTop - WORLD.zoneH * i;
@@ -177,18 +183,26 @@ function skipFuse() {
 }
 // 숨겨진 지형 생성: 관리자가 [생성!]을 누르면 모두에게 영구로 생김 (한 번만, 되돌릴 수 없음)
 const zoneOpened = () => ZONES.includes(NEW_ZONE);
-function openZone(announce) {
-  try { localStorage.setItem(ZONE_KEY, '1'); } catch { /* 저장소 막힘 */ }
-  if (zoneOpened()) return false;
+const zone9Opened = () => ZONES.includes(NEW_ZONE2);
+// 천상 서버: 버그 우주가 없으면 먼저 열고, 스피드 강화 상한을 300으로
+function openZone9(announce) {
+  try { localStorage.setItem(ZONE_KEY2, '1'); } catch { /* 저장소 막힘 */ }
+  if (!zoneOpened()) openZone(false);
+  BALANCE.maxSpeedLv = BALANCE.maxSpeedLv9;
+  return openZone(announce, NEW_ZONE2, ZONE_KEY2);
+}
+function openZone(announce, Z = NEW_ZONE, key = ZONE_KEY) {
+  try { localStorage.setItem(key, '1'); } catch { /* 저장소 막힘 */ }
+  if (ZONES.includes(Z)) return false;
   const i = ZONES.length;
-  ZONES.push(NEW_ZONE); FEATURES.push(makeFeatures(NEW_ZONE, i));
+  ZONES.push(Z); FEATURES.push(makeFeatures(Z, i));
   if (typeof groundCache !== 'undefined') delete groundCache[i - 1];   // 아래 지형의 꼭대기 그림자 다시 그림
   R.passTimers = {};
   if (R.player) { R.owners.push({ zone: i, ...bedOf(i), state: 'sleep', timer: 0, cycle: 0, face: 1 }); refill(i, 0); }
   if (typeof panelSig !== 'undefined') panelSig = '';
   if (announce) {
-    feed(`Forge가 ${josa(NEW_ZONE.name)} 생성했다!`);
-    toast(`새 지형 ${NEW_ZONE.name} 생성! 맨 위로 올라가 보세요 (스피드 ${NEW_ZONE.owner.req} 필요)`);
+    feed(`Forge가 ${josa(Z.name)} 생성했다!`);
+    toast(`새 지형 ${Z.name} 생성! 맨 위로 올라가 보세요 (스피드 ${Z.owner.req} 필요)`);
     R.shake = Math.max(R.shake, 0.5); sfx('win');
   }
   return true;
@@ -369,7 +383,7 @@ const rollFuse = (mats, luck = false) => weighted(fuseRow(pick(mats), allSecret(
 const fuseLeft = () => (S.fuse ? Math.max(0, S.fuse.end - Date.now()) : 0);
 function startFuse(indexes) {
   const set = new Set(indexes), mats = [...set].map(k => S.inv[k]);
-  if (S.fuse || set.size !== BALANCE.fuseSlots || !mats.every(it => it && fuseable(it))) return false;
+  if (S.fuse || trioOpen() || set.size !== BALANCE.fuseSlots || !mats.every(it => it && fuseable(it))) return false;
   // 결과는 지금 정해서 저장 (새로고침으로 다시 뽑기 방지)
   const luck = eventOn('fuseluck');
   S.fuse = { end: Date.now() + BALANCE.fuseMs, id: rollFuse(mats, luck), gold: mats.every(it => it.gold), luck, bonus: null, mats: mats.map(cleanItem) };
@@ -387,6 +401,44 @@ function collectFuse() {
   S.fuse = null;
   burst(FUSE.x, FUSE.y - 60, rarOf(it).color, 40); writeSave();
   return { it, first, bonus };
+}
+
+// ---------- 트리오 머신 ----------
+// 트리오 피닉스 레시피: 관리자가 추가하면 모두에게 영구 (world/phx). 이 기기에도 기억
+const PHX_KEY = 'abuse_phx';
+let phxOn = false;
+try { phxOn = !!localStorage.getItem(PHX_KEY); } catch { /* 저장소 막힘 */ }
+const phoenixOpened = () => phxOn;
+function openPhoenix(announce) {
+  try { localStorage.setItem(PHX_KEY, '1'); } catch { /* 저장소 막힘 */ }
+  if (phxOn) return false;
+  phxOn = true;
+  if (typeof panelSig !== 'undefined') panelSig = '';
+  if (announce) { feed('Forge가 트리오 머신에 트리오 피닉스를 추가했다!'); toast('트리오 머신에 트리오 피닉스 레시피가 생겼어요!'); sfx('win'); }
+  return true;
+}
+const trioOf = id => TRIOS.find(r => r.id === id) || null;
+function recipeOpen(r) {
+  if (!r || !trioOpen()) return false;
+  if (r.gate === 'phoenix') return phoenixOpened();
+  if (r.gate === 'greentea') return eventOn('greentea');
+  if (r.gate === 'zone9') return zone9Opened();
+  return true;
+}
+// 칸마다 필요한 재료만 들어감. 넣은 3개는 사라지고 특성은 모두 이어받음, 3개 다 황금이면 황금
+function craftTrio(id, idx) {
+  const r = trioOf(id);
+  if (!recipeOpen(r) || !Array.isArray(idx) || idx.length !== 3 || new Set(idx).size !== 3) return null;
+  const mats = idx.map(k => S.inv[k]);
+  if (!mats.every((it, n) => it && it.id === r.mats[n])) return null;
+  const traits = [...new Set(mats.flatMap(traitsOf))], it = { id: r.id, gold: mats.every(m => m.gold) };
+  if (traits.length) it.traits = traits;
+  const set = new Set(idx), first = !S.dex[it.id];
+  S.inv = S.inv.filter((o, k) => !set.has(k));
+  S.inv.push(it); S.dex[it.id] = (S.dex[it.id] || 0) + 1;
+  burst(TRIO.x, TRIO.y - 60, '#48ffd2', 40); burst(TRIO.x, TRIO.y - 60, rarOf(it).color, 24); R.shake = 0.3; sfx('win');
+  writeSave();
+  return { it, first };
 }
 
 // ---------- 스피드 상점 / 코드 ----------
@@ -496,7 +548,7 @@ function updatePlayer(dt) {
     if (p.y >= WORLD.baseTop) deposit();
   }
   R.nearest = p.carry ? null : nearestItem();
-  R.nearBuild = Object.keys(BUILDINGS).find(k => Math.abs(p.x - BUILDINGS[k].x) < 95 && Math.abs(p.y - BUILDINGS[k].y) < 70) || null;
+  R.nearBuild = liveBuildings().find(k => Math.abs(p.x - BUILDINGS[k].x) < 95 && Math.abs(p.y - BUILDINGS[k].y) < 70) || null;
 }
 function pushOut(a, f, r) {
   const dx = a.x - f.x, dy = a.y - f.y, d = Math.hypot(dx, dy) || 1;
@@ -579,6 +631,6 @@ function burst(x, y, color, n) {
 }
 function dust(x, y, terr) {
   if (R.particles.length > 280) return;
-  const color = { none: '#e8f7c8', sand: '#fff0c4', trees: '#b6e0bf', ice: '#ffffff', lava: '#ff9a5a', void: '#b9a8ff', core: '#7dffe8', space: '#c9d0ff' }[terr];
+  const color = { none: '#e8f7c8', sand: '#fff0c4', trees: '#b6e0bf', ice: '#ffffff', lava: '#ff9a5a', void: '#b9a8ff', core: '#7dffe8', space: '#c9d0ff', heaven: '#ffffff' }[terr];
   R.particles.push({ x: x + Math.random() * 12 - 6, y, vx: Math.random() * 40 - 20, vy: -20 - Math.random() * 20, color, life: 0.4, s: 5 });
 }

@@ -29,7 +29,14 @@ const ZONES = [
 const NEW_ZONE = { name: '버그 우주', terrain: 'space', color: '#2a2f6b', owner: { name: '오류 외계왕', ai: 'blink', req: 190 } };
 const NEW_ZONE_ID = 7;
 const ZONE_KEY = 'abuse_zone8';
-try { if (localStorage.getItem(ZONE_KEY)) ZONES.push(NEW_ZONE); } catch { /* 저장소 막힘 */ }
+// 숨겨진 9번째 지형: 버그 우주가 생긴 뒤 관리자가 [천상 서버 생성!]을 누르면 영구 생성. 열리면 스피드 강화 상한 300
+const NEW_ZONE2 = { name: '천상 서버', terrain: 'heaven', color: '#f4eaff', owner: { name: '최종 관리자 천사', ai: 'dash', req: 225 } };
+const ZONE_KEY2 = 'abuse_zone9';
+try {
+  const z9 = localStorage.getItem(ZONE_KEY2);
+  if (localStorage.getItem(ZONE_KEY) || z9) ZONES.push(NEW_ZONE);
+  if (z9) ZONES.push(NEW_ZONE2);
+} catch { /* 저장소 막힘 */ }
 
 // income: 우리에 장착했을 때 초당 코인
 // chance: 이 지형에서 나올 확률(%). 지형마다 합이 100
@@ -115,6 +122,17 @@ const ITEMS = [
   { id: 'sp_galaxy', zone: 7, rarity: 'secret',   chance: 1.2, name: '버그 은하',         income: 120000 },
   { id: 'sp_sun',    zone: 7, rarity: 'secret',   chance: 0.5, name: '오버클럭 태양',     income: 160000 },
   { id: 'sp_god',    zone: 7, rarity: 'secret',   chance: 0.3, name: '서버의 신',         income: 200000 },
+  // 9 천상 서버 (숨겨진 지형, 버그 우주 다음에 관리자가 생성하면 나옴)
+  { id: 'hv_halo',     zone: 8, rarity: 'common',   chance: 26,  name: '깨진 후광',     income: 20000 },
+  { id: 'hv_cloud',    zone: 8, rarity: 'common',   chance: 22,  name: '렉 걸린 구름',  income: 21000 },
+  { id: 'hv_harp',     zone: 8, rarity: 'common',   chance: 18,  name: '픽셀 하프',     income: 22000 },
+  { id: 'hv_wing',     zone: 8, rarity: 'uncommon', chance: 13,  name: '404 날개',      income: 28000 },
+  { id: 'hv_stairs',   zone: 8, rarity: 'uncommon', chance: 9,   name: '무한 계단',     income: 31000 },
+  { id: 'hv_gate',     zone: 8, rarity: 'rare',     chance: 6,   name: '버그 천국문',   income: 70000 },
+  { id: 'hv_quill',    zone: 8, rarity: 'epic',     chance: 4,   name: '관리자 깃털펜', income: 120000 },
+  { id: 'hv_saver',    zone: 8, rarity: 'secret',   chance: 1.2, name: '세이브 천사',   income: 180000 },
+  { id: 'hv_rollback', zone: 8, rarity: 'secret',   chance: 0.5, name: '롤백 대천사',   income: 220000 },
+  { id: 'hv_patch',    zone: 8, rarity: 'secret',   chance: 0.3, name: '최종 패치 신',  income: 250000 },
 
   // 지형에 나오는 비밀 (원래 퓨즈 결과)
   { id: 'f_tape',    zone: 4, rarity: 'secret',   chance: 0.3, name: '테이프',   income: 60000 },
@@ -150,8 +168,11 @@ const ITEMS = [
   { id: 'tb_dice',    zone: -1, kind: 'lucky', rarity: 'epic',   chance: 0, name: '트리플 주사위', income: 18000 },
   { id: 'tb_light',   zone: -1, kind: 'lucky', rarity: 'epic',   chance: 0, name: '신호등 삼형제', income: 45000 },
   { id: 'tb_phoenix', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '트리오 피닉스', income: 160000 },
-  // 트리오 머신(축구공, 테니스공, 안경, 행성, 트리오 3종)은 나중에. 그림은 art-royal.js, 기획은 업데이트 1 폴더
-  // 지금은 기지에 검정 실루엣 + 출시까지 남은 시간만 표시 (UPDATE_AT)
+  // 트리오 머신에서 만듦 (레시피는 아래 TRIOS). 그림은 art-royal.js
+  { id: 'sporttrio', zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '운동 트리오', income: 100000 },
+  { id: 'balltrio',  zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '공 트리오',   income: 300000 },
+  { id: 'royaltrio', zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '로얄 트리오', income: 350000 },
+  { id: 'greentrio', zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '녹차 트리오', income: 460000 },
 ];
 // 로얄 퓨즈 삭제 / 트리오 머신 출시 예정 시각 (일요일 아침 8시 50분). 기기 시계 기준
 const UPDATE_AT = Date.parse('2026-11-29T08:50+09:00');
@@ -219,7 +240,18 @@ const FUSE_LUCK_TABLE = {
   secret:   [['divinecrown', 85], ['divinesword', 15]],
   secret4:  [['divinecrown', 68], ['divinesword', 17], ['lafuse', 10], ['sun', 5]],
 };
-const KIND_TAG = { royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ' };
+const KIND_TAG = { royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ', trio: '트리오 ' };
+// 트리오 머신 레시피: 재료 3개(칸 순서대로)를 넣으면 id 캐릭터 1개. 8시 50분(UPDATE_AT)부터 열림
+// gate: phoenix(관리자가 추가하면 영구), greentea(관리자가 5분 열기), zone9(천상 서버가 생기면)
+const TRIOS = [
+  { id: 'sporttrio',  mats: ['f_rope', 'f_racket', 'f_pingpong'] },
+  { id: 'balltrio',   mats: ['f_shuttle', 'lanball', 'holedonut'] },
+  { id: 'royaltrio',  mats: ['divinecrown', 'divinesword', 'lafuse'] },
+  { id: 'greentrio',  mats: ['kettle', 'pot99', 'spirit'], gate: 'greentea' },
+  { id: 'tb_phoenix', mats: ['bsdevil', 'cablesnake', 'toaster'], gate: 'phoenix' },
+  { id: 'hv_patch',   mats: ['hv_gate', 'hv_wing', 'sp_rocket'], gate: 'zone9' },
+];
+const GREENTEA_MIN = 5;   // 녹차 트리오를 열어 두는 시간(분)
 
 // 럭키블럭 상점. drops: [캐릭터, 확률(%)] 합 100 / packs: 묶음 개수, 가격(코인), was: 할인 전 가격
 const LUCKY_BLOCKS = {
@@ -261,7 +293,7 @@ const CODES = {
 
 const BALANCE = {
   startAp: 5,
-  baseSpeed: 20, maxSpeedLv: 200, speedStep: 5,   // 스피드 = baseSpeed + 강화 레벨, speedStep씩 구매
+  baseSpeed: 20, maxSpeedLv: 200, maxSpeedLv9: 280, speedStep: 5,   // 스피드 = baseSpeed + 강화 레벨, speedStep씩 구매
   px: speed => 190 + speed * 2.0,                 // 스피드 수치 -> 실제 이동속도
   carrySlow: 0.88, ownerRatio: 0.80, speedCmd: 1.5,
   speedCost: lv => Math.round(10 * Math.pow(1.1, lv)),
@@ -272,3 +304,5 @@ const BALANCE = {
   passEvery: 12,                                  // 이벤트 중 지형마다 레이저/UFO가 지나가는 간격(초)
   goldMul: 5, pickRange: 62, catchRange: 36, alertDelay: 0.8, instantSpeed: 1600,
 };
+// 천상 서버가 열려 있으면 스피드 강화 상한 300 (저장 불러오기보다 먼저)
+if (ZONES.includes(NEW_ZONE2)) BALANCE.maxSpeedLv = BALANCE.maxSpeedLv9;

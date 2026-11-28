@@ -108,6 +108,22 @@ GROUND.space = (c, p, rnd, w, h) => {
   for (const [r, col, lw] of [[150, '#070a24', 12], [150, '#9f8cff', 3], [114, '#070a24', 8], [114, '#48ffd2', 2]]) { c.beginPath(); c.arc(w / 2, 220, r, 0, TAU); c.lineWidth = lw; c.strokeStyle = col; c.stroke(); }
   for (let k = 0; k < 8; k++) { const a = k * TAU / 8; p.circ(w / 2 + Math.cos(a) * 132, 220 + Math.sin(a) * 132, 3.4, k % 2 ? '#ffe14a' : '#48ffd2', 1.4); }
 };
+// 천상 서버: 하늘색 위로 구름 바닥 + 금빛 계단 조각 + 픽셀로 깨진 후광 + 기둥
+GROUND.heaven = (c, p, rnd, w, h) => {
+  c.fillStyle = vgrad(c, h, '#bfe4ff', '#e6f0ff', '#f6ecff'); c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 30; i++) blot(c, rnd() * w, rnd() * h, 60 + rnd() * 120, ['#ffffff', '#fff3d0', '#e8d8ff'][i % 3], 0.5);
+  // 구름 덩어리
+  for (let i = 0; i < 14; i++) { const x = rnd() * w, y = rnd() * h, s = 0.7 + rnd() * 0.8; for (const [dx, dy, r] of [[-22, 4, 16], [-6, -6, 20], [14, -4, 18], [28, 6, 14], [2, 8, 16]]) { c.globalAlpha = 0.85; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x + dx * s, y + dy * s, r * s, 0, TAU); c.fill(); } c.globalAlpha = 1; }
+  // 금빛 계단 조각
+  for (let i = 0; i < 5; i++) { const x = 40 + rnd() * (w - 140), y = 60 + rnd() * (h - 140); for (let k = 0; k < 4; k++) p.rect(x + k * 16, y - k * 10, 26, 10, k % 2 ? '#ffe9a0' : '#ffd84a', 2, 2); }
+  // 양옆 기둥
+  for (const s of [0, 1]) for (let y = 30; y < h - 80; y += 150) { const x = s ? w - 34 : 4; shadow(c, x + 15, y + 110, 24, 0.4); p.rect(x, y, 30, 110, '#ffffff', 4, 2.4); for (let k = 0; k < 3; k++) p.line([x + 8 + k * 7, y + 10, x + 8 + k * 7, y + 100], '#d8dcf0', 2); p.rect(x - 4, y - 6, 38, 10, '#ffe9a0', 3, 2); }
+  // 픽셀 오류 조각
+  for (let i = 0; i < 10; i++) { const x = rnd() * (w - 60), y = rnd() * h; c.globalAlpha = 0.4; c.fillStyle = ['#ff3fd2', '#48ffd2', '#9f8cff'][i % 3]; c.fillRect(x, y, 8, 8); c.fillRect(x + 10, y + 4, 6, 6); } c.globalAlpha = 1;
+  // 가운데 금빛 후광 원 (침대 주변)
+  for (const [r, col, lw] of [[150, '#c8a23a', 10], [150, '#fff3b0', 3], [114, '#c8a23a', 6], [114, '#ffffff', 2]]) { c.beginPath(); c.arc(w / 2, 220, r, 0, TAU); c.lineWidth = lw; c.strokeStyle = col; c.stroke(); }
+  for (let k = 0; k < 10; k++) { const a = k * TAU / 10; star(c, w / 2 + Math.cos(a) * 132, 220 + Math.sin(a) * 132, 4, k % 2 ? '#ffe14a' : '#ffffff'); }
+};
 // 레이저: 켜짐 / 경고 / 꺼짐
 function drawLaser(c, p, f, t) {
   const st = laserState(f), y = f.y, a = Math.max(26, f.x0 + 8), b = Math.min(WORLD.w - 26, f.x1 - 8);
@@ -210,6 +226,7 @@ function drawAmbient(c, i, t) {
     if (kind === 'void') { const s = 3 + (k % 4) * 2; c.globalAlpha = 0.5; c.fillStyle = k % 3 ? '#8f7dff' : '#48ffd2'; c.fillRect(rx * w, top + h - loop(ry * h + t * (16 + k * 2), h), s, s); }
     if (kind === 'core') { const up = loop(ry * h + t * (60 + k * 5), h); c.globalAlpha = 0.75; c.font = '700 12px Consolas, monospace'; c.fillStyle = k % 4 ? '#7dffe8' : '#ff8fc4'; c.fillText((k + Math.floor(t * 2)) % 2 ? '1' : '0', 44 + rx * (w - 88), top + h - up); }
     if (kind === 'space') { if (k < 3) { const f = loop(t * 0.35 + rx * 3, 3); if (f < 0.6) { const x = rx * w + f * 260, y = top + ry * h * 0.8 + f * 140; c.globalAlpha = 1 - f / 0.6; c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 36, y - 20); c.stroke(); } } else { c.globalAlpha = 0.3 + Math.abs(Math.sin(t * 2 + k * 1.7)) * 0.7; star(c, rx * w, top + ry * h, 2 + (k % 3), k % 4 ? '#ffffff' : '#9ff0ff'); } }
+    if (kind === 'heaven') { if (k < 4) { const x = 40 + rx * (w - 80); c.globalAlpha = 0.18 + Math.abs(Math.sin(t * 0.8 + k)) * 0.12; c.fillStyle = '#fff6c0'; c.beginPath(); c.moveTo(x - 10, top); c.lineTo(x + 10, top); c.lineTo(x + 40, top + h); c.lineTo(x - 40, top + h); c.fill(); } else { const y = top + loop(ry * h + t * (18 + k), h), x = loop(rx * w + Math.sin(t * 1.2 + k) * 30, w); c.globalAlpha = 0.85; c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(x, y, 2.4, 6, Math.sin(t * 2 + k) * 0.8, 0, TAU); c.fill(); } }
     c.globalAlpha = 1;
   }
 }

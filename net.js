@@ -72,8 +72,8 @@ async function firebaseBackend() {
 }
 
 // 관리자 페이지에서 보내는 실시간 서버 메시지와 이벤트 (로그인 안 해도 받음)
-const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam'];
-const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0 };
+const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'greentea'];
+const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, phx: 0 };
 // 숨겨진 지형 생성 표시 (world/z8 또는 예전 규칙용 live/msg의 zone8). 받으면 영구로 열림, 15초 안이면 알림
 function gotZone(at) {
   at = Number(at) || 1;
@@ -81,7 +81,25 @@ function gotZone(at) {
   LIVE.zone = at;
   if (typeof openZone === 'function') openZone(NET.now() - at < 15000);
 }
-function onWorld(v) { if (v && v.z8) gotZone(v.z8.at); }
+// 천상 서버 (world/z9 또는 msg.zone9), 트리오 피닉스 레시피 (world/phx 또는 msg.phx)
+function gotZone9(at) {
+  at = Number(at) || 1;
+  if (LIVE.zone9) return;
+  LIVE.zone9 = at;
+  if (typeof openZone9 === 'function') openZone9(NET.now() - at < 15000);
+}
+function gotPhx(at) {
+  at = Number(at) || 1;
+  if (LIVE.phx) return;
+  LIVE.phx = at;
+  if (typeof openPhoenix === 'function') openPhoenix(NET.now() - at < 15000);
+}
+function onWorld(v) {
+  if (!v) return;
+  if (v.z8) gotZone(v.z8.at);
+  if (v.z9) gotZone9(v.z9.at);
+  if (v.phx) gotPhx(v.phx.at);
+}
 function onLive(v) {
   v = v && typeof v === 'object' ? v : {};
   LIVE.raw = v;
@@ -90,6 +108,8 @@ function onLive(v) {
   for (const id of LIVE_IDS) { const t = Math.max(Number(v.events && v.events[id]) || 0, Number(mev[id]) || 0); if (t > 0) ev[id] = t; }
   LIVE.events = ev;
   if (v.msg && v.msg.zone8) gotZone(v.msg.zone8);
+  if (v.msg && v.msg.zone9) gotZone9(v.msg.zone9);
+  if (v.msg && v.msg.phx) gotPhx(v.msg.phx);
   // 관리자 스냅: 10초 안의 것만, 같은 것은 한 번만 (live/snap 또는 예전 규칙용 live/msg의 snap 표시)
   const trySnap = sn => {
     if (!sn || !sn.id || LIVE.said.has('s' + sn.id)) return;
@@ -256,16 +276,29 @@ const NET = {
   msgEv() { const m = LIVE.raw && LIVE.raw.msg; return m && m.ev && typeof m.ev === 'object' ? { ...m.ev } : {}; },
   writeMsg(o) {
     const m = LIVE.raw && LIVE.raw.msg, ev = this.msgEv(), out = Object.keys(ev).length ? { ...o, ev } : { ...o };
-    if (m && m.zone8 && !out.zone8) out.zone8 = m.zone8;     // 생성된 지형 표시도 계속 이어 담음
+    for (const k of ['zone8', 'zone9', 'phx']) if (m && m[k] && !out[k]) out[k] = m[k];     // 생성된 지형, 피닉스 표시도 계속 이어 담음
     return this.b.set('live/msg', out);
   },
   // 숨겨진 지형 영구 생성 (한 번만, 지울 수 없음). 예전 콘솔 규칙이면 live/msg 안에 zone8로 담음
-  async createZone() {
+  // n = 8(버그 우주) 또는 9(천상 서버, 버그 우주가 먼저 있어야 함)
+  async createZone(n = 8) {
     if (!this.admin) return '관리자만 쓸 수 있어요';
-    if (LIVE.zone || (typeof zoneOpened === 'function' && zoneOpened())) return '이미 생성됐어요';
+    const nine = n === 9, done = nine ? LIVE.zone9 || (typeof zone9Opened === 'function' && zone9Opened()) : LIVE.zone || (typeof zoneOpened === 'function' && zoneOpened());
+    if (done) return '이미 생성됐어요';
+    if (nine && !(LIVE.zone || (typeof zoneOpened === 'function' && zoneOpened()))) return '버그 우주를 먼저 생성하세요';
+    return this.worldOnce(nine ? 'z9' : 'z8', nine ? 'zone9' : 'zone8');
+  },
+  // 트리오 머신에 트리오 피닉스 레시피를 영구 추가
+  async addPhoenix() {
+    if (!this.admin) return '관리자만 쓸 수 있어요';
+    if (LIVE.phx || (typeof phoenixOpened === 'function' && phoenixOpened())) return '이미 추가됐어요';
+    return this.worldOnce('phx', 'phx');
+  },
+  // world/<key>에 한 번만 씀 (지울 수 없음). 예전 콘솔 규칙이면 live/msg 안에 field로 담음
+  async worldOnce(key, field) {
     const at = Math.round(this.now());
-    try { await this.b.set('world/z8', { at, by: (this.user && this.user.name) || '' }); return ''; } catch {
-      try { await this.writeMsg({ id: 'zone' + at.toString(36), text: '', at: this.b.TS, zone8: at }); return ''; } catch (e) { return writeFail(e); }
+    try { await this.b.set('world/' + key, { at, by: (this.user && this.user.name) || '' }); return ''; } catch {
+      try { await this.writeMsg({ id: key + at.toString(36), text: '', at: this.b.TS, [field]: at }); return ''; } catch (e) { return writeFail(e); }
     }
   },
   // 이벤트 켜기(분) / 끄기(0). id 없으면 전부 끄기
