@@ -251,7 +251,7 @@ const NET = {
     if (!this.admin) return '관리자만 쓸 수 있어요';
     // 캐릭터 id 또는 럭키블럭 "@종류:개수"
     const blk = /^@(\w+):(\d+)$/.exec(String(item));
-    if (!Object.hasOwn(ITEM_BY_ID, item) && !(blk && Object.hasOwn(LUCKY_BLOCKS, blk[1]) && blk[2] >= 1 && blk[2] <= 10)) return '없는 캐릭터예요';
+    if (item !== '!clear' && !Object.hasOwn(ITEM_BY_ID, item) && !(blk && Object.hasOwn(LUCKY_BLOCKS, blk[1]) && blk[2] >= 1 && blk[2] <= 10)) return '없는 캐릭터예요';
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     try { await this.b.set('live/spawn', { id, item, at: this.b.TS }); return ''; } catch {
       try { await this.writeMsg({ id: 'spawn' + id, text: '', at: this.b.TS, spawn: item }); return ''; } catch (e) { return writeFail(e); }

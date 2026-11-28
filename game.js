@@ -156,13 +156,27 @@ function rerollItems() {
 }
 // 관리자 라이브 스폰: 플레이어가 있는 지형(기지면 1지형)에 하늘에서 떨어짐, 2분 동안 있음
 function liveSpawn(id) {
+  if (id === '!clear') return clearLiveSpawns();
   if (typeof id === 'string' && id[0] === '@') { const [key, n] = id.slice(1).split(':'); return spawnBlocks(key, Number(n) || 1); }
   if (!Object.hasOwn(ITEM_BY_ID, id) || !R.player) return null;
   const it = spawnItem(Math.max(0, zoneAt(R.player.y)), id, 0.9, true);
-  it.life = 120;
+  it.life = 120; it.live = true;
   burst(it.x, it.y - 80, '#ffe14a', 24); burst(it.x, it.y - 80, rarOf(it).color, 18);
   feed(`Forge가 ${josa(defOf(it).name)} 스폰했다!`); toast(`라이브 스폰! ${iga(defOf(it).name)} ${ZONES[it.zone].name}에 떨어졌어요`); sfx('trait');
   return it;
+}
+// 관리자 스폰 지우기: 라이브 스폰한 캐릭터(들고 있는 것 포함)와 안 주운 럭키블럭을 지움
+function clearLiveSpawns() {
+  if (!R.player) return 0;
+  const p = R.player, gone = R.items.filter(o => o.live), blocks = R.gifts.filter(g => !g.got);
+  if (p.carry && p.carry.live) { const it = p.carry; p.carry = null; p.scared = false; calm(R.owners[it.zone]); }
+  for (const o of [...gone, ...blocks]) if (Math.abs(o.y - p.y) < 1200) burst(o.x, o.y, '#ffffff', 14);
+  R.items = R.items.filter(o => !o.live);
+  for (const q of R.passes) if (q.targets) q.targets = q.targets.filter(o => !gone.includes(o));
+  R.gifts = [];
+  const n = gone.length + blocks.length;
+  if (n) { feed('Forge가 스폰을 지웠다!'); sfx('drop'); }
+  return n;
 }
 // 관리자 럭키블럭 스폰: 플레이어 근처에 n개가 떨어짐, 닿으면 바로 주움 (2분)
 const SPAWN_BLOCK_COUNTS = [1, 5, 7];

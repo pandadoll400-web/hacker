@@ -503,6 +503,7 @@ const BUILD = {
     const send = d => async () => { const e = await NET.sendSpawn(d.id); toast(e || `${d.name} 스폰! 모두에게 보냈어요`); sfx(e ? 'bad' : 'win'); };
     const out = [btn('← 이벤트 탭으로', () => openPanel('live'), false, 'ghost wide'), el('p', 'muted', '캐릭터를 누르면 바로 모든 플레이어 맵에 떨어져요 (2분 동안 있어요)')];
     const group = (title, list) => { const g = el('div', 'grid'); for (const d of list) g.append(card({ id: d.id }, [`초당 ${fmt(d.income)}`], { button: send(d) })); out.push(el('h3', '', title), g); };
+    out.splice(1, 0, btn('스폰 지우기 (모두에게서)', async () => { const e = await NET.sendSpawn('!clear'); toast(e || '스폰한 캐릭터와 럭키블럭을 모두에게서 지웠어요'); sfx(e ? 'bad' : 'drop'); }, false, 'sell wide spawn-clear'), el('small', 'muted', '이미 누가 가져간 것은 지워지지 않아요'));
     out.push(el('h3', '', '럭키블럭'), ...blockSpawnRows());
     ZONES.forEach((z, i) => group(`${i + 1}. ${z.name}`, ITEMS.filter(d => d.zone === i)));
     for (const [kind, title] of [['trio', '트리오 머신'], ['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터']]) group(title, ITEMS.filter(d => d.kind === kind));
