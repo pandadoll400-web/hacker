@@ -242,7 +242,7 @@ const FUSE_LUCK_TABLE = {
 };
 const KIND_TAG = { royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ', trio: '트리오 ' };
 // 트리오 머신 레시피: 재료 3개(칸 순서대로)를 넣으면 id 캐릭터 1개. 8시 50분(UPDATE_AT)부터 열림
-// gate: phoenix(관리자가 추가하면 영구), greentea(관리자가 5분 열기), zone9(천상 서버가 생기면)
+// gate: phoenix(관리자가 5분 열기), greentea(관리자가 5분 열기), zone9(천상 서버가 생기면)
 const TRIOS = [
   { id: 'sporttrio',  mats: ['f_rope', 'f_racket', 'f_pingpong'] },
   { id: 'balltrio',   mats: ['f_shuttle', 'lanball', 'holedonut'] },
@@ -252,6 +252,9 @@ const TRIOS = [
   { id: 'hv_patch',   mats: ['hv_gate', 'hv_wing', 'sp_rocket'], gate: 'zone9' },
 ];
 const GREENTEA_MIN = 5;   // 녹차 트리오를 열어 두는 시간(분)
+const PHOENIX_MIN = 5;    // 트리오 피닉스를 열어 두는 시간(분)
+// 관리자가 5분 동안 여는 한정 트리오: 이벤트 id -> 레시피 결과
+const LIMITED_TRIOS = { greentea: { item: 'greentrio', min: GREENTEA_MIN }, phoenix: { item: 'tb_phoenix', min: PHOENIX_MIN } };
 
 // 럭키블럭 상점. drops: [캐릭터, 확률(%)] 합 100 / packs: 묶음 개수, 가격(코인), was: 할인 전 가격
 const LUCKY_BLOCKS = {

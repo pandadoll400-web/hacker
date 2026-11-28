@@ -304,6 +304,23 @@ function unequip(k) {
   S.inv.push(S.pen.splice(k, 1)[0]); writeSave();
   return true;
 }
+// 우리 + 보관함에서 초당 수익이 가장 높은 캐릭터를 우리에 (같으면 지금 우리에 있던 쪽 우선)
+function bestSplit() {
+  const all = [...S.pen.map((it, k) => ({ it, k })), ...S.inv.map((it, k) => ({ it, k: S.pen.length + k }))];
+  all.sort((a, b) => itemIncome(b.it) - itemIncome(a.it) || a.k - b.k);
+  const pen = all.slice(0, BALANCE.penSlots), rest = all.slice(BALANCE.penSlots);
+  return { pen: pen.map(o => o.it), inv: rest.sort((a, b) => a.k - b.k).map(o => o.it) };
+}
+function penIsBest() {
+  const best = bestSplit().pen;
+  return best.length === S.pen.length && best.reduce((a, it) => a + itemIncome(it), 0) <= S.pen.reduce((a, it) => a + itemIncome(it), 0);
+}
+function bestPen() {
+  if (penIsBest()) return false;
+  const { pen, inv } = bestSplit();
+  S.pen = pen; S.inv = inv; writeSave();
+  return true;
+}
 function sellInv(indexes) {
   const set = new Set(indexes);
   let sum = 0;
@@ -341,6 +358,22 @@ function openBlock() {
   R.opening = { t: 0, it, first, block: id, x0: p.x, y0: p.y - 78, x: clamp(p.x, 60, WORLD.w - 60), y, popped: false };
   sfx('grab');
   return true;
+}
+// 한 번에 여러 개 까기: 연출 없이 결과만 (보관함 남은 칸까지)
+function openBlocks(id, n) {
+  const p = R.player;
+  if (!LUCKY_BLOCKS[id] || p.block || R.opening || R.snap) return null;
+  const k = Math.min(n, blocksOf(id), BALANCE.invSlots - S.inv.length);
+  if (k <= 0) return null;
+  const got = [];
+  for (let i = 0; i < k; i++) {
+    S.blocks[id]--;
+    const it = { id: rollBlock(id), gold: false }, first = !S.dex[it.id];
+    S.inv.push(it); S.dex[it.id] = (S.dex[it.id] || 0) + 1;
+    got.push({ it, first });
+  }
+  writeSave();
+  return got;
 }
 const OPEN_T = { land: 0.5, shake: 1.1, done: 2.4 };
 function updateOpening(dt) {
@@ -405,19 +438,8 @@ function collectFuse() {
 }
 
 // ---------- 트리오 머신 ----------
-// 트리오 피닉스 레시피: 관리자가 추가하면 모두에게 영구 (world/phx). 이 기기에도 기억
-const PHX_KEY = 'abuse_phx';
-let phxOn = false;
-try { phxOn = !!localStorage.getItem(PHX_KEY); } catch { /* 저장소 막힘 */ }
-const phoenixOpened = () => phxOn;
-function openPhoenix(announce) {
-  try { localStorage.setItem(PHX_KEY, '1'); } catch { /* 저장소 막힘 */ }
-  if (phxOn) return false;
-  phxOn = true;
-  if (typeof panelSig !== 'undefined') panelSig = '';
-  if (announce) { feed('Forge가 트리오 머신에 트리오 피닉스를 추가했다!'); toast('트리오 머신에 트리오 피닉스 레시피가 생겼어요!'); sfx('win'); }
-  return true;
-}
+// 트리오 피닉스: 관리자가 5분 동안 여는 한정 레시피 (live/events/phoenix)
+const phoenixOpened = () => eventOn('phoenix');
 const trioOf = id => TRIOS.find(r => r.id === id) || null;
 function recipeOpen(r) {
   if (!r || !trioOpen()) return false;

@@ -74,10 +74,16 @@ function updateEvents(dt) {
   if (begun.length) { for (const id of begun) feed(forgeLine(id)); sfx('trait'); }
   if (ended.length) toast(`${ended.join(', ')} 종료`);
   updateMessages();
-  // 녹차 트리오 5분 한정 (관리자가 열면 알림)
-  const gt = eventOn('greentea');
-  if (gt && !R.live.greentea && trioOpen()) { feed(`Forge가 녹차 트리오를 ${GREENTEA_MIN}분 동안 열었다!`); toast('녹차 트리오 한정! 트리오 머신에서 만들 수 있어요'); sfx('trait'); }
-  R.live.greentea = gt;
+  // 녹차 트리오 / 트리오 피닉스 5분 한정: 관리자가 열면 스냅처럼 크게 알림
+  for (const [id, lt] of Object.entries(LIMITED_TRIOS)) {
+    const live = eventOn(id);
+    if (live && !R.live[id] && trioOpen()) {
+      const name = ITEM_BY_ID[lt.item].name.replace(/^트리오 /, ''), line = `Forge가 트리오 머신에 ${name}${/[가-힣]/.test(name) && (name.charCodeAt(name.length - 1) - 0xac00) % 28 ? '을' : '를'} 추가했다!`;
+      feed(line); showForgeTitle(line, lt.item); R.shake = 0.5; sfx('abuse');
+      toast(`${ITEM_BY_ID[lt.item].name} ${lt.min}분 한정! 트리오 머신에서 만들 수 있어요`);
+    }
+    R.live[id] = live;
+  }
   for (const id of PASS_IDS) {
     if (!R.live[id]) { R.passTimers[id] = null; continue; }
     const here = zoneAt(R.player.y);
@@ -362,6 +368,17 @@ function showSnapTitle(text = 'TITAN FORGE SNAP') {
   img.src = iconURL('skull'); img.alt = '';
   box.replaceChildren(img, el('b', '', text));
   box.hidden = false; box.classList.remove('show'); void box.offsetWidth; box.classList.add('show');
+}
+// 한정 트리오 알림: 캐릭터 그림 + 큰 글씨 2.6초 (스냅 중이면 글씨는 생략)
+let forgeT = 0;
+function showForgeTitle(text, itemId) {
+  if (R.snap) return;
+  const box = $('snap'), img = el('img');
+  img.src = spriteURL(itemId, 'main', 256); img.alt = '';
+  box.replaceChildren(img, el('b', 'long', text));
+  box.hidden = false; box.classList.remove('show'); void box.offsetWidth; box.classList.add('show');
+  clearTimeout(forgeT);
+  forgeT = setTimeout(() => { if (!R.snap) { box.hidden = true; box.classList.remove('show'); } }, 2600);
 }
 function skullArt(p) {
   for (const s of [-1, 1]) p.move(0, 4, () => { p.rect(-3, -34, 6, 64, '#8a5a30', 2, 2); p.rect(-12, -42, 24, 14, '#5f6680', 4, 2.2); }, s * 0.75, 0.9);

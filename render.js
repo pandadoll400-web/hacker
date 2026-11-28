@@ -295,10 +295,10 @@ function drawTrioShadow(t) {
 }
 // 열린 트리오 머신 (8시 50분부터)
 function drawTrioMachine(t) {
-  const { x, y, k } = TRIO_AT, hot = isHot('trio'), gt = eventOn('greentea');
-  if (hot || gt) glow(ctx, x, y - 60, 120, gt ? '#7dff6a' : '#48ffd2', 0.4 + (gt ? Math.sin(t * 5) * 0.12 : 0));
+  const { x, y, k } = TRIO_AT, hot = isHot('trio'), lim = Object.keys(LIMITED_TRIOS).filter(eventOn), gt = lim.length > 0, px = lim.includes('phoenix');
+  if (hot || gt) glow(ctx, x, y - 60, 120, px ? '#ff8a3a' : gt ? '#7dff6a' : '#48ffd2', 0.4 + (gt ? Math.sin(t * 5) * 0.12 : 0));
   drawBuilding('triomachine', x + (calmMotion ? 0 : Math.sin(t * 2) * 0.4), y, k);
-  if (gt) label(`녹차 트리오 ${clockText(eventLeft('greentea'))}`, x, y - 120, 11, '#eaffd8', '#1f4a1ce6');
+  lim.forEach((id, i) => label(`${ITEM_BY_ID[LIMITED_TRIOS[id].item].name} ${clockText(eventLeft(id))}`, x, y - 120 - i * 17, 11, id === 'phoenix' ? '#fff0d8' : '#eaffd8', id === 'phoenix' ? '#5a1f0ce6' : '#1f4a1ce6'));
   const ab = ABUSE_AT - Date.now();   // 관리자가 먼저 열었을 때도 어뷰즈 카운트다운은 보임
   if (ab > 0 && !gt) { label('어뷰즈까지:', x, y - 97, 12, '#ffe14a', '#3a0d2cdd'); label(abuseText(ab), x, y - 80, 12, '#ff9ad0', '#3a0d2cdd'); }
   label(hot ? '눌러서 트리오' : '트리오 머신', x, y + 18, 13, hot ? '#08251f' : '#ffffff', hot ? '#48ffd2' : '#140d2ce6');

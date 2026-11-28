@@ -72,8 +72,8 @@ async function firebaseBackend() {
 }
 
 // 관리자 페이지에서 보내는 실시간 서버 메시지와 이벤트 (로그인 안 해도 받음)
-const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'greentea'];
-const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, phx: 0 };
+const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'greentea', 'phoenix'];
+const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0 };
 // 숨겨진 지형 생성 표시 (world/z8 또는 예전 규칙용 live/msg의 zone8). 받으면 영구로 열림, 15초 안이면 알림
 function gotZone(at) {
   at = Number(at) || 1;
@@ -81,24 +81,17 @@ function gotZone(at) {
   LIVE.zone = at;
   if (typeof openZone === 'function') openZone(NET.now() - at < 15000);
 }
-// 천상 서버 (world/z9 또는 msg.zone9), 트리오 피닉스 레시피 (world/phx 또는 msg.phx)
+// 천상 서버 (world/z9 또는 msg.zone9)
 function gotZone9(at) {
   at = Number(at) || 1;
   if (LIVE.zone9) return;
   LIVE.zone9 = at;
   if (typeof openZone9 === 'function') openZone9(NET.now() - at < 15000);
 }
-function gotPhx(at) {
-  at = Number(at) || 1;
-  if (LIVE.phx) return;
-  LIVE.phx = at;
-  if (typeof openPhoenix === 'function') openPhoenix(NET.now() - at < 15000);
-}
 function onWorld(v) {
   if (!v) return;
   if (v.z8) gotZone(v.z8.at);
   if (v.z9) gotZone9(v.z9.at);
-  if (v.phx) gotPhx(v.phx.at);
 }
 function onLive(v) {
   v = v && typeof v === 'object' ? v : {};
@@ -109,7 +102,6 @@ function onLive(v) {
   LIVE.events = ev;
   if (v.msg && v.msg.zone8) gotZone(v.msg.zone8);
   if (v.msg && v.msg.zone9) gotZone9(v.msg.zone9);
-  if (v.msg && v.msg.phx) gotPhx(v.msg.phx);
   // 관리자 스냅: 10초 안의 것만, 같은 것은 한 번만 (live/snap 또는 예전 규칙용 live/msg의 snap 표시)
   const trySnap = sn => {
     if (!sn || !sn.id || LIVE.said.has('s' + sn.id)) return;
@@ -287,12 +279,6 @@ const NET = {
     if (done) return '이미 생성됐어요';
     if (nine && !(LIVE.zone || (typeof zoneOpened === 'function' && zoneOpened()))) return '버그 우주를 먼저 생성하세요';
     return this.worldOnce(nine ? 'z9' : 'z8', nine ? 'zone9' : 'zone8');
-  },
-  // 트리오 머신에 트리오 피닉스 레시피를 영구 추가
-  async addPhoenix() {
-    if (!this.admin) return '관리자만 쓸 수 있어요';
-    if (LIVE.phx || (typeof phoenixOpened === 'function' && phoenixOpened())) return '이미 추가됐어요';
-    return this.worldOnce('phx', 'phx');
   },
   // world/<key>에 한 번만 씀 (지울 수 없음). 예전 콘솔 규칙이면 live/msg 안에 field로 담음
   async worldOnce(key, field) {
