@@ -323,7 +323,7 @@ function openBlock() {
   const it = { id: rollBlock(id), gold: false }, first = !S.dex[it.id];
   S.inv.push(it); S.dex[it.id] = (S.dex[it.id] || 0) + 1; writeSave();
   const y = Math.min(p.y + 80, WORLD.h + 200);
-  R.opening = { t: 0, it, first, x0: p.x, y0: p.y - 78, x: clamp(p.x, 60, WORLD.w - 60), y, popped: false };
+  R.opening = { t: 0, it, first, block: id, x0: p.x, y0: p.y - 78, x: clamp(p.x, 60, WORLD.w - 60), y, popped: false };
   sfx('grab');
   return true;
 }

@@ -206,7 +206,7 @@ function oddsList(mats, luck) {
 const chanceOf = (list, id) => { const e = list.find(q => q[0] === id); return e ? pct(e[1] / list.reduce((a, q) => a + q[1], 0) * 100) : '-'; };
 function whereText(d) {
   if (d.zone >= 0) return `${d.zone + 1}. ${ZONES[d.zone].name}에서 훔치기 (${pct(spawnChance(d))})`;
-  if (d.kind === 'lucky') return `Celestial 럭키블럭에서 (${chanceOf(LUCKY_BLOCKS.celestial.drops, d.id)})`;
+  if (d.kind === 'lucky') { const b = LUCKY_BLOCKS[blockOfItem(d.id)]; return b ? `${b.name}에서 (${chanceOf(b.drops, d.id)})` : '럭키블럭에서'; }
   if (d.kind === 'royal') return `로얄 퓨즈를 통해 (${[['secret', '비밀 재료'], ['secret4', '비밀 4개']].filter(([k]) => chanceOf(FUSE_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(FUSE_TABLE[k], d.id)}`).join(' · ')})`;
   return `로얄 퓨즈를 통해 (${RARITY[d.rarity].name} 재료 ${chanceOf(FUSE_TABLE[d.rarity], d.id)})`;
 }
@@ -225,7 +225,7 @@ function showWhere(cardEl, d) {
 function blockRows() {
   return Object.entries(LUCKY_BLOCKS).filter(([id]) => blocksOf(id) > 0).map(([id, b]) => {
     const row = el('div', 'lb-row'), img = el('img'), full = S.inv.length >= BALANCE.invSlots;
-    img.src = iconURL('block'); img.alt = '';
+    img.src = iconURL(b.icon); img.alt = '';
     const info = el('div', '', `${b.name} x${blocksOf(id)}`);
     info.append(el('small', '', full ? '보관함이 꽉 찼어요' : '들고 화면을 누르면 까져요'));
     row.append(img, info, btn('럭블 까기', () => { if (holdBlock(id)) { openPanel('inv'); sfx('grab'); } else toast(R.player.carry ? '들고 있는 물건을 먼저 내려놓으세요' : '지금은 깔 수 없어요'); }, full, 'go'));
@@ -234,7 +234,7 @@ function blockRows() {
 }
 // ---------- 관리자 이벤트 탭 ----------
 let liveSent = '';
-const LIVE_NAMES = { fuseluck: '퓨즈 확률 UP', fire: '불 레이저 (불 특성)', ufo: 'UFO 습격 (외계인 특성)', luck2: '서버 행운 2배', storm: '번개 폭풍 (번개 특성 x3)', rainbow: '무지개 유성 (무지개 특성 x4)', blizzard: '눈보라 (얼음 특성 x5)', blackhole: '블랙홀 (블랙홀 특성 x6)' };
+const LIVE_NAMES = { fuseluck: '퓨즈 확률 UP', fire: '불 레이저 (불 특성)', ufo: 'UFO 습격 (외계인 특성)', luck2: '서버 행운 2배', storm: '번개 폭풍 (번개 특성 x3)', rainbow: '무지개 유성 (무지개 특성 x4)', blizzard: '눈보라 (얼음 특성 x5)', blackhole: '블랙홀 (블랙홀 특성 x6)', triobeam: '트리오 빔 (트리오 특성 x3)' };
 // 신규 지형 [생성!]: 한 번 누르면 확인, 한 번 더 누르면 영구 생성
 let zoneArm = false;
 function zoneRows() {
@@ -252,7 +252,7 @@ function zoneRows() {
 function blockSpawnRows() {
   return Object.entries(LUCKY_BLOCKS).map(([key, b]) => {
     const d = el('div', 'lv-ev lv-block'), ic = el('img'), info = el('div', '', b.name), times = el('div', 'lv-times');
-    ic.src = iconURL('block'); ic.alt = ''; info.append(el('small', '', '플레이어 근처에 떨어져요. 닿으면 주워요 (2분)'));
+    ic.src = iconURL(b.icon); ic.alt = ''; info.append(el('small', '', '플레이어 근처에 떨어져요. 닿으면 주워요 (2분)'));
     for (const n of SPAWN_BLOCK_COUNTS) times.append(btn(`${n}개`, async () => { const e = await NET.sendSpawn(`@${key}:${n}`); toast(e || `럭키블럭 ${n}개 스폰! 모두에게 보냈어요`); sfx(e ? 'bad' : 'win'); }, false, 'go'));
     d.append(ic, info, times);
     return d;
@@ -291,7 +291,7 @@ function offerGrid(o, acts, big) {
   }
   for (const [id, n] of Object.entries(o.blocks)) {
     const b = big ? el('div', 'card') : btn('', () => acts && acts.block(id), !acts, 'slot full lbs'), img = el('img');
-    img.src = iconURL('block'); img.alt = '';
+    img.src = iconURL(blockIcon(id)); img.alt = '';
     b.style.setProperty('--r', '#9f8cff'); b.append(img, el(big ? 'b' : 'small', '', `${big ? LUCKY_BLOCKS[id].name + ' ' : ''}x${n}`));
     b.title = `${LUCKY_BLOCKS[id].name} ${n}개`;
     g.append(b);
@@ -333,7 +333,7 @@ const BUILD = {
     const out = [];
     for (const [id, b] of Object.entries(LUCKY_BLOCKS)) {
       const card = el('div', 'lb'), art = el('div', 'lb-art'), img = el('img'), main = el('div', 'lb-main'), drops = el('div', 'lb-drops'), buys = el('div', 'lb-buys');
-      img.src = iconURL('block'); img.alt = b.name;
+      img.src = iconURL(b.icon); img.alt = b.name;
       art.append(el('span', 'lb-new', 'NEW'), img);
       const sum = b.drops.reduce((a, e) => a + e[1], 0);
       for (const [i, w] of b.drops) {
@@ -402,7 +402,7 @@ const BUILD = {
     // 올릴 것 고르기
     const blocks = Object.entries(LUCKY_BLOCKS).filter(([id]) => blocksOf(id) > 0 || mine.blocks[id]);
     for (const [id, b] of blocks) {
-      const rw = el('div', 'lb-row'), img = el('img'); img.src = iconURL('block'); img.alt = '';
+      const rw = el('div', 'lb-row'), img = el('img'); img.src = iconURL(blockIcon(id)); img.alt = '';
       const info = el('div', '', b.name); info.append(el('small', '', `올림 ${mine.blocks[id] || 0}개 · 남은 것 ${blocksOf(id)}개`));
       rw.append(img, info, btn('−', () => { if (TR.block(id, -1)) sfx('drop'); }, !mine.blocks[id]), btn('+', () => { if (TR.block(id, 1)) sfx('grab'); }, !blocksOf(id), 'go'));
       out.push(rw);
@@ -466,7 +466,8 @@ const BUILD = {
     const group = (title, list) => { const g = el('div', 'grid'); for (const d of list) g.append(card({ id: d.id }, [`초당 ${fmt(d.income)}`], { button: send(d) })); out.push(el('h3', '', title), g); };
     out.push(el('h3', '', '럭키블럭'), ...blockSpawnRows());
     ZONES.forEach((z, i) => group(`${i + 1}. ${z.name}`, ITEMS.filter(d => d.zone === i)));
-    for (const [kind, title] of [['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터'], ['lucky', 'Celestial 럭키블럭']]) group(title, ITEMS.filter(d => d.kind === kind));
+    for (const [kind, title] of [['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터']]) group(title, ITEMS.filter(d => d.kind === kind));
+    for (const b of Object.values(LUCKY_BLOCKS)) group(b.name, b.drops.map(e => ITEM_BY_ID[e[0]]));
     return out;
   },
   login() {
@@ -613,10 +614,10 @@ const BUILD = {
       for (const d of ITEMS) if (d.zone === i) g.append(card({ id: d.id }, [`등장 ${pct(spawnChance(d))}`, S.dex[d.id] ? `${S.dex[d.id]}번 훔침` : '미수집'], { hide: !S.dex[d.id], button: tap(d) }));
       out.push(el('h3', '', `${i + 1}. ${z.name}`), g);
     });
-    const line = d => d.kind === 'lucky' ? `럭블 ${chanceOf(LUCKY_BLOCKS.celestial.drops, d.id)}` : d.kind === 'royal' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(FUSE_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(FUSE_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(FUSE_TABLE[d.rarity], d.id)}`;
-    for (const [kind, title] of [['fuse', '로얄 퓨즈: 일반~영웅 재료'], ['royal', '로얄 퓨즈: 비밀 재료'], ['lucky', 'Celestial 럭키블럭']]) {
+    const line = d => d.kind === 'lucky' ? `럭블 ${chanceOf((LUCKY_BLOCKS[blockOfItem(d.id)] || { drops: [] }).drops, d.id)}` : d.kind === 'royal' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(FUSE_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(FUSE_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(FUSE_TABLE[d.rarity], d.id)}`;
+    for (const [kind, title] of [['fuse', '로얄 퓨즈: 일반~영웅 재료'], ['royal', '로얄 퓨즈: 비밀 재료'], ...Object.entries(LUCKY_BLOCKS).map(([k, b]) => ['@' + k, b.name])]) {
       const g = el('div', 'grid');
-      for (const d of ITEMS) if (d.kind === kind) g.append(card({ id: d.id }, [line(d), S.dex[d.id] ? `${S.dex[d.id]}번 획득` : '미획득'], { peek: !S.dex[d.id], button: tap(d) }));
+      for (const d of ITEMS) if (kind[0] === '@' ? blockOfItem(d.id) === kind.slice(1) : d.kind === kind) g.append(card({ id: d.id }, [line(d), S.dex[d.id] ? `${S.dex[d.id]}번 획득` : '미획득'], { peek: !S.dex[d.id], button: tap(d) }));
       out.push(el('h3', '', title), g);
     }
     return out;

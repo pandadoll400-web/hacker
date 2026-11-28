@@ -101,7 +101,7 @@ function drawOpening(o, t) {
   } else if (o.t < T.land + 0.2) y -= Math.sin((o.t - T.land) / 0.2 * Math.PI) * 14;
   else if (o.t < T.shake) { const k = (o.t - T.land - 0.2) / (T.shake - T.land - 0.2); x += Math.sin(o.t * 70) * 5 * k; glow(ctx, x, y, 40 + k * 50, color, 0.4 + k * 0.5); s = 64 + k * 10; }
   shadow(ctx, o.x, o.y + 30, 28, 0.55);
-  if (!o.popped) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(icon('block'), -s / 2, -s / 2, s, s); ctx.restore(); return; }
+  if (!o.popped) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(icon(blockIcon(o.block)), -s / 2, -s / 2, s, s); ctx.restore(); return; }
   const k = o.t - T.shake, fade = clamp((T.done - o.t) / 0.4, 0, 1);
   ctx.save(); ctx.translate(o.x, o.y - 30); ctx.rotate(t * 0.8); ctx.globalAlpha = 0.5 * fade;
   for (let n = 0; n < 12; n++) { ctx.rotate(TAU / 12); ctx.fillStyle = n % 2 ? color : '#ffffff'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-12, -130); ctx.lineTo(12, -130); ctx.fill(); }
@@ -289,7 +289,7 @@ function drawGift(g, t) {
   shadow(ctx, g.x, g.y + 26, 22 * (1 - Math.min(0.6, fall)), 0.6);
   glow(ctx, g.x, y - 4 + bob, 52, '#ffd23f', 0.45 + Math.sin(t * 4) * 0.1);
   if (g.life - (R.time - g.born) < 10 && !calmMotion && Math.sin(t * 14) > 0) ctx.globalAlpha = 0.4;
-  ctx.drawImage(icon('block'), g.x - 36, y - 40 + bob, 72, 72);
+  ctx.drawImage(icon(blockIcon(g.key)), g.x - 36, y - 40 + bob, 72, 72);
   ctx.globalAlpha = 1;
   if (fall > 0) return;
   if (!calmMotion) for (let n = 0; n < 3; n++) { const a = t * 2 + n * TAU / 3 + g.x; star(ctx, g.x + Math.cos(a) * 34, y - 6 + bob + Math.sin(a) * 18, 3.5 + Math.sin(t * 6 + n) * 1.5, '#fff3a0'); }
@@ -324,7 +324,7 @@ function drawPlayer(p, t) {
   if (p.inv > 0 && Math.floor(t * 12) % 2) ctx.globalAlpha = 0.5;
   pen.move(p.x, p.y, () => drawPlayerArt(pen, { t, dir: p.dir, face: p.face, moving: p.moving, walk: p.walk, stunned: p.stun > 0 || p.scared, carrying: !!p.carry || !!p.block, boost: on('speed') }));
   ctx.globalAlpha = 1;
-  if (p.block) { const y = p.y - 80 + Math.sin(t * 3) * 3; glow(ctx, p.x, y, 50, '#9f8cff', 0.55 + Math.sin(t * 5) * 0.12); ctx.drawImage(icon('block'), p.x - 38, y - 38, 76, 76); }
+  if (p.block) { const y = p.y - 80 + Math.sin(t * 3) * 3; glow(ctx, p.x, y, 50, '#9f8cff', 0.55 + Math.sin(t * 5) * 0.12); ctx.drawImage(icon(blockIcon(p.block)), p.x - 38, y - 38, 76, 76); }
   if (p.carry) { const y = p.y - 74 + Math.sin(p.walk * 2) * 2.4; drawAura(ctx, defOf(p.carry).rarity, p.x, y, t); drawItem(ctx, p.carry.id, p.carry.gold, p.x, y, 72, t, p.carry.uid); drawTraits(ctx, pen, p.carry, p.x, y, 72, t); }
 }
 let vignette, vigKey = '';

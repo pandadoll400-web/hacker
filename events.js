@@ -50,13 +50,14 @@ const rollTrait = (it, id) => Math.random() * 100 < TRAITS[id].chance && addTrai
 // 들고 있거나 떨어지는 중인 것은 제외
 const reachable = i => R.items.filter(o => o !== R.player.carry && o.fall <= 0 && zoneAt(o.y) === i);
 // 지나다니며 특성을 붙이는 이벤트: 이벤트 id -> 지나가는 것
-const PASS_IDS = ['fire', 'ufo', 'storm', 'rainbow', 'blizzard', 'blackhole'];
+const PASS_IDS = ['fire', 'ufo', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam'];
 const pickTargets = (i, trait, n) => reachable(i).filter(o => !traitsOf(o).includes(trait)).sort(() => Math.random() - 0.5).slice(0, n);
 function newPass(id, i) {
   const dir = Math.random() < 0.5 ? 1 : -1, q = { id, zone: i, dir, x: dir > 0 ? -70 : WORLD.w + 70 };
   if (id === 'fire') q.hit = new Set();
   else if (id === 'storm') { q.hit = new Set(); q.bolts = []; q.x = dir > 0 ? -110 : WORLD.w + 110; q.y = zoneTop(i) + 44; }
   else if (id === 'blizzard') { q.hit = new Set(); q.x = dir > 0 ? -90 : WORLD.w + 90; }
+  else if (id === 'triobeam') { q.hit = new Set(); q.x = dir > 0 ? -80 : WORLD.w + 80; q.y = zoneTop(i) + 58; }
   else if (id === 'blackhole') { q.x = 130 + Math.random() * (WORLD.w - 260); q.y = zoneTop(i) + 170 + Math.random() * 300; q.t = 0; q.next = 1; q.pull = null; q.targets = pickTargets(i, 'hole', 4); }
   else if (id === 'rainbow') { q.targets = pickTargets(i, 'rainbow', 3); q.trail = []; q.booms = []; q.wait = 0; meteorFrom(q); }
   else { q.y = zoneTop(i) + 200 + Math.random() * 260; q.beam = 0; q.targets = pickTargets(i, 'alien', 5); }
@@ -181,9 +182,22 @@ function stepHole(q, dt) {
   }
   if (q.t >= HOLE_T.end) q.done = true;
 }
+// 트리오 빔: 날개 단 네모 3개가 지형 위쪽을 날며 세 줄 빛을 쏨
+function stepTrio(q, dt) {
+  const x0 = q.x;
+  q.x += q.dir * 130 * dt;
+  const lo = Math.min(x0, q.x) - 26, hi = Math.max(x0, q.x) + 26;
+  for (const it of reachable(q.zone)) if (it.x > lo && it.x < hi && !q.hit.has(it.uid)) {
+    q.hit.add(it.uid);
+    for (const col of TRIO_COLORS) burst(it.x, it.y - 8, col, 5);
+    rollTrait(it, 'trio');
+  }
+  if (q.x < -120 || q.x > WORLD.w + 120) q.done = true;
+}
+const TRIO_COLORS = ['#3fd8c8', '#ff6fae', '#ffd23f'];
 const holeSize = q => (q.t < HOLE_T.open ? q.t / HOLE_T.open : q.t > HOLE_T.close ? Math.max(0, 1 - (q.t - HOLE_T.close) / (HOLE_T.end - HOLE_T.close)) : 1);
 
-const PASS_STEP = { fire: stepFire, ufo: stepUfo, storm: stepStorm, rainbow: stepRainbow, blizzard: stepBlizzard, blackhole: stepHole };
+const PASS_STEP = { fire: stepFire, ufo: stepUfo, storm: stepStorm, rainbow: stepRainbow, blizzard: stepBlizzard, blackhole: stepHole, triobeam: stepTrio };
 const RAINBOW = ['#ff4a5a', '#ff9a2e', '#ffe14a', '#5dff7a', '#48b8ff', '#a26bff'];
 
 // "Forge가 2배럭을 활성화 했다!" (받침이 있으면 을, 없으면 를)
@@ -408,6 +422,15 @@ const ICON_ART = {
   smith: smithArt,
   skull: skullArt,
   block: p => luckyBlockArt(p),
+  trioblock: p => trioBlockArt(p),
+  triobeam(p) {
+    glow(p.c, 0, 8, 34, '#48ffd2', 0.45);
+    TRIO_COLORS.forEach((col, k) => p.poly([-16 + k * 16 - 3, -4, -16 + k * 16 + 3, -4, -16 + k * 16 + 7, 34, -16 + k * 16 - 7, 34], col + 'cc', 0));
+    p.move(0, -8, () => trioBlockArt(p), 0, 0.7);
+  },
+  t_trio(p) {
+    [[-13, 10, '#ff6fae'], [13, 10, '#ffd23f'], [0, -11, '#3fd8c8']].forEach(([x, y, col]) => { p.rect(x - 11, y - 11, 22, 22, col, 6, 2.4); p.eyes(x, y - 1, 4.4, 2); p.smile(x, y + 4, 2); p.gloss(x - 5, y - 6, 3, 1.6); });
+  },
   luck2(p) { glow(p.c, 0, 0, 34, '#5dff7a', 0.5); p.move(0, -2, () => cloverArt(p, '#3fd46a'), 0.15, 1.05); p.text('x2', 18, 22, 14, '#eaffd8'); },
   fuseluck(p) { p.move(-6, 31, () => royalFuseArt(p), 0, 0.3); p.move(18, 12, () => cloverArt(p), 0.15, 0.6); },
   fire(p) { p.move(0, -12, () => droneArt(p), 0, 0.8); p.poly([-4, 2, 4, 2, 9, 33, -9, 33], '#ff5a22', 0); p.poly([-1.8, 2, 1.8, 2, 4, 33, -4, 33], '#fff3a0', 0); flameArt(p, -14, 32, 9, 1); flameArt(p, 14, 32, 9, 2); },
@@ -521,6 +544,14 @@ function drawTraits(c, p, it, x, y, size, t) {
     const a = -t * 1.5, hx = x + Math.cos(a) * r * 1.0, hy = y - r * 0.6 + Math.sin(a) * r * 0.3;
     holeArt(c, hx, hy, size * 0.08, t);
   }
+  if (list.includes('trio')) {
+    glow(c, x, y, r * 1.45, '#48ffd2', 0.26);
+    TRIO_COLORS.forEach((col, k) => {
+      const a = t * 1.7 + k * TAU / 3, cx = x + Math.cos(a) * r * 1.05, cy = y + Math.sin(a) * r * 0.42, s = size * 0.075;
+      c.fillStyle = INK; c.beginPath(); c.roundRect(cx - s - 1.6, cy - s - 1.6, s * 2 + 3.2, s * 2 + 3.2, s * 0.6); c.fill();
+      c.fillStyle = col; c.beginPath(); c.roundRect(cx - s, cy - s, s * 2, s * 2, s * 0.5); c.fill();
+    });
+  }
   if (list.includes('alien')) {
     glow(c, x, y, r * 1.5, '#7dff5a', 0.28 + Math.sin(t * 4) * 0.08);
     c.save(); c.translate(x, y); c.lineWidth = 2; c.strokeStyle = '#b8ff9a';
@@ -535,6 +566,7 @@ function drawPass(c, p, q, t) {
   if (q.id === 'rainbow') { drawMeteor(c, p, q, t); return; }
   if (q.id === 'blizzard') { drawBlizzard(c, p, q, t); return; }
   if (q.id === 'blackhole') { drawHole(c, p, q, t); return; }
+  if (q.id === 'triobeam') { drawTrio(c, p, q, t); return; }
   if (q.id === 'fire') {
     const top = zoneTop(q.zone), y0 = top + 26, y1 = top + WORLD.zoneH - 14, k = 1 + Math.sin(t * 34) * 0.15;
     c.globalAlpha = 0.28; c.fillStyle = '#ff5a22'; c.fillRect(q.x - 15 * k, y0, 30 * k, y1 - y0); c.globalAlpha = 0.6; c.fillRect(q.x - 7 * k, y0, 14 * k, y1 - y0); c.globalAlpha = 1; c.fillStyle = '#fff3a0'; c.fillRect(q.x - 2.6, y0, 5.2, y1 - y0);
@@ -591,6 +623,18 @@ function drawBlizzard(c, p, q, t) {
   c.globalAlpha = 1;
   glow(c, q.x, top + 40, 70, '#bfe8ff', 0.5);
   c.save(); c.translate(q.x, top + 40 + Math.sin(t * 3) * 3); c.scale(1.5, 1.5); baked('snowcloud', -50, -36, 100, 62, k => cloudArt(k, '#cfe8ff')); c.restore();
+}
+function drawTrio(c, p, q, t) {
+  const top = zoneTop(q.zone), y0 = q.y + 20, y1 = top + WORLD.zoneH - 14, f = calmMotion ? 0 : Math.sin(t * 20) * 0.12;
+  TRIO_COLORS.forEach((col, k) => {
+    const bx = q.x + (k - 1) * 16;
+    c.globalAlpha = 0.22 + f; c.fillStyle = col; c.fillRect(bx - 8, y0, 16, y1 - y0);
+    c.globalAlpha = 0.75; c.fillRect(bx - 2.4, y0, 4.8, y1 - y0);
+  });
+  c.globalAlpha = 1;
+  glow(c, q.x, y1, 50, '#48ffd2', 0.8, 24);
+  glow(c, q.x, q.y, 60, '#48ffd2', 0.45);
+  c.save(); c.translate(q.x, q.y + (calmMotion ? 0 : Math.sin(t * 5) * 4)); c.drawImage(icon('trioblock'), -46, -46, 92, 92); c.restore();
 }
 function drawHole(c, p, q, t) {
   const k = holeSize(q);

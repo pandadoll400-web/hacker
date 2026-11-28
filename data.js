@@ -144,6 +144,12 @@ const ITEMS = [
   { id: 'cl_cat',    zone: -1, kind: 'lucky', rarity: 'epic',   chance: 0, name: '성운 고양이',       income: 15000 },
   { id: 'cl_whale',  zone: -1, kind: 'lucky', rarity: 'epic',   chance: 0, name: '토성 고래',         income: 40000 },
   { id: 'cl_dragon', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '셀레스티얼 드래곤', income: 150000 },
+  // 트리오 럭키블럭에서만 나옴
+  { id: 'tb_jelly',   zone: -1, kind: 'lucky', rarity: 'rare',   chance: 0, name: '세쌍둥이 젤리', income: 3500 },
+  { id: 'tb_dango',   zone: -1, kind: 'lucky', rarity: 'rare',   chance: 0, name: '삼색 경단',     income: 7000 },
+  { id: 'tb_dice',    zone: -1, kind: 'lucky', rarity: 'epic',   chance: 0, name: '트리플 주사위', income: 18000 },
+  { id: 'tb_light',   zone: -1, kind: 'lucky', rarity: 'epic',   chance: 0, name: '신호등 삼형제', income: 45000 },
+  { id: 'tb_phoenix', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '트리오 피닉스', income: 160000 },
   // 트리오 머신(축구공, 테니스공, 안경, 행성, 트리오 3종)은 나중에. 그림은 art-royal.js, 기획은 업데이트 1 폴더
   // 지금은 기지에 검정 실루엣 + 출시까지 남은 시간만 표시 (UPDATE_AT)
 ];
@@ -159,6 +165,7 @@ const TRAITS = {
   rainbow: { name: '무지개', mul: 4,   chance: 25, color: '#ff7ad9' },
   frost:   { name: '얼음',   mul: 5,   chance: 20, color: '#8fe6ff' },
   hole:    { name: '블랙홀', mul: 6,   chance: 15, color: '#b06bff' },
+  trio:    { name: '트리오', mul: 3,   chance: 15, color: '#48ffd2' },
 };
 // short: 아래 알림 줄에 쓰는 짧은 이름 ("Forge가 2배럭을 활성화 했다!")
 const EVENTS = {
@@ -170,6 +177,7 @@ const EVENTS = {
   rainbow:  { name: '무지개 유성',   short: '무지개' },  // 무지개 유성이 떨어짐 -> 무지개 특성
   blizzard: { name: '눈보라',        short: '얼음' },    // 눈보라가 지형을 가로지름 -> 얼음 특성
   blackhole:{ name: '블랙홀',        short: '블랙홀' },  // 지형 가운데 블랙홀이 생김 -> 블랙홀 특성
+  triobeam: { name: '트리오 빔',     short: '트리오' },  // 날개 단 네모 3개가 빛을 쏘며 지나감 -> 트리오 특성
 };
 // 타이탄 포지 스냅을 하면 켜지는 이벤트
 const SNAP_EVENTS = ['fuseluck', 'fire', 'ufo', 'luck2'];
@@ -214,11 +222,20 @@ const KIND_TAG = { royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ' };
 // 럭키블럭 상점. drops: [캐릭터, 확률(%)] 합 100 / packs: 묶음 개수, 가격(코인), was: 할인 전 가격
 const LUCKY_BLOCKS = {
   celestial: {
-    name: 'Celestial 럭키블럭', title: 'Celestial Lucky Blocks',
+    name: 'Celestial 럭키블럭', title: 'Celestial Lucky Blocks', icon: 'block',
     drops: [['cl_chick', 40], ['cl_rabbit', 30], ['cl_cat', 20], ['cl_whale', 8.5], ['cl_dragon', 1.5]],
     packs: [{ n: 1, cost: 250000 }, { n: 3, cost: 699000, was: 750000 }, { n: 10, cost: 2200000, was: 2500000 }],
   },
+  trio: {
+    name: '트리오 럭키블럭', title: 'Trio Lucky Blocks', icon: 'trioblock',
+    drops: [['tb_jelly', 40], ['tb_dango', 30], ['tb_dice', 20.5], ['tb_light', 8.7], ['tb_phoenix', 0.8]],
+    packs: [{ n: 1, cost: 250000 }, { n: 3, cost: 699000, was: 750000 }, { n: 10, cost: 2200000, was: 2500000 }],
+  },
 };
+// 이 캐릭터가 나오는 럭키블럭 키 (없으면 null)
+// 럭키블럭 그림 아이콘 이름
+const blockIcon = id => (LUCKY_BLOCKS[id] && LUCKY_BLOCKS[id].icon) || 'block';
+const blockOfItem = id => Object.keys(LUCKY_BLOCKS).find(k => LUCKY_BLOCKS[k].drops.some(e => e[0] === id)) || null;
 
 // unlock: 누적 훔치기 성공 횟수
 const COMMANDS = [
