@@ -29,7 +29,7 @@ const ZONES = [
 const NEW_ZONE = { name: '버그 우주', terrain: 'space', color: '#2a2f6b', owner: { name: '오류 외계왕', ai: 'blink', req: 190 } };
 const NEW_ZONE_ID = 7;
 const ZONE_KEY = 'abuse_zone8';
-// 숨겨진 9번째 지형: 버그 우주가 생긴 뒤 관리자가 [천상 서버 생성!]을 누르면 영구 생성. 열리면 스피드 강화 상한 300
+// 숨겨진 9번째 지형: 버그 우주가 생긴 뒤 관리자가 [천상 서버 생성!]을 누르면 영구 생성
 const NEW_ZONE2 = { name: '천상 서버', terrain: 'heaven', color: '#f4eaff', owner: { name: '최종 관리자 천사', ai: 'dash', req: 225 } };
 const ZONE_KEY2 = 'abuse_zone9';
 try {
@@ -293,7 +293,7 @@ const CODES = {
 
 const BALANCE = {
   startAp: 5,
-  baseSpeed: 20, maxSpeedLv: 200, maxSpeedLv9: 280, speedStep: 5,   // 스피드 = baseSpeed + 강화 레벨, speedStep씩 구매
+  baseSpeed: 20, maxSpeedLv: 280, speedStep: 5,   // 스피드 = baseSpeed + 강화 레벨(최대 280 = 스피드 300), speedStep씩 구매
   px: speed => 190 + speed * 2.0,                 // 스피드 수치 -> 실제 이동속도
   carrySlow: 0.88, ownerRatio: 0.80, speedCmd: 1.5,
   speedCost: lv => Math.round(10 * Math.pow(1.1, lv)),
@@ -304,5 +304,3 @@ const BALANCE = {
   passEvery: 12,                                  // 이벤트 중 지형마다 레이저/UFO가 지나가는 간격(초)
   goldMul: 5, pickRange: 62, catchRange: 36, alertDelay: 0.8, instantSpeed: 1600,
 };
-// 천상 서버가 열려 있으면 스피드 강화 상한 300 (저장 불러오기보다 먼저)
-if (ZONES.includes(NEW_ZONE2)) BALANCE.maxSpeedLv = BALANCE.maxSpeedLv9;

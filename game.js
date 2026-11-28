@@ -7,8 +7,10 @@ const FUSE = { x: 112, y: WORLD.baseTop + 128, w: 160, h: 160 };
 const TRIO = { x: 300, y: WORLD.baseTop + 128, w: 130, h: 120 };   // 트리오 머신 (8시 50분 전에는 검정 실루엣)
 const BUILDINGS = { speed: SHOP, fuse: FUSE, trio: TRIO };
 // 8시 50분(UPDATE_AT)에 로얄 퓨즈가 사라지고 트리오 머신이 열림. 돌리던 퓨즈가 있으면 결과를 받을 때까지 퓨즈가 남음
-const trioOpen = () => Date.now() >= UPDATE_AT;
-const fuseVisible = () => !trioOpen() || !!(typeof S !== 'undefined' && S.fuse);
+// 관리자(weqwxe3)는 8시 50분 전에도 트리오 머신을 먼저 쓸 수 있음 (퓨즈는 그대로)
+const updateDone = () => Date.now() >= UPDATE_AT;
+const trioOpen = () => updateDone() || !!(typeof NET !== 'undefined' && NET.admin);
+const fuseVisible = () => !updateDone() || !!(typeof S !== 'undefined' && S.fuse);
 const buildingOn = k => (k === 'fuse' ? fuseVisible() : k === 'trio' ? trioOpen() : true);
 const liveBuildings = () => Object.keys(BUILDINGS).filter(buildingOn);
 const SPAWN = { x: 300, y: WORLD.baseTop + 180 };
@@ -184,11 +186,10 @@ function skipFuse() {
 // 숨겨진 지형 생성: 관리자가 [생성!]을 누르면 모두에게 영구로 생김 (한 번만, 되돌릴 수 없음)
 const zoneOpened = () => ZONES.includes(NEW_ZONE);
 const zone9Opened = () => ZONES.includes(NEW_ZONE2);
-// 천상 서버: 버그 우주가 없으면 먼저 열고, 스피드 강화 상한을 300으로
+// 천상 서버: 버그 우주가 없으면 먼저 열기
 function openZone9(announce) {
   try { localStorage.setItem(ZONE_KEY2, '1'); } catch { /* 저장소 막힘 */ }
   if (!zoneOpened()) openZone(false);
-  BALANCE.maxSpeedLv = BALANCE.maxSpeedLv9;
   return openZone(announce, NEW_ZONE2, ZONE_KEY2);
 }
 function openZone(announce, Z = NEW_ZONE, key = ZONE_KEY) {
@@ -383,7 +384,7 @@ const rollFuse = (mats, luck = false) => weighted(fuseRow(pick(mats), allSecret(
 const fuseLeft = () => (S.fuse ? Math.max(0, S.fuse.end - Date.now()) : 0);
 function startFuse(indexes) {
   const set = new Set(indexes), mats = [...set].map(k => S.inv[k]);
-  if (S.fuse || trioOpen() || set.size !== BALANCE.fuseSlots || !mats.every(it => it && fuseable(it))) return false;
+  if (S.fuse || updateDone() || set.size !== BALANCE.fuseSlots || !mats.every(it => it && fuseable(it))) return false;
   // 결과는 지금 정해서 저장 (새로고침으로 다시 뽑기 방지)
   const luck = eventOn('fuseluck');
   S.fuse = { end: Date.now() + BALANCE.fuseMs, id: rollFuse(mats, luck), gold: mats.every(it => it.gold), luck, bonus: null, mats: mats.map(cleanItem) };

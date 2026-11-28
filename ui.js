@@ -249,7 +249,7 @@ function zoneRows() {
     zoneArm = false;
     const e = await NET.createZone(eight ? 8 : 9);
     toast(e || `${Z.name} 생성! 모든 플레이어에게 영구로 생겼어요`); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel();
-  }, false, zoneArm ? 'sell wide' : 'snap2 wide'), el('small', '', `${Z.name} · 스피드 ${Z.owner.req} · 캐릭터 10종 (비밀 3${eight ? '' : ', 최대 250K'})${eight ? '' : ' · 스피드 강화 300까지'}. 누르면 모두에게 영구로 생기고 지울 수 없어요`));
+  }, false, zoneArm ? 'sell wide' : 'snap2 wide'), el('small', '', `${Z.name} · 스피드 ${Z.owner.req} · 캐릭터 10종 (비밀 3${eight ? '' : ', 최대 250K'}). 누르면 모두에게 영구로 생기고 지울 수 없어요`));
   return [el('h3', '', '신규 지형'), d];
 }
 // 트리오 머신 관리자 칸: 피닉스 영구 추가(두 번 누르기), 녹차 트리오 5분 열기
@@ -595,7 +595,7 @@ const BUILD = {
     })];
   },
   fuse() {
-    if (trioOpen() && !S.fuse) return [el('p', 'center muted', '로얄 퓨즈는 끝났어요. 트리오 머신을 이용하세요!')];
+    if (updateDone() && !S.fuse) return [el('p', 'center muted', '로얄 퓨즈는 끝났어요. 트리오 머신을 이용하세요!')];
     if (S.fuse && fuseLeft() <= 0) {
       const d = el('div', 'fuse-done');
       d.append(el('em', '', '?'), el('b', '', '퓨즈 완성!'), el('span', 'muted', '어떤 캐릭터가 나왔을까요?'));
