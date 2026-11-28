@@ -145,7 +145,10 @@ const ITEMS = [
   { id: 'cl_whale',  zone: -1, kind: 'lucky', rarity: 'epic',   chance: 0, name: '토성 고래',         income: 40000 },
   { id: 'cl_dragon', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '셀레스티얼 드래곤', income: 150000 },
   // 트리오 머신(축구공, 테니스공, 안경, 행성, 트리오 3종)은 나중에. 그림은 art-royal.js, 기획은 업데이트 1 폴더
+  // 지금은 기지에 검정 실루엣 + 출시까지 남은 시간만 표시 (UPDATE_AT)
 ];
+// 로얄 퓨즈 삭제 / 트리오 머신 출시 예정 시각 (일요일 아침 8시 50분). 기기 시계 기준
+const UPDATE_AT = Date.parse('2026-11-29T08:50+09:00');
 const ITEM_BY_ID = Object.fromEntries(ITEMS.map(d => [d.id, d]));
 
 // 특성: 이벤트 때 맵에 있는 캐릭터에 붙음. mul: 수익 배수(여러 개면 곱함), chance: 지나갈 때 붙을 확률(%)

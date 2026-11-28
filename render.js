@@ -62,7 +62,7 @@ function render(dt = 0.016) {
   ZONES.forEach((z, i) => { const b = bedOf(i); if (vis(b.y, 150)) list.push([b.y - 30, () => drawBedCached(b, i, R.owners[i].state === 'sleep')]); });
   for (const o of R.owners) if (vis(o.y, 150)) list.push([o.state === 'sleep' ? o.y + 10 : o.y + 30, () => drawOwner(o, t)]);
   ZONES.forEach((z, i) => { if (z.terrain === 'trees') FEATURES[i].forEach((f, n) => { if (vis(f.y, 170)) list.push([f.y + f.r * 0.5, () => drawTree(f, n, t)]); }); });
-  if (vis(SHOP.y, 180)) list.push([SHOP.y, () => drawShop(t)], [FUSE.y, () => drawFuse(t)]);
+  if (vis(SHOP.y, 180)) list.push([SHOP.y, () => drawShop(t)], [FUSE.y, () => drawFuse(t)], [TRIO_AT.y, () => drawTrioShadow(t)]);
   if (vis(PEN.y, 260)) {
     list.push([PEN.y - 4, () => baked('fenceB', PEN.x - 14, PEN.y - 30, PEN.w + 28, 60, q => drawFence(q.c, q, PEN.y - 10, true))], [PEN.y + PEN.h + 6, () => baked('fenceF', PEN.x - 14, PEN.y + PEN.h - 36, PEN.w + 28, 64, q => drawFence(q.c, q, PEN.y + PEN.h - 14, false))]);
     S.pen.forEach((it, n) => { const c = penPos(n); list.push([c.y + 22, () => drawPenItem(it, c, t, n)]); });
@@ -259,6 +259,29 @@ function drawFuse(t) {
   if (ready) label('완료! 눌러서 획득', sx, y + 18, 14, '#4a2800', '#ffe14a');
   else if (run) label(fuseTime(left), sx, y + 18, 14, '#fff3c0', '#3a1c4aee');
   else label(hot ? '눌러서 퓨즈' : '로얄 퓨즈', sx, y + 18, 13, hot ? '#3a1c08' : '#ffffff', hot ? '#ffcf33' : '#140d2ce6');
+  // 삭제 예고 (건물 꼭대기 위에 작게)
+  const gone = UPDATE_AT - Date.now();
+  label('일요일 아침 8시 50분에 삭제됩니다', sx - 14, y - 172, 10, '#ffd0d0', '#140d2cd0');
+  label(gone > 0 ? `${leftText(gone)} 뒤에 삭제됩니다` : '곧 삭제됩니다', sx - 14, y - 156, 11, '#ff8a8a', '#140d2cd0');
+}
+// 남은 시간 "3시간 5분" / "59분" / 1분 미만은 "1분"
+function leftText(ms) {
+  const m = Math.max(1, Math.ceil(ms / 60000)), h = Math.floor(m / 60);
+  return h ? `${h}시간 ${m % 60}분` : `${m}분`;
+}
+// 트리오 머신: 출시 전이라 검정 실루엣만 (눌러도 반응 없음)
+const TRIO_AT = { x: 300, y: FUSE.y, k: 0.6 };
+let trioShadowSprite = null;
+function drawTrioShadow(t) {
+  const b = BUILD_ART.triomachine, { x, y, k } = TRIO_AT;
+  if (!trioShadowSprite) trioShadowSprite = silhouette(buildingSprite('triomachine'), '#05030c');
+  shadow(ctx, x, y + 2, b.box[2] * k * 0.42, 0.7);
+  glow(ctx, x, y - 50, 95, '#48ffd2', 0.16);
+  ctx.globalAlpha = 0.92; ctx.drawImage(trioShadowSprite, x + b.box[0] * k, y + b.box[1] * k, b.box[2] * k, b.box[3] * k); ctx.globalAlpha = 1;
+  const left = UPDATE_AT - Date.now();
+  if (left > 0) { label('8시 50분까지', x, y - 62, 10, '#9ff5ff', '#140d2cd0'); label(`${leftText(left)} 뒤에 출시됩니다`, x, y - 46, 10, '#9ff5ff', '#140d2cd0'); }
+  else label('곧 출시됩니다', x, y - 54, 11, '#9ff5ff', '#140d2cd0');
+  label('트리오 머신 ???', x, y + 18, 12, '#9a92b8', '#140d2ce6');
 }
 // 맵 위 럭키블럭 (관리자 스폰)
 function drawGift(g, t) {
