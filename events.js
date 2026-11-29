@@ -58,7 +58,7 @@ function newPass(id, i) {
   if (id === 'fire') q.hit = new Set();
   else if (id === 'storm') { q.hit = new Set(); q.bolts = []; q.x = dir > 0 ? -110 : WORLD.w + 110; q.y = zoneTop(i) + 44; }
   else if (id === 'blizzard') { q.hit = new Set(); q.x = dir > 0 ? -90 : WORLD.w + 90; }
-  else if (id === 'santa') { q.hit = new Set(); q.x = dir > 0 ? -100 : WORLD.w + 100; q.y = zoneTop(i) + 62; q.gift = Math.random() < SANTA_GIFT ? 120 + Math.random() * (WORLD.w - 240) : null; }
+  else if (id === 'santa') { q.hit = new Set(); q.x = dir > 0 ? -100 : WORLD.w + 100; q.y = zoneTop(i) + 62; q.drops = santaDrops(); }
   else if (id === 'triobeam') { q.hit = new Set(); q.x = dir > 0 ? -80 : WORLD.w + 80; q.y = zoneTop(i) + 58; }
   else if (id === 'blackhole') { q.x = 130 + Math.random() * (WORLD.w - 260); q.y = zoneTop(i) + 170 + Math.random() * 300; q.t = 0; q.next = 1; q.pull = null; q.targets = pickTargets(i, 'hole', 4); }
   else if (id === 'rainbow') { q.targets = pickTargets(i, 'rainbow', 3); q.trail = []; q.booms = []; q.wait = 0; meteorFrom(q); }
@@ -209,8 +209,9 @@ function stepTrio(q, dt) {
 const TRIO_COLORS = ['#3fd8c8', '#ff6fae', '#ffd23f'];
 const holeSize = q => (q.t < HOLE_T.open ? q.t / HOLE_T.open : q.t > HOLE_T.close ? Math.max(0, 1 - (q.t - HOLE_T.close) / (HOLE_T.end - HOLE_T.close)) : 1);
 
-// 산타 썰매: 지형 위쪽을 날며 눈가루를 뿌림 -> 크리스마스 특성. 가끔 선물(Celestial/트리오 럭키블럭)을 하나 떨어뜨림 (2분 안에 닿으면 주움)
-const SANTA_GIFT = 0.35;
+// 산타 썰매: 지형 위쪽을 날며 눈가루를 뿌림 -> 크리스마스 특성. 플레이어가 있는 지형이면 산타 럭키블럭 4~5개를 떨어뜨림 (2분 안에 닿으면 주움)
+// 지나갈 때마다 산타 럭키블럭 4~5개를 길을 따라 떨어뜨림 (x 위치 목록)
+const santaDrops = () => { const n = 4 + Math.floor(Math.random() * 2), out = []; for (let k = 0; k < n; k++) out.push(80 + (WORLD.w - 160) * (k + 0.2 + Math.random() * 0.6) / n); return out; };
 function stepSanta(q, dt) {
   const x0 = q.x;
   q.x += q.dir * 125 * dt;
@@ -220,12 +221,11 @@ function stepSanta(q, dt) {
     burst(it.x, it.y - 8, '#ffffff', 8); burst(it.x, it.y - 8, '#ff4a5a', 5);
     rollTrait(it, 'xmas');
   }
-  if (q.gift != null && ((q.dir > 0 && q.x >= q.gift) || (q.dir < 0 && q.x <= q.gift))) {
-    const key = Math.random() < 0.5 ? 'celestial' : 'trio', y = zoneTop(q.zone) + 180 + Math.random() * 300;
-    R.gifts.push({ key, x: q.gift, y, fall: 0.9, born: R.time, life: 120, santa: true });
-    if (zoneAt(R.player.y) === q.zone) { toast('산타가 선물을 떨어뜨렸어요! 2분 안에 닿으면 주워요'); sfx('trait'); }
-    q.gift = null;
+  if (zoneAt(R.player.y) === q.zone) for (const gx of q.drops.filter(gx => (q.dir > 0 ? q.x >= gx : q.x <= gx))) {
+    R.gifts.push({ key: 'santa', x: gx, y: zoneTop(q.zone) + 160 + Math.random() * 320, fall: 0.9, born: R.time, life: 120, santa: true });
+    if (!q.said) { q.said = true; toast('산타가 산타 럭키블럭을 떨어뜨려요! 2분 안에 닿으면 주워요'); sfx('trait'); }
   }
+  q.drops = q.drops.filter(gx => !(q.dir > 0 ? q.x >= gx : q.x <= gx));
   if (q.x < -140 || q.x > WORLD.w + 140) q.done = true;
 }
 const PASS_STEP = { fire: stepFire, ufo: stepUfo, storm: stepStorm, rainbow: stepRainbow, blizzard: stepBlizzard, blackhole: stepHole, triobeam: stepTrio, santa: stepSanta };
@@ -466,6 +466,7 @@ const ICON_ART = {
   block: p => luckyBlockArt(p),
   trioblock: p => trioBlockArt(p),
   adminblock: p => adminBlockArt(p),
+  santablock: p => santaBlockArt(p),
   triobeam(p) {
     glow(p.c, 0, 8, 34, '#48ffd2', 0.45);
     TRIO_COLORS.forEach((col, k) => p.poly([-16 + k * 16 - 3, -4, -16 + k * 16 + 3, -4, -16 + k * 16 + 7, 34, -16 + k * 16 - 7, 34], col + 'cc', 0));

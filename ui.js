@@ -209,6 +209,7 @@ function oddsList(mats, luck) {
 // 결과표에서 이 캐릭터가 나올 확률
 const chanceOf = (list, id) => { const e = list.find(q => q[0] === id); return e ? pct(e[1] / list.reduce((a, q) => a + q[1], 0) * 100) : '-'; };
 function whereText(d) {
+  if (d.zone === VZ) return `산타 마을에서 훔치기 (${pct(spawnChance(d))}) · 관리자가 열었을 때 우리 위 포탈로`;
   if (d.zone >= 0) return `${d.zone + 1}. ${ZONES[d.zone].name}에서 훔치기 (${pct(spawnChance(d))})`;
   if (d.kind === 'lucky') { const b = LUCKY_BLOCKS[blockOfItem(d.id)]; return b ? `${b.name}에서 (${chanceOf(b.drops, d.id)})` : '럭키블럭에서'; }
   if (d.kind === 'trio') return `트리오 머신에서 (${trioMatsText(d.id)})`;
@@ -276,6 +277,12 @@ function zoneRows() {
   return [el('h3', '', '신규 지형'), d];
 }
 // 트리오 머신 관리자 칸: 트리오 피닉스 / 녹차 트리오 5분 한정 열기
+// 산타 마을 열기(30일) / 닫기
+function villageRows() {
+  const open = villageOpen(), d = el('div', 'lv-trio');
+  d.append(btn(open ? '산타 마을 닫기' : '산타 마을 열기 (모두에게)', async () => { const e = await NET.setEvent('village', open ? 0 : 43200); toast(e || (open ? '산타 마을을 닫았어요' : '산타 마을 열림! 모두의 우리 위에 포탈이 생겼어요')); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel(); }, false, open ? 'on wide' : 'go wide holy-btn'), el('small', '', open ? '열려 있어요. 닫으면 포탈이 사라지고 마을에 있던 사람은 기지로 돌아와요 (훔친 캐릭터는 남아요)' : '우리 위에 포탈이 생기고 산타 마을(캐릭터 10종, 비밀 3)에서 훔칠 수 있어요'));
+  return [el('h3', '', '산타 마을 (크리스마스)'), d];
+}
 let trioArm = false, holyArm = false;
 function trioAdminRows() {
   const out = [el('h3', '', '트리오 머신')], rel = trioReleased(), top = el('div', 'lv-trio');
@@ -502,7 +509,7 @@ const BUILD = {
       btn(R.snap ? '스냅 진행 중...' : '스냅2 · 포위 스냅 (모두에게)', () => sendSnapUI(2), !!R.snap, 'snap2 wide'), el('small', '', '괴물들이 플레이어를 둘러싸고 하늘에서 대장장이가 망치를 찍어요. 이벤트 6개 전부 5분'));
     const fuse = el('div', 'lv-spawn lv-fuse');
     fuse.append(btn('퓨즈 스킵 (진행 중인 사람 모두)', async () => { const e = await NET.sendSkipFuse(); toast(e || '퓨즈 스킵! 퓨즈 중인 사람들은 바로 획득할 수 있어요'); sfx(e ? 'bad' : 'win'); }, false, 'go wide'), el('small', '', '누른 순간 퓨즈 중인 접속자 모두 바로 획득. 다음 퓨즈는 다시 1시간 30분'));
-    out.push(...zoneRows(), ...trioAdminRows(), el('h3', '', '라이브 스폰'), spawn, ...blockSpawnRows(), el('h3', '', '퓨즈'), fuse, el('h3', '', '스냅'), snap, el('h3', '', '이벤트'), el('p', 'muted', '시간을 누르면 모든 플레이어에게 바로 켜져요.'));
+    out.push(...zoneRows(), ...villageRows(), ...trioAdminRows(), el('h3', '', '라이브 스폰'), spawn, ...blockSpawnRows(), el('h3', '', '퓨즈'), fuse, el('h3', '', '스냅'), snap, el('h3', '', '이벤트'), el('p', 'muted', '시간을 누르면 모든 플레이어에게 바로 켜져요.'));
     for (const id of LIVE_IDS.filter(k => EVENTS[k])) {
       const on = LIVE.events[id] > NET.now(), d = el('div', 'lv-ev' + (on ? ' on' : '')), ic = el('img'), info = el('div', '', LIVE_NAMES[id]), st = el('small', '', '');
       ic.src = iconURL(id); ic.alt = ''; st.id = 'lv-' + id; info.append(st);
@@ -523,6 +530,7 @@ const BUILD = {
     out.splice(1, 0, btn('스폰 지우기 (모두에게서)', async () => { const e = await NET.sendSpawn('!clear'); toast(e || '스폰한 캐릭터와 럭키블럭을 모두에게서 지웠어요'); sfx(e ? 'bad' : 'drop'); }, false, 'sell wide spawn-clear'), el('small', 'muted', '이미 누가 가져간 것은 지워지지 않아요'));
     out.push(el('h3', '', '럭키블럭'), ...blockSpawnRows());
     ZONES.forEach((z, i) => group(`${i + 1}. ${z.name}`, ITEMS.filter(d => d.zone === i)));
+    group('산타 마을 (크리스마스)', ITEMS.filter(d => d.zone === VZ));
     for (const [kind, title] of [['trio', '트리오 머신'], ['holy', '홀리 퓨즈'], ['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터']]) group(title, ITEMS.filter(d => d.kind === kind));
     for (const b of Object.values(LUCKY_BLOCKS)) group(b.name, b.drops.map(e => ITEM_BY_ID[e[0]]));
     return out;
@@ -729,6 +737,7 @@ const BUILD = {
       for (const d of ITEMS) if (d.zone === i) g.append(card({ id: d.id }, [`등장 ${pct(spawnChance(d))}`, S.dex[d.id] ? `${S.dex[d.id]}번 훔침` : '미수집'], { hide: !S.dex[d.id], button: tap(d) }));
       out.push(el('h3', '', `${i + 1}. ${z.name}`), g);
     });
+    { const g = el('div', 'grid'); for (const d of ITEMS) if (d.zone === VZ) g.append(card({ id: d.id }, [`등장 ${pct(spawnChance(d))}`, S.dex[d.id] ? `${S.dex[d.id]}번 훔침` : '미수집'], { hide: !S.dex[d.id], button: tap(d) })); out.push(el('h3', '', '산타 마을 (크리스마스)'), g); }
     const line = d => d.kind === 'trio' ? '트리오 머신' : d.kind === 'holy' ? (d.rarity === 'secret' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(HOLY_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(HOLY_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(HOLY_TABLE[d.rarity], d.id)}`) : d.kind === 'lucky' ? `럭블 ${chanceOf((LUCKY_BLOCKS[blockOfItem(d.id)] || { drops: [] }).drops, d.id)}` : d.kind === 'royal' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(FUSE_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(FUSE_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(FUSE_TABLE[d.rarity], d.id)}`;
     for (const [kind, title] of [['trio', '트리오 머신'], ['holy', '홀리 퓨즈'], ['fuse', '로얄 퓨즈: 일반~영웅 재료'], ['royal', '로얄 퓨즈: 비밀 재료'], ...Object.entries(LUCKY_BLOCKS).map(([k, b]) => ['@' + k, b.name])]) {
       const g = el('div', 'grid');

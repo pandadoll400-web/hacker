@@ -230,3 +230,5 @@ function drawAmbient(c, i, t) {
     c.globalAlpha = 1;
   }
 }
+
+GROUND.village = (c, p, rnd, w, h) => villageGround(c, p, rnd, w, h);

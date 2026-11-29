@@ -192,3 +192,61 @@ function holyLuckArt(p) {
 }
 Object.assign(ITEM_ART, HOLY_ART);
 Object.assign(ITEM_MOTION, { h_ginger: 'hop', h_pine: 'wobble', h_bell: 'wobble', h_cane: 'wobble', h_mitten: 'hop', h_flake: 'spin', h_ornament: 'hover', h_gift: 'hop', h_snowman: 'breathe', h_reindeer: 'hop', h_sled: 'hover', h_tree: 'breathe', hs_wreath: 'spin', hs_star: 'hover', hs_angel: 'hover', hs_santa: 'hover' });
+
+// ---------- 산타 럭키블럭: 선물 포장 블럭 + 날개, 전용 캐릭터 5종 ----------
+function santaBlockArt(p) {
+  glow(p.c, 0, 2, 42, '#ff5a6a', 0.35);
+  for (const s of [-1, 1]) p.move(s * 18, 0, () => {
+    p.path(q => { q.moveTo(0, 8); q.quadraticCurveTo(s * 8, -20, s * 28, -24); q.quadraticCurveTo(s * 25, -16, s * 30, -13); q.quadraticCurveTo(s * 24, -7, s * 28, -3); q.quadraticCurveTo(s * 22, 2, s * 25, 7); q.quadraticCurveTo(s * 13, 10, 0, 12); q.closePath(); }, '#f4f6ff', 2.4, [s < 0 ? -30 : 0, -24, 30, 36]);
+    p.line([s * 4, 3, s * 22, -16], '#b8c4ee', 1.6); p.line([s * 4, 8, s * 22, -4], '#b8c4ee', 1.6);
+  });
+  p.rect(-20, -16, 40, 38, '#d42a3c', 7, 2.6);
+  p.rect(-4, -16, 8, 38, '#2f9a58', 0, 2); p.rect(-20, -1, 40, 8, '#2f9a58', 0, 2);
+  p.path(q => { q.moveTo(0, -16); q.bezierCurveTo(-20, -34, -18, -10, 0, -16); q.moveTo(0, -16); q.bezierCurveTo(20, -34, 18, -10, 0, -16); }, '#ffd23f', 2.2, [-20, -34, 40, 24]);
+  p.circ(0, -16, 4, '#f0a020', 1.6);
+  p.c.save(); p.c.font = '900 17px "Arial Black", Arial, sans-serif'; p.c.textAlign = 'center'; p.c.textBaseline = 'middle'; p.c.lineJoin = 'round'; p.c.lineWidth = 4; p.c.strokeStyle = '#3a1c08'; p.c.strokeText('?', -11, 12); p.c.fillStyle = '#ffd23f'; p.c.fillText('?', -11, 12); p.c.restore();
+  p.oval(0, -20, 18, 4, '#ffffff', 0); p.gloss(-12, -10, 4, 2);
+  star(p.c, 27, -24, 4.4, '#ffffff'); star(p.c, -28, 20, 3.4, '#ffd0d8'); star(p.c, 22, 24, 3, '#dff4ff');
+}
+const SANTA_BLOCK_ART = {
+  sb_cookie(p) {   // 쿠키 상자: 파란 틴 상자 + 쿠키
+    p.oval(0, 14, 24, 9, '#2a5ab8', 2.4); p.rect(-24, -4, 48, 18, '#3a6ad8', 3, 2.4); p.oval(0, -4, 24, 9, '#5a8af0', 2.4);
+    for (const [x, y] of [[-10, -8], [4, -10], [12, -4]]) { p.circ(x, y, 7, '#e0a050', 2); for (const k of [0, 1, 2]) p.circ(x - 2 + k * 2, y - 1 + (k % 2) * 3, 1.2, '#5a3018', 0); }
+    p.flat(q => q.rect(-24, 4, 48, 3), '#ffffff99');
+    p.eyes(0, 6, 7, 2.4); p.smile(0, 11, 3); p.blush(0, 11, 12, 2);
+  },
+  sb_elf(p) {      // 꼬마 요정: 초록 모자 + 뾰족 귀
+    p.oval(0, 20, 14, 12, '#2f9a58', 2.4); p.rect(-14, 16, 28, 4, '#ffd23f', 1, 1.4);
+    for (const s of [-1, 1]) p.poly([s * 12, -6, s * 24, -12, s * 14, 2], '#ffd8c0', 2);
+    p.circ(0, -2, 14, '#ffd8c0', 2.4);
+    p.path(q => { q.moveTo(-15, -8); q.quadraticCurveTo(-4, -40, 18, -34); q.lineTo(15, -8); q.closePath(); }, '#2f9a58', 2.4, [-15, -40, 33, 32]);
+    p.rect(-16, -12, 32, 6, '#e8283a', 3, 1.8); p.circ(19, -34, 4, '#ffd23f', 1.6);
+    p.eyes(0, -1, 5, 2.4); p.smile(0, 5, 3); p.blush(0, 5, 9, 2);
+  },
+  sb_stocking(p) { // 선물 양말: 빨간 양말에서 선물이 빼꼼
+    p.rect(-6, -30, 12, 12, '#2f9ad8', 2, 2); p.line([0, -30, 0, -18], '#ffd23f', 2); p.rect(4, -26, 10, 9, '#ffd23f', 2, 1.8);
+    p.path(q => { q.moveTo(-12, -16); q.lineTo(12, -16); q.lineTo(12, 10); q.quadraticCurveTo(28, 10, 26, 22); q.quadraticCurveTo(24, 32, 4, 30); q.quadraticCurveTo(-12, 30, -12, 14); q.closePath(); }, '#d42a3c', 2.6, [-12, -16, 40, 48]);
+    p.rect(-15, -20, 30, 10, '#ffffff', 4, 2.2);
+    for (const [x, y] of [[-4, 4], [6, 16], [-6, 20]]) star(p.c, x, y, 3, '#ffffff');
+    p.eyes(0, -2, 5, 2.2); p.smile(0, 3, 2.6);
+  },
+  sb_bear(p) {     // 눈꽃 곰: 하얀 곰 + 목도리 + 눈꽃
+    for (const s of [-1, 1]) p.circ(s * 14, -20, 7, '#f4f8ff', 2.2);
+    p.oval(0, 16, 20, 16, '#f4f8ff', 2.4); p.circ(0, -6, 17, '#f4f8ff', 2.6);
+    p.rect(-16, 6, 32, 7, '#2f9ad8', 3, 2); p.rect(6, 8, 7, 14, '#2f9ad8', 2, 1.8);
+    p.oval(0, 0, 7, 5, '#ffffff', 1.4); p.circ(0, -2, 2.4, INK, 0);
+    p.eyes(0, -10, 6, 2.4); p.blush(0, -3, 11, 2.2);
+    flakeArt(p.c, 20, -26, 6, '#9ff0ff', 2); flakeArt(p.c, -24, 4, 4, '#9ff0ff', 1.6);
+  },
+  sb_goldsled(p) { // 황금 썰매: 금빛 썰매 + 선물 더미 (최고 1%)
+    glow(p.c, 0, 0, 44, '#ffe14a', 0.55);
+    p.line([-32, 24, 26, 24, 34, 14, 30, 8], '#fff6c0', 4);
+    p.path(q => { q.moveTo(-30, 16); q.lineTo(24, 16); q.quadraticCurveTo(32, -4, 22, -8); q.lineTo(-22, -8); q.quadraticCurveTo(-34, -10, -30, 16); q.closePath(); }, '#ffcf33', 2.6, [-34, -10, 66, 26]);
+    p.rect(-24, -12, 44, 6, '#f0a020', 3, 2);
+    for (const [x, y, w, col] of [[-16, -28, 14, '#d42a3c'], [0, -24, 12, '#2f9a58'], [10, -32, 12, '#2f9ad8']]) { p.rect(x, y, w, w, col, 2, 1.8); p.line([x + w / 2, y, x + w / 2, y + w], '#ffd23f', 1.8); }
+    p.eyes(-2, 2, 7, 2.6); p.grin(-2, 8, 4);
+    star(p.c, -32, -24, 4.6, '#ffffff'); star(p.c, 32, -18, 4, '#fff6c0'); star(p.c, 30, 20, 3, '#ffffff');
+  },
+};
+Object.assign(ITEM_ART, SANTA_BLOCK_ART);
+Object.assign(ITEM_MOTION, { sb_cookie: 'hop', sb_elf: 'hop', sb_stocking: 'wobble', sb_bear: 'breathe', sb_goldsled: 'hover' });

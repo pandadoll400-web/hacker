@@ -32,7 +32,8 @@ function label(text, x, y, size, color, back) {
 function render(dt = 0.016) {
   const p = R.player, t = R.time;
   ctx.imageSmoothingQuality = 'high';
-  const target = clamp((R.snap ? (R.snap.kind === 2 ? R.snap.y : R.snap.y - 60) : p.y) - view.h * (!R.snap && p.y >= WORLD.baseTop ? 0.44 : 0.54), worldTop() - 80, Math.max(worldTop() - 80, WORLD.h + BASE_PAD - view.h));
+  const vil = !R.snap && zoneAt(p.y) === VZ;
+  const target = vil ? clamp(p.y - view.h * 0.54, VILLAGE_TOP - 60, Math.max(VILLAGE_TOP - 60, VILLAGE_TOP + WORLD.zoneH + 60 - view.h)) : clamp((R.snap ? (R.snap.kind === 2 ? R.snap.y : R.snap.y - 60) : p.y) - view.h * (!R.snap && p.y >= WORLD.baseTop ? 0.44 : 0.54), worldTop() - 80, Math.max(worldTop() - 80, WORLD.h + BASE_PAD - view.h));
   R.camY = R.camY === null || Math.abs(target - R.camY) > 900 ? target : R.camY + (target - R.camY) * (1 - Math.exp(-dt * 9));
   const camY = view.camY = R.camY, k = view.dpr * view.scale, vis = (y, m = 90) => y > camY - m && y < camY + view.h + m;
   ctx.setTransform(k, 0, 0, k, 0, 0);
@@ -54,12 +55,16 @@ function render(dt = 0.016) {
     if (z.terrain === 'sand') for (const f of FEATURES[i]) { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(Math.floor(t * 6) * 0.6); ctx.lineWidth = 4; ctx.strokeStyle = '#5a351288'; ctx.beginPath(); ctx.arc(0, 0, f.r * 0.55, 0, 4.2); ctx.stroke(); ctx.restore(); }
   });
   ZONES.forEach((z, i) => { if (vis(zoneBottom(i))) drawBorder(z, i, t); });
+  if (zoneBottom(VZ) > camY - 40 && zoneTop(VZ) < camY + view.h + 40) { ctx.drawImage(ground(VZ), 0, zoneTop(VZ), WORLD.w, WORLD.zoneH + EDGE); label('산타 마을', WORLD.w / 2, VILLAGE_TOP + 26, 16, '#ffffff', '#b81e30e6'); }
   ctx.lineJoin = ctx.lineCap = 'round';
 
   // y좌표 순서로 그려 앞뒤가 자연스럽게 겹침
   const list = [];
   for (const it of R.items) if (it !== p.carry && vis(it.y, 150)) list.push([it.y + 20, () => drawGroundItem(it, t)]);
   ZONES.forEach((z, i) => { const b = bedOf(i); if (vis(b.y, 150)) list.push([b.y - 30, () => drawBedCached(b, i, R.owners[i].state === 'sleep')]); });
+  { const b = bedOf(VZ), vo = R.owners[VZ]; if (vo && vis(b.y, 150)) list.push([b.y - 30, () => drawBedCached(b, VZ, vo.state === 'sleep')]); if (vo && vis(vo.y, 150)) list.push([vo.state === 'sleep' ? vo.y + 10 : vo.y + 30, () => drawOwner(vo, t)]); }
+  if (villageOpen() && vis(BASE_PORTAL.y, 120)) list.push([BASE_PORTAL.y, () => drawPortal(ctx, BASE_PORTAL.x, BASE_PORTAL.y, t, '산타 마을')]);
+  if (vis(VILLAGE_PORTAL.y, 120)) list.push([VILLAGE_PORTAL.y, () => drawPortal(ctx, VILLAGE_PORTAL.x, VILLAGE_PORTAL.y, t, '기지로')]);
   for (const o of R.owners) if (vis(o.y, 150)) list.push([o.state === 'sleep' ? o.y + 10 : o.y + 30, () => drawOwner(o, t)]);
   ZONES.forEach((z, i) => { if (z.terrain === 'trees') FEATURES[i].forEach((f, n) => { if (vis(f.y, 170)) list.push([f.y + f.r * 0.5, () => drawTree(f, n, t)]); }); });
   if (vis(SHOP.y, 180)) list.push([SHOP.y, () => drawShop(t)], [FUSE.y, () => { if (fuseVisible()) drawFuse(t); else drawHolyShadow(); }], [TRIO_AT.y, () => drawTrioShadow(t)]);

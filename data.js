@@ -32,6 +32,12 @@ const ZONE_KEY = 'abuse_zone8';
 // 숨겨진 9번째 지형: 버그 우주가 생긴 뒤 관리자가 [천상 서버 생성!]을 누르면 영구 생성
 const NEW_ZONE2 = { name: '천상 서버', terrain: 'heaven', color: '#f4eaff', owner: { name: '최종 관리자 천사', ai: 'dash', req: 225 } };
 const ZONE_KEY2 = 'abuse_zone9';
+// 산타 마을 (크리스마스): 세로 지형 목록 밖, 기지 아래 별도 영역. 우리 위 포탈로만 감. 관리자가 열고 닫음 (live/events/village)
+// 지형 번호 VZ(-2): ZONES[VZ], FEATURES[VZ], R.owners[VZ]처럼 음수 키로 붙여서 기존 지형 함수를 그대로 씀 (배열 길이/반복에는 안 잡힘)
+const VZ = -2;
+const VILLAGE = { name: '산타 마을', terrain: 'village', color: '#e8f4ff', owner: { name: '잠꾸러기 산타', ai: 'walk', req: 20 } };
+ZONES[VZ] = VILLAGE;
+const VILLAGE_TOP = WORLD.h + 400;
 try {
   const z9 = localStorage.getItem(ZONE_KEY2);
   if (localStorage.getItem(ZONE_KEY) || z9) ZONES.push(NEW_ZONE);
@@ -176,6 +182,12 @@ const ITEMS = [
   { id: 'tb_dice',    zone: -1, kind: 'lucky', rarity: 'epic',   chance: 0, name: '트리플 주사위', income: 18000 },
   { id: 'tb_light',   zone: -1, kind: 'lucky', rarity: 'epic',   chance: 0, name: '신호등 삼형제', income: 45000 },
   { id: 'tb_phoenix', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '트리오 피닉스', income: 160000 },
+  // 산타 럭키블럭에서만 나옴 (상점, 관리자 스폰, 산타 썰매 이벤트)
+  { id: 'sb_cookie',   zone: -1, kind: 'lucky', rarity: 'rare',   chance: 0, name: '쿠키 상자', income: 4000 },
+  { id: 'sb_elf',      zone: -1, kind: 'lucky', rarity: 'rare',   chance: 0, name: '꼬마 요정', income: 8000 },
+  { id: 'sb_stocking', zone: -1, kind: 'lucky', rarity: 'epic',   chance: 0, name: '선물 양말', income: 20000 },
+  { id: 'sb_bear',     zone: -1, kind: 'lucky', rarity: 'epic',   chance: 0, name: '눈꽃 곰',   income: 50000 },
+  { id: 'sb_goldsled', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '황금 썰매', income: 170000 },
   // 어드민 럭키블럭에서만 나옴 (관리자 스폰 전용, 상점에 없음)
   { id: 'ad_cursor', zone: -1, kind: 'lucky', rarity: 'rare',   chance: 0, name: '클릭 커서',   income: 10000 },
   { id: 'ad_key',    zone: -1, kind: 'lucky', rarity: 'rare',   chance: 0, name: '마스터 키',   income: 25000 },
@@ -190,6 +202,17 @@ const ITEMS = [
   { id: 'studytrio', zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '공부 트리오', income: 200000 },
   { id: 'planettrio',zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '행성 트리오', income: 380000 },
   { id: 'bestbro',   zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '베스트 브로', income: 350000 },
+  // 산타 마을에서 훔침 (zone: VZ)
+  { id: 'v_snowball', zone: VZ, rarity: 'common', chance: 26, name: '눈덩이', income: 3000 },
+  { id: 'v_candle', zone: VZ, rarity: 'common', chance: 22, name: '촛불', income: 3200 },
+  { id: 'v_cocoa', zone: VZ, rarity: 'common', chance: 18, name: '코코아 머그', income: 3500 },
+  { id: 'v_penguin', zone: VZ, rarity: 'uncommon', chance: 13, name: '목도리 펭귄', income: 5000 },
+  { id: 'v_wreathcat', zone: VZ, rarity: 'uncommon', chance: 9, name: '리스 고양이', income: 6000 },
+  { id: 'v_fawn', zone: VZ, rarity: 'rare', chance: 6, name: '아기 순록', income: 15000 },
+  { id: 'v_soldier', zone: VZ, rarity: 'epic', chance: 4, name: '장난감 병정', income: 40000 },
+  { id: 'v_aurora', zone: VZ, rarity: 'secret', chance: 1.2, name: '오로라 고래', income: 120000 },
+  { id: 'v_santabot', zone: VZ, rarity: 'secret', chance: 0.5, name: '산타 로봇', income: 160000 },
+  { id: 'v_northstar', zone: VZ, rarity: 'secret', chance: 0.3, name: '북극성 요정', income: 200000 },
   // 홀리 퓨즈(크리스마스)에서 나옴. 일반~영웅 재료 결과 12 + 비밀 결과 4 (확률은 아래 HOLY_TABLE)
   { id: 'h_ginger', zone: -1, kind: 'holy', rarity: 'common', chance: 0, name: '진저쿠키', income: 60 },
   { id: 'h_pine', zone: -1, kind: 'holy', rarity: 'common', chance: 0, name: '솔방울', income: 150 },
@@ -330,6 +353,12 @@ const LUCKY_BLOCKS = {
   trio: {
     name: '트리오 럭키블럭', title: 'Trio Lucky Blocks', icon: 'trioblock',
     drops: [['tb_jelly', 40], ['tb_dango', 30], ['tb_dice', 20.5], ['tb_light', 8.7], ['tb_phoenix', 0.8]],
+    packs: [{ n: 1, cost: 250000 }, { n: 3, cost: 699000, was: 750000 }, { n: 10, cost: 2200000, was: 2500000 }],
+  },
+  // 크리스마스: 산타 썰매 이벤트 때 4~5개씩 떨어짐
+  santa: {
+    name: '산타 럭키블럭', title: 'Santa Lucky Blocks', icon: 'santablock',
+    drops: [['sb_cookie', 40], ['sb_elf', 30], ['sb_stocking', 20.5], ['sb_bear', 8.5], ['sb_goldsled', 1]],
     packs: [{ n: 1, cost: 250000 }, { n: 3, cost: 699000, was: 750000 }, { n: 10, cost: 2200000, was: 2500000 }],
   },
   // admin: 상점에 없음. weqwxe3 관리자 패널의 라이브 스폰으로만 얻음

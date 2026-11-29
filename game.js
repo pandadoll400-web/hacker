@@ -18,9 +18,9 @@ const fuseName = () => (fuseKind() === 'holy' ? '홀리 퓨즈' : '로얄 퓨즈
 const buildingOn = k => (k === 'fuse' ? fuseVisible() : k === 'trio' ? trioOpen() : true);
 const liveBuildings = () => Object.keys(BUILDINGS).filter(buildingOn);
 const SPAWN = { x: 300, y: WORLD.baseTop + 180 };
-const zoneTop = i => WORLD.baseTop - WORLD.zoneH * (i + 1);
-const zoneBottom = i => WORLD.baseTop - WORLD.zoneH * i;
-const zoneAt = y => (y >= WORLD.baseTop ? -1 : Math.min(ZONES.length - 1, Math.floor((WORLD.baseTop - y) / WORLD.zoneH)));
+const zoneTop = i => (i === VZ ? VILLAGE_TOP : WORLD.baseTop - WORLD.zoneH * (i + 1));
+const zoneBottom = i => (i === VZ ? VILLAGE_TOP + WORLD.zoneH : WORLD.baseTop - WORLD.zoneH * i);
+const zoneAt = y => (y >= VILLAGE_TOP ? VZ : y >= WORLD.baseTop ? -1 : Math.min(ZONES.length - 1, Math.floor((WORLD.baseTop - y) / WORLD.zoneH)));
 const bedOf = i => ({ x: WORLD.w / 2, y: zoneTop(i) + 220 });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -54,6 +54,7 @@ function makeFeatures(z, i) {
   return out;
 }
 const FEATURES = ZONES.map(makeFeatures);
+FEATURES[VZ] = makeFeatures(VILLAGE, VZ);
 // 맨 위 지형의 위쪽 끝 (숨겨진 지형이 생성되면 y가 음수까지 올라감)
 const worldTop = () => zoneTop(ZONES.length - 1);
 
@@ -74,7 +75,10 @@ function resetRuntime() {
   R.tiles.clear();
   R.player = { ...SPAWN, vx: 0, vy: 0, carry: null, block: null, stun: 0, inv: 0, scared: false, dir: 'down', face: 1, moving: false, walk: 0 };
   R.owners = ZONES.map((z, i) => ({ zone: i, ...bedOf(i), state: 'sleep', timer: 0, cycle: 0, face: 1 }));
+  R.owners[VZ] = { zone: VZ, ...bedOf(VZ), state: 'sleep', timer: 0, cycle: 0, face: 1 };
   ZONES.forEach((_, i) => refill(i, 0));
+  refill(VZ, 0);
+  R.portalCd = 0;
   for (const f of S.field || []) spawnPinned(f, 0);
 }
 
@@ -163,7 +167,7 @@ function liveSpawn(id) {
   if (id === '!clear') return clearLiveSpawns();
   if (typeof id === 'string' && id[0] === '@') { const [key, n] = id.slice(1).split(':'); return spawnBlocks(key, Number(n) || 1); }
   if (!Object.hasOwn(ITEM_BY_ID, id) || !R.player) return null;
-  const it = spawnItem(Math.max(0, zoneAt(R.player.y)), id, 0.9, true);
+  const pz = zoneAt(R.player.y), it = spawnItem(pz === VZ ? VZ : Math.max(0, pz), id, 0.9, true);
   it.life = 120; it.live = true;
   burst(it.x, it.y - 80, '#ffe14a', 24); burst(it.x, it.y - 80, rarOf(it).color, 18);
   feed(`Forge가 ${josa(defOf(it).name)} 스폰했다!`); toast(`라이브 스폰! ${iga(defOf(it).name)} ${ZONES[it.zone].name}에 떨어졌어요`); sfx('trait');
@@ -246,6 +250,27 @@ function openHoly(announce) {
   toast(S.fuse && !S.fuse.holy ? '홀리 퓨즈 공개! 돌리던 로얄 퓨즈 결과를 받으면 홀리 퓨즈를 쓸 수 있어요' : '홀리 퓨즈 공개! 트리오 머신 옆에서 돌려 보세요');
   burst(FUSE.x, FUSE.y - 60, '#ff5a6a', 30); burst(FUSE.x, FUSE.y - 60, '#7dff9a', 24);
   return true;
+}
+// ---------- 산타 마을 포탈 ----------
+const villageOpen = () => eventOn('village');
+const BASE_PORTAL = { x: 476, y: WORLD.baseTop + 196 };
+const VILLAGE_PORTAL = { x: WORLD.w / 2, y: VILLAGE_TOP + WORLD.zoneH - 70 };
+const inVillage = () => !!R.player && zoneAt(R.player.y) === VZ;
+function goVillage(into) {
+  const p = R.player;
+  if (into) { p.x = VILLAGE_PORTAL.x; p.y = VILLAGE_PORTAL.y - 90; } else { p.x = BASE_PORTAL.x - 70; p.y = BASE_PORTAL.y + 40; }
+  p.vx = p.vy = 0; R.portalCd = 1; R.camY = null;
+  burst(p.x, p.y, '#ff5a6a', 24); burst(p.x, p.y, '#7dff9a', 18); sfx('trait');
+  if (into) toast('산타 마을! 캐릭터를 훔쳐서 아래 포탈로 돌아가세요'); else if (!villageOpen()) toast('산타 마을이 닫혔어요. 기지로 돌아왔어요');
+}
+function updatePortals(dt) {
+  if (!R.player || R.snap) return;
+  R.portalCd = Math.max(0, (R.portalCd || 0) - dt);
+  const p = R.player;
+  if (inVillage()) {
+    if (!villageOpen()) { goVillage(false); return; }
+    if (!R.portalCd && dist(p, VILLAGE_PORTAL) < 40) { goVillage(false); }
+  } else if (villageOpen() && !R.portalCd && dist(p, BASE_PORTAL) < 40) goVillage(true);
 }
 // 숨겨진 지형 생성: 관리자가 [생성!]을 누르면 모두에게 영구로 생김 (한 번만, 되돌릴 수 없음)
 const zoneOpened = () => ZONES.includes(NEW_ZONE);
@@ -347,7 +372,7 @@ function caught(o) {
 function deposit() {
   const p = R.player, it = p.carry, d = defOf(it), r = rarOf(it), first = !S.dex[d.id];
   p.carry = null; removeItem(it); calm(R.owners[it.zone]);
-  const ap = (r.ap + d.zone + (first ? r.first : 0)) * (on('flip') ? 2 : 1);
+  const ap = (r.ap + Math.max(0, d.zone) + (first ? r.first : 0)) * (on('flip') ? 2 : 1);
   if (it.pin) S.field = (S.field || []).filter(f => f.pin !== it.pin);
   S.ap += ap; S.steals++; S.dex[d.id] = (S.dex[d.id] || 0) + 1;
   S.inv.push(cleanItem(it));
@@ -461,7 +486,7 @@ function updateOpening(dt) {
 }
 
 // ---------- 로얄 퓨즈 ----------
-const fuseable = it => defOf(it).zone >= 0;
+const fuseable = it => defOf(it).zone >= 0 || defOf(it).zone === VZ;
 const allSecret = mats => mats.length === BALANCE.fuseSlots && mats.every(it => defOf(it).rarity === 'secret');
 // 재료 하나의 확률 줄. 퓨즈럭이면 FUSE_LUCK_TABLE의 같은 줄
 function fuseRow(it, all4, luck, holy = fuseKind() === 'holy') {
@@ -591,7 +616,8 @@ function update(dt) {
   updateOpening(dt);
   ageItems();
   updatePlayer(dt);
-  if (!R.snap) for (const o of R.owners) updateOwner(o, dt);
+  if (!R.snap) { for (const o of R.owners) updateOwner(o, dt); updateOwner(R.owners[VZ], dt); }
+  updatePortals(dt);
   for (const it of R.items) if (it.fall > 0 && (it.fall -= dt) <= 0) burst(it.x, it.y + 20, '#ffffff', 5);
   updateGifts(dt);
   for (const f of R.floaters) { f.life -= dt; f.y -= 40 * dt; }
@@ -624,7 +650,7 @@ function updatePlayer(dt) {
   p.vx += (ix * sp - p.vx) * k; p.vy += (iy * sp - p.vy) * k;
   if (stuck) p.vx = p.vy = 0;
   p.x = clamp(p.x + p.vx * dt, 22, WORLD.w - 22);
-  p.y = clamp(p.y + p.vy * dt, worldTop() + 40, WORLD.h - 30);
+  p.y = z === VZ ? clamp(p.y + p.vy * dt, VILLAGE_TOP + 40, VILLAGE_TOP + WORLD.zoneH - 30) : clamp(p.y + p.vy * dt, worldTop() + 40, WORLD.h - 30);
   const v = Math.hypot(p.vx, p.vy);
   p.moving = v > 20;
   if (p.moving) {
@@ -657,7 +683,7 @@ function updatePlayer(dt) {
     it.x = p.x; it.y = p.y;
     // 자기 지형 밖으로 나간 순간 빈자리를 바로 채움
     if (!it.left && !it.away && zoneAt(p.y) !== it.zone) { it.left = true; if (!it.rain) refill(it.zone); }
-    if (p.y >= WORLD.baseTop) deposit();
+    if (p.y >= WORLD.baseTop && zoneAt(p.y) !== VZ) deposit();   // 산타 마을(기지 아래)은 기지가 아님
   }
   R.nearest = p.carry ? null : nearestItem();
   R.nearBuild = liveBuildings().find(k => Math.abs(p.x - BUILDINGS[k].x) < 95 && Math.abs(p.y - BUILDINGS[k].y) < 70) || null;
