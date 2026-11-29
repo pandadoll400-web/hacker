@@ -41,6 +41,10 @@ try {
 const TRIO_KEY = 'abuse_trio';
 let trioSaved = false;
 try { trioSaved = !!localStorage.getItem(TRIO_KEY); } catch { /* 저장소 막힘 */ }
+// 홀리 퓨즈 공개 표시 (world/holy). 트리오 출시 뒤 관리자가 [홀리 퓨즈 공개]를 누름
+const HOLY_KEY = 'abuse_holy';
+let holySaved = false;
+try { holySaved = !!localStorage.getItem(HOLY_KEY); } catch { /* 저장소 막힘 */ }
 
 // income: 우리에 장착했을 때 초당 코인
 // chance: 이 지형에서 나올 확률(%). 지형마다 합이 100
@@ -186,6 +190,23 @@ const ITEMS = [
   { id: 'studytrio', zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '공부 트리오', income: 200000 },
   { id: 'planettrio',zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '행성 트리오', income: 380000 },
   { id: 'bestbro',   zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '베스트 브로', income: 350000 },
+  // 홀리 퓨즈(크리스마스)에서 나옴. 일반~영웅 재료 결과 12 + 비밀 결과 4 (확률은 아래 HOLY_TABLE)
+  { id: 'h_ginger', zone: -1, kind: 'holy', rarity: 'common', chance: 0, name: '진저쿠키', income: 60 },
+  { id: 'h_pine', zone: -1, kind: 'holy', rarity: 'common', chance: 0, name: '솔방울', income: 150 },
+  { id: 'h_bell', zone: -1, kind: 'holy', rarity: 'common', chance: 0, name: '금종', income: 500 },
+  { id: 'h_cane', zone: -1, kind: 'holy', rarity: 'uncommon', chance: 0, name: '캔디케인', income: 150 },
+  { id: 'h_mitten', zone: -1, kind: 'holy', rarity: 'uncommon', chance: 0, name: '벙어리장갑', income: 400 },
+  { id: 'h_flake', zone: -1, kind: 'holy', rarity: 'uncommon', chance: 0, name: '눈송이', income: 1200 },
+  { id: 'h_ornament', zone: -1, kind: 'holy', rarity: 'rare', chance: 0, name: '오너먼트 볼', income: 600 },
+  { id: 'h_gift', zone: -1, kind: 'holy', rarity: 'rare', chance: 0, name: '선물상자', income: 1500 },
+  { id: 'h_snowman', zone: -1, kind: 'holy', rarity: 'rare', chance: 0, name: '눈사람', income: 5000 },
+  { id: 'h_reindeer', zone: -1, kind: 'holy', rarity: 'epic', chance: 0, name: '빨간코 순록', income: 4000 },
+  { id: 'h_sled', zone: -1, kind: 'holy', rarity: 'epic', chance: 0, name: '썰매', income: 10000 },
+  { id: 'h_tree', zone: -1, kind: 'holy', rarity: 'epic', chance: 0, name: '크리스마스 트리', income: 30000 },
+  { id: 'hs_wreath', zone: -1, kind: 'holy', rarity: 'secret', chance: 0, name: '홀리 리스', income: 30000 },
+  { id: 'hs_star', zone: -1, kind: 'holy', rarity: 'secret', chance: 0, name: '홀리 스타', income: 80000 },
+  { id: 'hs_angel', zone: -1, kind: 'holy', rarity: 'secret', chance: 0, name: '홀리 엔젤', income: 190000 },
+  { id: 'hs_santa', zone: -1, kind: 'holy', rarity: 'secret', chance: 0, name: '홀리 산타', income: 500000 },
 ];
 // 어뷰즈 시작 시각. 기지의 트리오 실루엣에 "어뷰즈까지: 몇시간 몇분 몇초"로 표시
 const ABUSE_AT = Date.parse('2026-11-29T08:50+09:00');
@@ -200,6 +221,7 @@ const TRAITS = {
   frost:   { name: '얼음',   mul: 4,   chance: 20, color: '#8fe6ff' },
   hole:    { name: '블랙홀', mul: 4,   chance: 15, color: '#b06bff' },
   trio:    { name: '트리오', mul: 3,   chance: 15, color: '#48ffd2' },
+  xmas:    { name: '크리스마스', mul: 3, chance: 20, color: '#ff4a5a' },   // 크리스마스 한정: 산타 썰매가 지나가면 붙음
 };
 // short: 아래 알림 줄에 쓰는 짧은 이름 ("Forge가 2배럭을 활성화 했다!")
 const EVENTS = {
@@ -212,6 +234,9 @@ const EVENTS = {
   blizzard: { name: '눈보라',        short: '얼음' },    // 눈보라가 지형을 가로지름 -> 얼음 특성
   blackhole:{ name: '블랙홀',        short: '블랙홀' },  // 지형 가운데 블랙홀이 생김 -> 블랙홀 특성
   triobeam: { name: '트리오 빔',     short: '트리오' },  // 날개 단 네모 3개가 빛을 쏘며 지나감 -> 트리오 특성
+  // 크리스마스 한정 (관리자 패널)
+  luck4:    { name: '서버 행운 4배', short: '4배럭' },   // 희귀, 영웅, 비밀이 지형에 나올 확률 4배 (2배럭과 겹치면 4배)
+  santa:    { name: '산타 썰매',     short: '산타' },    // 산타 썰매가 지형 위를 날며 크리스마스 특성 + 선물 럭키블럭
 };
 // 타이탄 포지 스냅을 하면 켜지는 이벤트
 const SNAP_EVENTS = ['fuseluck', 'fire', 'ufo', 'luck2'];
@@ -251,7 +276,25 @@ const FUSE_LUCK_TABLE = {
   secret:   [['divinecrown', 85], ['divinesword', 15]],
   secret4:  [['divinecrown', 68], ['divinesword', 17], ['lafuse', 10], ['sun', 5]],
 };
-const KIND_TAG = { royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ', trio: '트리오 ' };
+// 홀리 퓨즈 확률표 (로얄 퓨즈와 같은 구조). 관리자가 [홀리 퓨즈 공개]를 누르면 퓨즈 자리에서 이 표로 돌아감
+const HOLY_TABLE = {
+  common:   [['h_ginger', 60], ['h_pine', 30], ['h_bell', 10]],
+  uncommon: [['h_cane', 60], ['h_mitten', 30], ['h_flake', 10]],
+  rare:     [['h_ornament', 65], ['h_gift', 27], ['h_snowman', 8]],
+  epic:     [['h_reindeer', 63], ['h_sled', 26], ['h_tree', 11]],
+  secret:   [['hs_wreath', 85], ['hs_star', 15]],
+  secret4:  [['hs_wreath', 67], ['hs_star', 20], ['hs_angel', 10], ['hs_santa', 3]],
+};
+// 퓨즈럭 이벤트 중 홀리 퓨즈 확률표 (홀리 산타 3% -> 5%)
+const HOLY_LUCK_TABLE = {
+  common:   [['h_ginger', 53], ['h_pine', 32], ['h_bell', 15]],
+  uncommon: [['h_cane', 53], ['h_mitten', 32], ['h_flake', 15]],
+  rare:     [['h_ornament', 58], ['h_gift', 30], ['h_snowman', 12]],
+  epic:     [['h_reindeer', 63], ['h_sled', 26], ['h_tree', 11]],
+  secret:   [['hs_wreath', 85], ['hs_star', 15]],
+  secret4:  [['hs_wreath', 62], ['hs_star', 20], ['hs_angel', 13], ['hs_santa', 5]],
+};
+const KIND_TAG = { royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ', trio: '트리오 ', holy: '홀리 ' };
 // 트리오 머신 레시피: 재료 3개(칸 순서대로)를 넣으면 id 캐릭터 1개. 관리자가 출시해야 열림
 // gate: phoenix/greentea(관리자가 5분 열기), bestbro(관리자가 3분 열기), zone9(천상 서버가 생기면)
 // gate 없는 레시피(+ 천상 서버가 있으면 zone9)는 랜덤 풀: 2시간마다 모두에게 같은 3개만 뜸. 한정은 열려 있으면 추가로 뜸

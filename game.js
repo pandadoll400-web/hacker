@@ -10,7 +10,11 @@ const BUILDINGS = { speed: SHOP, fuse: FUSE, trio: TRIO };
 // 관리자(weqwxe3)는 출시 전에도 트리오 머신을 먼저 쓸 수 있음 (퓨즈는 그대로)
 const trioReleased = () => trioSaved || !!(typeof LIVE !== 'undefined' && LIVE.trio);
 const trioOpen = () => trioReleased() || !!(typeof NET !== 'undefined' && NET.admin);
-const fuseVisible = () => !trioReleased() || !!(typeof S !== 'undefined' && S.fuse);
+// 홀리 퓨즈: 트리오 출시 뒤 관리자가 공개하면 같은 자리에 생김. 돌리던 로얄 퓨즈가 있으면 그 결과를 받을 때까지 로얄
+const holyReleased = () => holySaved || !!(typeof LIVE !== 'undefined' && LIVE.holy);
+const fuseVisible = () => !trioReleased() || holyReleased() || !!(typeof S !== 'undefined' && S.fuse);
+const fuseKind = () => (typeof S !== 'undefined' && S.fuse ? (S.fuse.holy ? 'holy' : 'royal') : holyReleased() ? 'holy' : 'royal');
+const fuseName = () => (fuseKind() === 'holy' ? '홀리 퓨즈' : '로얄 퓨즈');
 const buildingOn = k => (k === 'fuse' ? fuseVisible() : k === 'trio' ? trioOpen() : true);
 const liveBuildings = () => Object.keys(BUILDINGS).filter(buildingOn);
 const SPAWN = { x: 300, y: WORLD.baseTop + 180 };
@@ -87,7 +91,7 @@ const itemName = it => (it.gold ? '황금 ' : '') + traitsOf(it).map(k => TRAITS
 // ---------- 물건 ----------
 // 지금 적용되는 실제 확률(%). 행운 어뷰즈 중에는 RARITY의 luck 배수만큼 커짐
 function spawnWeight(d) {
-  return d.chance * (on('luck') ? RARITY[d.rarity].luck : 1) * (eventOn('luck2') && LUCK2_RARITIES.includes(d.rarity) ? 2 : 1);
+  return d.chance * (on('luck') ? RARITY[d.rarity].luck : 1) * (LUCK2_RARITIES.includes(d.rarity) ? (eventOn('luck4') ? 4 : eventOn('luck2') ? 2 : 1) : 1);
 }
 function spawnChance(d) {
   const sum = ITEMS.reduce((a, o) => a + (o.zone === d.zone ? spawnWeight(o) : 0), 0);
@@ -228,6 +232,19 @@ function openTrio(announce) {
   feed(line); showForgeTitle(line, 'royaltrio'); R.shake = 0.5; sfx('abuse');
   toast(S.fuse ? '트리오 머신 출시! 돌리던 퓨즈는 결과를 받으면 사라져요' : '트리오 머신 출시! 로얄 퓨즈는 사라졌어요');
   burst(TRIO.x, TRIO.y - 60, '#48ffd2', 30);
+  return true;
+}
+// 홀리 퓨즈 공개 (관리자 버튼, 한 번만). announce면 큰 글씨 알림
+function openHoly(announce) {
+  const was = holySaved;
+  holySaved = true;
+  try { localStorage.setItem(HOLY_KEY, '1'); } catch { /* 저장소 막힘 */ }
+  if (typeof panelSig !== 'undefined') panelSig = '';
+  if (was || !announce) return false;
+  const line = 'Forge가 홀리 퓨즈를 공개했다!';
+  feed(line); showForgeTitle(line, 'hs_santa'); R.shake = 0.5; sfx('abuse');
+  toast(S.fuse && !S.fuse.holy ? '홀리 퓨즈 공개! 돌리던 로얄 퓨즈 결과를 받으면 홀리 퓨즈를 쓸 수 있어요' : '홀리 퓨즈 공개! 트리오 머신 옆에서 돌려 보세요');
+  burst(FUSE.x, FUSE.y - 60, '#ff5a6a', 30); burst(FUSE.x, FUSE.y - 60, '#7dff9a', 24);
   return true;
 }
 // 숨겨진 지형 생성: 관리자가 [생성!]을 누르면 모두에게 영구로 생김 (한 번만, 되돌릴 수 없음)
@@ -447,28 +464,28 @@ function updateOpening(dt) {
 const fuseable = it => defOf(it).zone >= 0;
 const allSecret = mats => mats.length === BALANCE.fuseSlots && mats.every(it => defOf(it).rarity === 'secret');
 // 재료 하나의 확률 줄. 퓨즈럭이면 FUSE_LUCK_TABLE의 같은 줄
-function fuseRow(it, all4, luck) {
-  const r = defOf(it).rarity, key = r === 'secret' && all4 ? 'secret4' : r, table = luck ? FUSE_LUCK_TABLE : FUSE_TABLE;
+function fuseRow(it, all4, luck, holy = fuseKind() === 'holy') {
+  const r = defOf(it).rarity, key = r === 'secret' && all4 ? 'secret4' : r, table = holy ? (luck ? HOLY_LUCK_TABLE : HOLY_TABLE) : luck ? FUSE_LUCK_TABLE : FUSE_TABLE;
   return (table[key] || table.common).map(([id, w]) => [ITEM_BY_ID[id], w]);
 }
 // 결과 id -> 나올 확률(%). 재료마다 25%씩
-function fuseOdds(mats, luck = eventOn('fuseluck')) {
+function fuseOdds(mats, luck = eventOn('fuseluck'), holy = fuseKind() === 'holy') {
   const out = {}, all4 = allSecret(mats);
   for (const it of mats) {
-    const row = fuseRow(it, all4, luck), sum = row.reduce((a, e) => a + e[1], 0);
+    const row = fuseRow(it, all4, luck, holy), sum = row.reduce((a, e) => a + e[1], 0);
     for (const [d, w] of row) out[d.id] = (out[d.id] || 0) + w * 100 / sum / mats.length;
   }
   return out;
 }
 const weighted = list => { let n = Math.random() * list.reduce((a, e) => a + e[1], 0); for (const e of list) if ((n -= e[1]) < 0) return e[0]; return list[0][0]; };
-const rollFuse = (mats, luck = false) => weighted(fuseRow(pick(mats), allSecret(mats), luck)).id;
+const rollFuse = (mats, luck = false, holy = false) => weighted(fuseRow(pick(mats), allSecret(mats), luck, holy)).id;
 const fuseLeft = () => (S.fuse ? Math.max(0, S.fuse.end - Date.now()) : 0);
 function startFuse(indexes) {
   const set = new Set(indexes), mats = [...set].map(k => S.inv[k]);
-  if (S.fuse || trioReleased() || set.size !== BALANCE.fuseSlots || !mats.every(it => it && fuseable(it))) return false;
+  if (S.fuse || (trioReleased() && !holyReleased()) || set.size !== BALANCE.fuseSlots || !mats.every(it => it && fuseable(it))) return false;
   // 결과는 지금 정해서 저장 (새로고침으로 다시 뽑기 방지)
-  const luck = eventOn('fuseluck');
-  S.fuse = { end: Date.now() + BALANCE.fuseMs, id: rollFuse(mats, luck), gold: mats.every(it => it.gold), luck, bonus: null, mats: mats.map(cleanItem) };
+  const luck = eventOn('fuseluck'), holy = holyReleased();
+  S.fuse = { end: Date.now() + BALANCE.fuseMs, id: rollFuse(mats, luck, holy), gold: mats.every(it => it.gold), luck, bonus: null, mats: mats.map(cleanItem), holy };
   S.inv = S.inv.filter((it, k) => !set.has(k));
   R.fuseSaid = false;
   burst(FUSE.x, FUSE.y - 60, '#ffcf33', 34); R.shake = 0.3; sfx('abuse'); writeSave();
@@ -582,7 +599,7 @@ function update(dt) {
   for (const q of R.particles) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - 2.5 * dt; q.vy *= 1 - 2.5 * dt; }
   R.particles = R.particles.filter(q => q.life > 0);
   R.shake = Math.max(0, R.shake - dt);
-  if (S.fuse && !R.fuseSaid && fuseLeft() <= 0) { R.fuseSaid = true; if (panel !== 'fuse') toast('퓨즈 완료! 퓨즈 로얄 퓨즈에서 획득하세요'); sfx('win'); }
+  if (S.fuse && !R.fuseSaid && fuseLeft() <= 0) { R.fuseSaid = true; if (panel !== 'fuse') toast(`퓨즈 완료! ${fuseName()}에서 획득하세요`); sfx('win'); }
   if ((R.coinTimer += dt) >= 1.5) {
     R.coinTimer = 0;
     S.pen.forEach((it, k) => { const c = penPos(k); float(c.x, c.y - 46, '+' + fmt(itemIncome(it) * 1.5), '#ffe14a'); });

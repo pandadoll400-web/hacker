@@ -243,7 +243,8 @@ function drawFuse(t) {
   const hot = isHot('fuse'), run = !!S.fuse, left = fuseLeft(), ready = run && left <= 0, k = run ? 1 - left / BALANCE.fuseMs : 0;
   const x = FUSE.x + 4 + (run && !ready && !calmMotion ? Math.sin(t * 30) * 0.6 : 0), y = FUSE.y, sx = x + 17, sy = y - 28;   // sx, sy: 셔터 가운데
   if (hot || ready) glow(ctx, sx, y - 70, 130, ready ? '#ffe14a' : '#ffcf33', ready ? 0.5 + Math.sin(t * 5) * 0.15 : 0.4);
-  drawBuilding('royalfuse', x, y, 0.72);
+  const holy = fuseKind() === 'holy';
+  drawBuilding(holy ? 'holyfuse' : 'royalfuse', x, y, 0.72);
   if (run && !ready) {
     glow(ctx, sx, sy, 50, '#ff8a3a', 0.45 + Math.sin(t * 6) * 0.15, 30);
     S.fuse.mats.forEach((m, n) => { ctx.globalAlpha = 1 - k * 0.6; drawItem(ctx, m.id, m.gold, sx - 30 + n * 20, sy - 6, 24, t, n); });
@@ -260,8 +261,9 @@ function drawFuse(t) {
   drawLuckClover(ctx, t);
   if (ready) label('완료! 눌러서 획득', sx, y + 18, 14, '#4a2800', '#ffe14a');
   else if (run) label(fuseTime(left), sx, y + 18, 14, '#fff3c0', '#3a1c4aee');
-  else label(hot ? '눌러서 퓨즈' : '로얄 퓨즈', sx, y + 18, 13, hot ? '#3a1c08' : '#ffffff', hot ? '#ffcf33' : '#140d2ce6');
+  else label(hot ? '눌러서 퓨즈' : fuseName(), sx, y + 18, 13, hot ? '#3a1c08' : '#ffffff', hot ? '#ffcf33' : '#140d2ce6');
   // 삭제 예고 (건물 꼭대기 위에 작게). 삭제된 뒤에는 돌리던 퓨즈가 있는 사람에게만 남음
+  if (holy) return;
   if (!trioReleased()) label('곧 삭제됩니다', sx - 14, y - 160, 11, '#ff8a8a', '#140d2cd0');
   else label('결과를 받으면 퓨즈가 사라져요', sx - 14, y - 160, 10, '#ffd0d0', '#140d2cd0');
 }

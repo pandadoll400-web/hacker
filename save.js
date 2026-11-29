@@ -45,7 +45,7 @@ function parseSave(raw) {
   if (Array.isArray(d.codes)) s.codes = d.codes.filter(c => Object.hasOwn(CODES, c) || Object.hasOwn(USER_CODES, c));
   if (d.fuse && typeof d.fuse.id === 'string' && Object.hasOwn(ITEM_BY_ID, d.fuse.id)) {
     // 시계가 뒤로 돌아가도 최대 1시간 30분까지만 기다림
-    s.fuse = { end: num(d.fuse.end, Date.now() + BALANCE.fuseMs) || Date.now() + BALANCE.fuseMs, id: d.fuse.id, gold: d.fuse.gold === true, luck: d.fuse.luck === true, bonus: typeof d.fuse.bonus === 'string' && Object.hasOwn(ITEM_BY_ID, d.fuse.bonus) ? d.fuse.bonus : null, mats: cleanList(d.fuse.mats, BALANCE.fuseSlots) };
+    s.fuse = { end: num(d.fuse.end, Date.now() + BALANCE.fuseMs) || Date.now() + BALANCE.fuseMs, id: d.fuse.id, gold: d.fuse.gold === true, luck: d.fuse.luck === true, bonus: typeof d.fuse.bonus === 'string' && Object.hasOwn(ITEM_BY_ID, d.fuse.bonus) ? d.fuse.bonus : null, mats: cleanList(d.fuse.mats, BALANCE.fuseSlots), holy: d.fuse.holy === true };
   }
   s.sound = d.sound !== false;
   s.blocks = cleanBlocks(d.blocks);

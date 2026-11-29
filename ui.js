@@ -126,7 +126,7 @@ function openBuilding(name) { if (panel !== name) openPanel(name); }
 // 내용이 달라질 때만 패널을 다시 그림
 function signature() {
   if (panel === 'speed') return [S.speedLv, on('speed'), ...[1, 5, 10].map(n => { const c = speedPackCost(n); return c !== null && S.coins >= c; })].join();
-  if (panel === 'fuse') return JSON.stringify([S.inv, fusePick, S.fuse && S.fuse.id, !!S.fuse && fuseLeft() <= 0, eventOn('fuseluck')]);
+  if (panel === 'fuse') return JSON.stringify([fuseKind(), S.inv, fusePick, S.fuse && S.fuse.id, !!S.fuse && fuseLeft() <= 0, eventOn('fuseluck')]);
   if (panel === 'trio') return JSON.stringify([S.inv, trioPick, trioSel, TRIOS.map(recipeOpen), trioOpen(), trioSlot()]);
   if (panel === 'admin') return S.ap + COMMANDS.map(c => [S.steals >= c.unlock, S.ap >= c.cost, on(c.id)].join()).join();
   if (panel === 'inv') return JSON.stringify([S.pen, S.inv, sortBy, selecting, [...picked], S.blocks]);
@@ -154,7 +154,7 @@ function refreshPanel() {
   const keep = {}, focusId = document.activeElement && document.activeElement.id;
   for (const id of ['cmd', 'code', 'tnick', 'lname', 'lpw', 'lmsg']) if ($(id)) keep[id] = $(id).value;
   const body = $('p-body'), scroll = body.scrollTop;
-  if (panel === 'code') $('p-title').innerHTML = GIFT + '<span>코드 입력</span>'; else $('p-title').textContent = panel === 'admin' ? `${TITLES.admin} · ${fmt(S.ap)} AP` : TITLES[panel];
+  if (panel === 'code') $('p-title').innerHTML = GIFT + '<span>코드 입력</span>'; else $('p-title').textContent = panel === 'admin' ? `${TITLES.admin} · ${fmt(S.ap)} AP` : panel === 'fuse' ? fuseName() : TITLES[panel];
   body.replaceChildren(...BUILD[panel]());
   body.scrollTop = scroll;
   for (const id in keep) if ($(id)) { $(id).value = keep[id]; if (focusId === id) $(id).focus(); }
@@ -212,6 +212,7 @@ function whereText(d) {
   if (d.zone >= 0) return `${d.zone + 1}. ${ZONES[d.zone].name}에서 훔치기 (${pct(spawnChance(d))})`;
   if (d.kind === 'lucky') { const b = LUCKY_BLOCKS[blockOfItem(d.id)]; return b ? `${b.name}에서 (${chanceOf(b.drops, d.id)})` : '럭키블럭에서'; }
   if (d.kind === 'trio') return `트리오 머신에서 (${trioMatsText(d.id)})`;
+  if (d.kind === 'holy') return `홀리 퓨즈를 통해 (${d.rarity === 'secret' ? [['secret', '비밀 재료'], ['secret4', '비밀 4개']].filter(([k]) => chanceOf(HOLY_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(HOLY_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(HOLY_TABLE[d.rarity], d.id)}`})`;
   if (d.kind === 'royal') return `로얄 퓨즈를 통해 (${[['secret', '비밀 재료'], ['secret4', '비밀 4개']].filter(([k]) => chanceOf(FUSE_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(FUSE_TABLE[k], d.id)}`).join(' · ')})`;
   return `로얄 퓨즈를 통해 (${RARITY[d.rarity].name} 재료 ${chanceOf(FUSE_TABLE[d.rarity], d.id)})`;
 }
@@ -259,7 +260,7 @@ function bestPenUI() {
 }
 // ---------- 관리자 이벤트 탭 ----------
 let liveSent = '';
-const LIVE_NAMES = { fuseluck: '퓨즈 확률 UP', fire: '불 레이저 (불 특성)', ufo: 'UFO 습격 (외계인 특성)', luck2: '서버 행운 2배', storm: '번개 폭풍 (번개 특성 x3)', rainbow: '무지개 유성 (무지개 특성 x4)', blizzard: '눈보라 (얼음 특성 x4)', blackhole: '블랙홀 (블랙홀 특성 x4)', triobeam: '트리오 빔 (트리오 특성 x3)' };
+const LIVE_NAMES = { fuseluck: '퓨즈 확률 UP', fire: '불 레이저 (불 특성)', ufo: 'UFO 습격 (외계인 특성)', luck2: '서버 행운 2배', storm: '번개 폭풍 (번개 특성 x3)', rainbow: '무지개 유성 (무지개 특성 x4)', blizzard: '눈보라 (얼음 특성 x4)', blackhole: '블랙홀 (블랙홀 특성 x4)', triobeam: '트리오 빔 (트리오 특성 x3)', luck4: '서버 행운 4배 (크리스마스)', santa: '산타 썰매 (크리스마스 특성 x3 + 선물)' };
 // 신규 지형 [생성!]: 한 번 누르면 확인, 한 번 더 누르면 영구 생성
 let zoneArm = false;
 function zoneRows() {
@@ -275,7 +276,7 @@ function zoneRows() {
   return [el('h3', '', '신규 지형'), d];
 }
 // 트리오 머신 관리자 칸: 트리오 피닉스 / 녹차 트리오 5분 한정 열기
-let trioArm = false;
+let trioArm = false, holyArm = false;
 function trioAdminRows() {
   const out = [el('h3', '', '트리오 머신')], rel = trioReleased(), top = el('div', 'lv-trio');
   top.append(btn(rel ? '트리오 머신 출시됨' : trioArm ? '정말 출시? 퓨즈가 사라져요 (한 번 더 누르기)' : '트리오 머신 출시 (퓨즈 삭제, 모두에게)', async () => {
@@ -285,6 +286,14 @@ function trioAdminRows() {
     toast(e || '트리오 머신 출시! 모든 플레이어에게서 퓨즈가 사라졌어요'); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel();
   }, rel, trioArm ? 'sell wide' : 'snap2 wide'), el('small', '', rel ? '모두에게 열려 있어요. 돌리던 퓨즈는 결과를 받으면 사라져요' : '누르면 모두에게서 로얄 퓨즈가 사라지고 트리오 머신이 나타나요. 되돌릴 수 없어요'));
   out.push(top);
+  { const hrel = holyReleased(), hrow = el('div', 'lv-trio');
+    hrow.append(btn(hrel ? '홀리 퓨즈 공개됨' : holyArm ? '정말 공개? 되돌릴 수 없어요 (한 번 더 누르기)' : '홀리 퓨즈 공개 (모두에게)', async () => {
+      if (!holyArm) { holyArm = true; panelSig = ''; refreshPanel(); return; }
+      holyArm = false;
+      const e = await NET.releaseHoly();
+      toast(e || '홀리 퓨즈 공개! 모든 플레이어 기지에 생겼어요'); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel();
+    }, hrel || !rel, holyArm ? 'sell wide' : 'go wide holy-btn'), el('small', '', hrel ? '모두 홀리 퓨즈를 돌릴 수 있어요 (홀리 산타 3%)' : rel ? '트리오 머신 옆 실루엣이 진짜 홀리 퓨즈로 바뀌어요. 크리스마스 캐릭터 16종, 비밀 4개면 홀리 산타 3%' : '트리오 머신을 먼저 출시해야 공개할 수 있어요'));
+    out.push(hrow); }
   for (const [id, lt] of Object.entries(LIMITED_TRIOS)) {
     const d = ITEM_BY_ID[lt.item], row = el('div', 'lv-trio'), st = el('small', '', '');
     st.id = 'lv-' + id;
@@ -514,7 +523,7 @@ const BUILD = {
     out.splice(1, 0, btn('스폰 지우기 (모두에게서)', async () => { const e = await NET.sendSpawn('!clear'); toast(e || '스폰한 캐릭터와 럭키블럭을 모두에게서 지웠어요'); sfx(e ? 'bad' : 'drop'); }, false, 'sell wide spawn-clear'), el('small', 'muted', '이미 누가 가져간 것은 지워지지 않아요'));
     out.push(el('h3', '', '럭키블럭'), ...blockSpawnRows());
     ZONES.forEach((z, i) => group(`${i + 1}. ${z.name}`, ITEMS.filter(d => d.zone === i)));
-    for (const [kind, title] of [['trio', '트리오 머신'], ['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터']]) group(title, ITEMS.filter(d => d.kind === kind));
+    for (const [kind, title] of [['trio', '트리오 머신'], ['holy', '홀리 퓨즈'], ['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터']]) group(title, ITEMS.filter(d => d.kind === kind));
     for (const b of Object.values(LUCKY_BLOCKS)) group(b.name, b.drops.map(e => ITEM_BY_ID[e[0]]));
     return out;
   },
@@ -630,7 +639,7 @@ const BUILD = {
     })];
   },
   fuse() {
-    if (trioReleased() && !S.fuse) return [el('p', 'center muted', '로얄 퓨즈는 끝났어요. 트리오 머신을 이용하세요!')];
+    if (trioReleased() && !holyReleased() && !S.fuse) return [el('p', 'center muted', '로얄 퓨즈는 끝났어요. 트리오 머신을 이용하세요!')];
     if (S.fuse && fuseLeft() <= 0) {
       const d = el('div', 'fuse-done');
       d.append(el('em', '', '?'), el('b', '', '퓨즈 완성!'), el('span', 'muted', '어떤 캐릭터가 나왔을까요?'));
@@ -720,8 +729,8 @@ const BUILD = {
       for (const d of ITEMS) if (d.zone === i) g.append(card({ id: d.id }, [`등장 ${pct(spawnChance(d))}`, S.dex[d.id] ? `${S.dex[d.id]}번 훔침` : '미수집'], { hide: !S.dex[d.id], button: tap(d) }));
       out.push(el('h3', '', `${i + 1}. ${z.name}`), g);
     });
-    const line = d => d.kind === 'trio' ? '트리오 머신' : d.kind === 'lucky' ? `럭블 ${chanceOf((LUCKY_BLOCKS[blockOfItem(d.id)] || { drops: [] }).drops, d.id)}` : d.kind === 'royal' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(FUSE_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(FUSE_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(FUSE_TABLE[d.rarity], d.id)}`;
-    for (const [kind, title] of [['trio', '트리오 머신'], ['fuse', '로얄 퓨즈: 일반~영웅 재료'], ['royal', '로얄 퓨즈: 비밀 재료'], ...Object.entries(LUCKY_BLOCKS).map(([k, b]) => ['@' + k, b.name])]) {
+    const line = d => d.kind === 'trio' ? '트리오 머신' : d.kind === 'holy' ? (d.rarity === 'secret' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(HOLY_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(HOLY_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(HOLY_TABLE[d.rarity], d.id)}`) : d.kind === 'lucky' ? `럭블 ${chanceOf((LUCKY_BLOCKS[blockOfItem(d.id)] || { drops: [] }).drops, d.id)}` : d.kind === 'royal' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(FUSE_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(FUSE_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(FUSE_TABLE[d.rarity], d.id)}`;
+    for (const [kind, title] of [['trio', '트리오 머신'], ['holy', '홀리 퓨즈'], ['fuse', '로얄 퓨즈: 일반~영웅 재료'], ['royal', '로얄 퓨즈: 비밀 재료'], ...Object.entries(LUCKY_BLOCKS).map(([k, b]) => ['@' + k, b.name])]) {
       const g = el('div', 'grid');
       for (const d of ITEMS) if (kind[0] === '@' ? blockOfItem(d.id) === kind.slice(1) : d.kind === kind) g.append(card({ id: d.id }, [line(d), S.dex[d.id] ? `${S.dex[d.id]}번 획득` : '미획득'], { peek: !S.dex[d.id], button: tap(d) }));
       out.push(el('h3', '', title), g);
