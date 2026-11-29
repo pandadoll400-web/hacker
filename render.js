@@ -294,6 +294,7 @@ function drawTrioMachine(t) {
   const ab = ABUSE_AT - Date.now();   // 관리자가 먼저 열었을 때도 어뷰즈 카운트다운은 보임
   if (ab > 0 && !gt) { label('어뷰즈까지:', x, y - 97, 12, '#ffe14a', '#3a0d2cdd'); label(abuseText(ab), x, y - 80, 12, '#ff9ad0', '#3a0d2cdd'); }
   label(hot ? '눌러서 트리오' : '트리오 머신', x, y + 18, 13, hot ? '#08251f' : '#ffffff', hot ? '#48ffd2' : '#140d2ce6');
+  label(`리롤 ${clockText(trioRollLeft())}`, x, y + 36, 10, '#bff8ec', '#140d2cd0');
 }
 // 맵 위 럭키블럭 (관리자 스폰)
 function drawGift(g, t) {

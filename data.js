@@ -183,6 +183,8 @@ const ITEMS = [
   { id: 'balltrio',  zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '공 트리오',   income: 300000 },
   { id: 'royaltrio', zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '로얄 트리오', income: 350000 },
   { id: 'greentrio', zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '녹차 트리오', income: 460000 },
+  { id: 'studytrio', zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '공부 트리오', income: 200000 },
+  { id: 'planettrio',zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '행성 트리오', income: 380000 },
   { id: 'bestbro',   zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '베스트 브로', income: 350000 },
 ];
 // 어뷰즈 시작 시각. 기지의 트리오 실루엣에 "어뷰즈까지: 몇시간 몇분 몇초"로 표시
@@ -252,10 +254,14 @@ const FUSE_LUCK_TABLE = {
 const KIND_TAG = { royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ', trio: '트리오 ' };
 // 트리오 머신 레시피: 재료 3개(칸 순서대로)를 넣으면 id 캐릭터 1개. 관리자가 출시해야 열림
 // gate: phoenix/greentea(관리자가 5분 열기), bestbro(관리자가 3분 열기), zone9(천상 서버가 생기면)
+// gate 없는 레시피(+ 천상 서버가 있으면 zone9)는 랜덤 풀: 2시간마다 모두에게 같은 3개만 뜸. 한정은 열려 있으면 추가로 뜸
+const TRIO_SHOW = 3, TRIO_ROLL_MS = 2 * 3600000;
 const TRIOS = [
   { id: 'sporttrio',  mats: ['f_rope', 'f_racket', 'f_pingpong'] },
   { id: 'balltrio',   mats: ['f_shuttle', 'lanball', 'holedonut'] },
   { id: 'royaltrio',  mats: ['divinecrown', 'divinesword', 'lafuse'] },
+  { id: 'studytrio',  mats: ['f_pencil', 'f_eraser', 'f_paper'] },
+  { id: 'planettrio', mats: ['sp_planet', 'sp_sun', 'cl_whale'] },
   { id: 'greentrio',  mats: ['kettle', 'pot99', 'spirit'], gate: 'greentea' },
   { id: 'tb_phoenix', mats: ['bsdevil', 'cablesnake', 'toaster'], gate: 'phoenix' },
   { id: 'hv_patch',   mats: ['hv_gate', 'hv_wing', 'sp_rocket'], gate: 'zone9' },

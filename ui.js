@@ -127,7 +127,7 @@ function openBuilding(name) { if (panel !== name) openPanel(name); }
 function signature() {
   if (panel === 'speed') return [S.speedLv, on('speed'), ...[1, 5, 10].map(n => { const c = speedPackCost(n); return c !== null && S.coins >= c; })].join();
   if (panel === 'fuse') return JSON.stringify([S.inv, fusePick, S.fuse && S.fuse.id, !!S.fuse && fuseLeft() <= 0, eventOn('fuseluck')]);
-  if (panel === 'trio') return JSON.stringify([S.inv, trioPick, trioSel, TRIOS.map(recipeOpen), trioOpen()]);
+  if (panel === 'trio') return JSON.stringify([S.inv, trioPick, trioSel, TRIOS.map(recipeOpen), trioOpen(), trioSlot()]);
   if (panel === 'admin') return S.ap + COMMANDS.map(c => [S.steals >= c.unlock, S.ap >= c.cost, on(c.id)].join()).join();
   if (panel === 'inv') return JSON.stringify([S.pen, S.inv, sortBy, selecting, [...picked], S.blocks]);
   if (panel === 'shop') return JSON.stringify([Object.values(LUCKY_BLOCKS).filter(b => !b.admin).map(b => b.packs.map(k => S.coins >= k.cost)), S.blocks]);
@@ -671,7 +671,10 @@ const BUILD = {
       } else out.push(el('div', 'fuse-empty', `필요 재료(${ITEM_BY_ID[m].name})가 인벤토리에 없어요. 우리에 장착한 것은 먼저 해제하세요.`));
       return out;
     }
-    const out = [el('p', 'muted', '칸의 +를 누르면 인벤토리에서 그 칸에 필요한 재료만 골라 넣을 수 있어요. 제작하면 재료 3개는 사라지고, 특성은 그대로 이어받아요.')];
+    for (const id in trioPick) if (!recipeOpen(trioOf(id))) delete trioPick[id];
+    const roll = el('p', 'trio-roll', ''), rt = el('b', '', clockText(trioRollLeft())); rt.id = 'trio-roll';
+    roll.append(`조합법 ${TRIO_SHOW}개 · 다음 리롤 `, rt);
+    const out = [roll, el('p', 'muted', '조합법은 2시간마다 랜덤으로 바뀌어요(모두 같아요). 칸의 +를 누르면 인벤토리에서 그 칸에 필요한 재료만 골라 넣을 수 있어요. 제작하면 재료 3개는 사라지고, 특성은 그대로 이어받아요.')];
     for (const r of TRIOS) {
       if (!recipeOpen(r)) continue;
       const d = ITEM_BY_ID[r.id], picks = (trioPick[r.id] || [null, null, null]).map((k, n) => (k != null && S.inv[k] && S.inv[k].id === r.mats[n] ? k : null));
@@ -853,6 +856,7 @@ function refreshHud() {
   refreshAcct(); setText('h-speed', String(Math.floor(speedStat())));
   setText('grab-t', R.player.block ? '까기' : R.player.carry ? '놓기' : !R.nearest && R.nearBuild ? { speed: '상점', fuse: '퓨즈', trio: '트리오' }[R.nearBuild] : '들기');
   $('holdtip').hidden = !R.player.block;
+  if ($('trio-roll')) setText('trio-roll', clockText(trioRollLeft()));
   for (const id in LIMITED_TRIOS) if ($('trio-gt-' + id)) setText('trio-gt-' + id, eventOn(id) ? ` ${clockText(eventLeft(id))} 남음` : '');
   setText('inv-n', String(S.inv.length)); $('inv-n').hidden = !S.inv.length;
   const list = COMMANDS.filter(c => on(c.id)), key = list.map(c => c.id + Math.ceil(R.effects[c.id])).join();

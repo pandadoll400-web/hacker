@@ -489,11 +489,25 @@ function collectFuse() {
 // 트리오 피닉스: 관리자가 5분 동안 여는 한정 레시피 (live/events/phoenix)
 const phoenixOpened = () => eventOn('phoenix');
 const trioOf = id => TRIOS.find(r => r.id === id) || null;
+// 랜덤 3개 로테이션 (서버 시간 기준 2시간 슬롯, 모두에게 같음)
+const trioNow = () => (typeof NET !== 'undefined' && NET.now ? NET.now() : Date.now());
+const trioSlot = () => Math.floor(trioNow() / TRIO_ROLL_MS);
+const trioRollLeft = () => (trioSlot() + 1) * TRIO_ROLL_MS - trioNow();
+const trioPool = () => TRIOS.filter(r => !r.gate || (r.gate === 'zone9' && zone9Opened())).map(r => r.id);
+let trioRot = { key: '', ids: [] };
+function trioRotation() {
+  const slot = trioSlot(), pool = trioPool(), key = slot + ':' + pool.join();
+  if (trioRot.key !== key) {
+    const rnd = seeded(slot * 7919 + 17), ids = [...pool];
+    for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+    trioRot = { key, ids: ids.slice(0, TRIO_SHOW) };
+  }
+  return trioRot.ids;
+}
 function recipeOpen(r) {
   if (!r || !trioOpen()) return false;
   if (LIMITED_TRIOS[r.gate]) return eventOn(r.gate);
-  if (r.gate === 'zone9') return zone9Opened();
-  return true;
+  return trioRotation().includes(r.id);
 }
 // 칸마다 필요한 재료만 들어감. 넣은 3개는 사라지고 특성은 모두 이어받음, 3개 다 황금이면 황금
 function craftTrio(id, idx) {
