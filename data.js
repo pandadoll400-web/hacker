@@ -261,7 +261,7 @@ const TRIOS = [
   { id: 'balltrio',   mats: ['f_shuttle', 'lanball', 'holedonut'] },
   { id: 'royaltrio',  mats: ['divinecrown', 'divinesword', 'lafuse'] },
   { id: 'studytrio',  mats: ['f_pencil', 'f_eraser', 'f_paper'] },
-  { id: 'planettrio', mats: ['sp_planet', 'sp_sun', 'cl_whale'] },
+  { id: 'planettrio', mats: ['sp_planet', 'sun', 'cl_whale'] },
   { id: 'greentrio',  mats: ['kettle', 'pot99', 'spirit'], gate: 'greentea' },
   { id: 'tb_phoenix', mats: ['bsdevil', 'cablesnake', 'toaster'], gate: 'phoenix' },
   { id: 'hv_patch',   mats: ['hv_gate', 'hv_wing', 'sp_rocket'], gate: 'zone9' },

@@ -62,7 +62,7 @@ function render(dt = 0.016) {
   ZONES.forEach((z, i) => { const b = bedOf(i); if (vis(b.y, 150)) list.push([b.y - 30, () => drawBedCached(b, i, R.owners[i].state === 'sleep')]); });
   for (const o of R.owners) if (vis(o.y, 150)) list.push([o.state === 'sleep' ? o.y + 10 : o.y + 30, () => drawOwner(o, t)]);
   ZONES.forEach((z, i) => { if (z.terrain === 'trees') FEATURES[i].forEach((f, n) => { if (vis(f.y, 170)) list.push([f.y + f.r * 0.5, () => drawTree(f, n, t)]); }); });
-  if (vis(SHOP.y, 180)) list.push([SHOP.y, () => drawShop(t)], [FUSE.y, () => { if (fuseVisible()) drawFuse(t); }], [TRIO_AT.y, () => drawTrioShadow(t)]);
+  if (vis(SHOP.y, 180)) list.push([SHOP.y, () => drawShop(t)], [FUSE.y, () => { if (fuseVisible()) drawFuse(t); else drawHolyShadow(); }], [TRIO_AT.y, () => drawTrioShadow(t)]);
   if (vis(PEN.y, 260)) {
     list.push([PEN.y - 4, () => baked('fenceB', PEN.x - 14, PEN.y - 30, PEN.w + 28, 60, q => drawFence(q.c, q, PEN.y - 10, true))], [PEN.y + PEN.h + 6, () => baked('fenceF', PEN.x - 14, PEN.y + PEN.h - 36, PEN.w + 28, 64, q => drawFence(q.c, q, PEN.y + PEN.h - 14, false))]);
     S.pen.forEach((it, n) => { const c = penPos(n); list.push([c.y + 22, () => drawPenItem(it, c, t, n)]); });
@@ -269,6 +269,17 @@ function drawFuse(t) {
 function abuseText(ms) {
   const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
   return `${h ? h + '시간 ' : ''}${m}분 ${s % 60}초`;
+}
+// 홀리 퓨즈 (업데이트 2 예정): 로얄 퓨즈가 사라진 자리에 검정 실루엣만 (눌러도 반응 없음)
+let holyShadowSprite = null;
+function drawHolyShadow() {
+  const b = BUILD_ART.holyfuse, x = FUSE.x + 4, y = FUSE.y, k = 0.72;
+  if (!holyShadowSprite) holyShadowSprite = silhouette(buildingSprite('holyfuse'), '#05030c');
+  shadow(ctx, x, y + 2, b.box[2] * k * 0.42, 0.7);
+  glow(ctx, x + 17, y - 70, 110, '#ff5a6a', 0.14);
+  ctx.globalAlpha = 0.92; ctx.drawImage(holyShadowSprite, x + b.box[0] * k, y + b.box[1] * k, b.box[2] * k, b.box[3] * k); ctx.globalAlpha = 1;
+  label('곧 출시됩니다', x + 17, y - 176, 11, '#ffd0d8', '#140d2cd0');
+  label('홀리 퓨즈 ???', x + 17, y + 18, 12, '#9a92b8', '#140d2ce6');
 }
 // 트리오 머신: 출시 전이라 검정 실루엣만 (눌러도 반응 없음)
 const TRIO_AT = { x: 300, y: FUSE.y, k: 0.6 };
