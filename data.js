@@ -214,6 +214,7 @@ const ITEMS = [
   { id: 'studytrio', zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '공부 트리오', income: 200000 },
   { id: 'planettrio',zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '행성 트리오', income: 380000 },
   { id: 'bestbro',   zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '베스트 브로', income: 350000 },
+  { id: 'opbros',    zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: 'OP 브로스', income: 1000000 },
   // 산타 마을에서 훔침 (지형마다 4종, 각 지형 확률 합 100). 광장 -2, 위 오로라 언덕 -3, 왼쪽 얼음 호수 -4, 오른쪽 장난감 공장 -5, 아래 눈 숲 -6
   { id: 'v_snowball', zone: -2, rarity: 'common', chance: 35, name: '눈덩이', income: 3000 },
   { id: 'v_candle', zone: -2, rarity: 'common', chance: 30, name: '촛불', income: 3200 },
@@ -356,6 +357,8 @@ const TRIOS = [
   { id: 'tb_phoenix', mats: ['bsdevil', 'cablesnake', 'toaster'], gate: 'phoenix' },
   { id: 'hv_patch',   mats: ['hv_gate', 'hv_wing', 'sp_rocket'], gate: 'zone9' },
   { id: 'bestbro',    mats: ['tb_phoenix', 'cl_dragon', 'tb_jelly'], gate: 'bestbro' },
+  // until: 기간 한정. 그 시각(한국 시간) 전까지 항상 보이고 리롤 풀에는 안 들어감. 재료는 2개도 됨
+  { id: 'opbros',     mats: ['sun', 'hs_santa'], until: Date.parse('2026-12-01T00:00+09:00') },
 ];
 const GREENTEA_MIN = 5;   // 녹차 트리오를 열어 두는 시간(분)
 const PHOENIX_MIN = 5;    // 트리오 피닉스를 열어 두는 시간(분)

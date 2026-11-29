@@ -94,6 +94,16 @@ const TRIO_ART = {
     p.c.save(); p.c.font = '900 9.5px "Arial Black", Arial, sans-serif'; p.c.textAlign = 'center'; p.c.textBaseline = 'middle'; p.c.fillStyle = '#3a1c08'; p.c.fillText('BEST BRO', 0, 29.5); p.c.restore();
     star(p.c, -30, -26, 3.6, '#ffffff'); star(p.c, 31, -22, 3.2, '#9ff0ff');
   },
+  // OP 브로스: 태양과 홀리 산타가 어깨동무, 뒤에 금빛 후광 + OP BROS 리본 (기간 한정)
+  opbros(p) {
+    glow(p.c, 0, -4, 50, '#ffb02e', 0.4); glow(p.c, 0, -4, 34, '#ff4a5a', 0.25);
+    for (let k = 0; k < 12; k++) { const a = k * TAU / 12; p.alpha(0.5, () => p.line([Math.cos(a) * 30, -6 + Math.sin(a) * 30, Math.cos(a) * 42, -6 + Math.sin(a) * 42], k % 2 ? '#ffd23f' : '#fff6c0', 3)); }
+    p.move(-14, -6, () => ITEM_ART.sun(p), -0.12, 0.58);
+    p.move(15, -6, () => ITEM_ART.hs_santa(p), 0.12, 0.58);
+    p.path(q => { q.moveTo(-34, 22); q.lineTo(34, 22); q.lineTo(30, 29); q.lineTo(34, 36); q.lineTo(-34, 36); q.lineTo(-30, 29); q.closePath(); }, '#ff3a4a', 2.2, [-34, 22, 68, 14]);
+    p.c.save(); p.c.font = '900 10px "Arial Black", Arial, sans-serif'; p.c.textAlign = 'center'; p.c.textBaseline = 'middle'; p.c.fillStyle = '#ffe14a'; p.c.fillText('OP BROS', 0, 29.5); p.c.restore();
+    star(p.c, -32, -30, 4, '#ffffff'); star(p.c, 33, -28, 3.6, '#fff6c0'); star(p.c, 0, -40, 3.4, '#ffd23f');
+  },
 };
 Object.assign(ITEM_ART, TRIO_ART);
-Object.assign(ITEM_MOTION, { bestbro: 'hover', tb_jelly: 'hop', tb_dango: 'wobble', tb_dice: 'spin', tb_light: 'breathe', tb_phoenix: 'hover' });
+Object.assign(ITEM_MOTION, { opbros: 'hover', bestbro: 'hover', tb_jelly: 'hop', tb_dango: 'wobble', tb_dice: 'spin', tb_light: 'breathe', tb_phoenix: 'hover' });

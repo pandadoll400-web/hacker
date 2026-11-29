@@ -545,7 +545,9 @@ const trioOf = id => TRIOS.find(r => r.id === id) || null;
 const trioNow = () => (typeof NET !== 'undefined' && NET.now ? NET.now() : Date.now());
 const trioSlot = () => Math.floor(trioNow() / TRIO_ROLL_MS);
 const trioRollLeft = () => (trioSlot() + 1) * TRIO_ROLL_MS - trioNow();
-const trioPool = () => TRIOS.filter(r => !r.gate || (r.gate === 'zone9' && zone9Opened())).map(r => r.id);
+const trioPool = () => TRIOS.filter(r => !r.until && (!r.gate || (r.gate === 'zone9' && zone9Opened()))).map(r => r.id);
+// 기간 한정 레시피(until)의 남은 시간(ms). 지나면 0
+const trioUntilLeft = r => (r && r.until ? Math.max(0, r.until - trioNow()) : 0);
 let trioRot = { key: '', ids: [] };
 function trioRotation() {
   const slot = trioSlot(), pool = trioPool(), key = slot + ':' + pool.join();
@@ -559,12 +561,13 @@ function trioRotation() {
 function recipeOpen(r) {
   if (!r || !trioOpen()) return false;
   if (LIMITED_TRIOS[r.gate]) return eventOn(r.gate);
+  if (r.until) return trioUntilLeft(r) > 0;
   return trioRotation().includes(r.id);
 }
 // 칸마다 필요한 재료만 들어감. 넣은 3개는 사라지고 특성은 모두 이어받음, 3개 다 황금이면 황금
 function craftTrio(id, idx) {
   const r = trioOf(id);
-  if (!recipeOpen(r) || !Array.isArray(idx) || idx.length !== 3 || new Set(idx).size !== 3) return null;
+  if (!recipeOpen(r) || !Array.isArray(idx) || idx.length !== r.mats.length || new Set(idx).size !== r.mats.length) return null;
   const mats = idx.map(k => S.inv[k]);
   if (!mats.every((it, n) => it && it.id === r.mats[n])) return null;
   const traits = capTraits([...new Set(mats.flatMap(traitsOf))]), it = { id: r.id, gold: mats.every(m => m.gold) };

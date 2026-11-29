@@ -683,7 +683,7 @@ const BUILD = {
       const out = [btn('← 트리오 머신으로', () => { trioSel = null; sfx('click'); refreshPanel(); }, false, 'ghost wide'), el('h3', '', `${ITEM_BY_ID[m].name} 고르기 ${list.length}`)];
       if (list.length) {
         const g = el('div', 'grid');
-        for (const k of list) g.append(card(S.inv[k], [`초당 ${fmt(itemIncome(S.inv[k]))}`], { button: () => { (trioPick[r.id] = trioPick[r.id] || [null, null, null])[trioSel.n] = k; trioSel = null; sfx('grab'); refreshPanel(); } }));
+        for (const k of list) g.append(card(S.inv[k], [`초당 ${fmt(itemIncome(S.inv[k]))}`], { button: () => { (trioPick[r.id] = trioPick[r.id] || r.mats.map(() => null))[trioSel.n] = k; trioSel = null; sfx('grab'); refreshPanel(); } }));
         out.push(g);
       } else out.push(el('div', 'fuse-empty', `필요 재료(${ITEM_BY_ID[m].name})가 인벤토리에 없어요. 우리에 장착한 것은 먼저 해제하세요.`));
       return out;
@@ -691,15 +691,16 @@ const BUILD = {
     for (const id in trioPick) if (!recipeOpen(trioOf(id))) delete trioPick[id];
     const roll = el('p', 'trio-roll', ''), rt = el('b', '', clockText(trioRollLeft())); rt.id = 'trio-roll';
     roll.append(`조합법 ${TRIO_SHOW}개 · 다음 리롤 `, rt);
-    const out = [roll, el('p', 'muted', '조합법은 2시간마다 랜덤으로 바뀌어요(모두 같아요). 칸의 +를 누르면 인벤토리에서 그 칸에 필요한 재료만 골라 넣을 수 있어요. 제작하면 재료 3개는 사라지고, 특성은 그대로 이어받아요.')];
-    for (const r of TRIOS) {
+    const out = [roll, el('p', 'muted', '조합법은 2시간마다 랜덤으로 바뀌어요(모두 같아요). 칸의 +를 누르면 인벤토리에서 그 칸에 필요한 재료만 골라 넣을 수 있어요. 제작하면 넣은 재료는 사라지고, 특성은 그대로 이어받아요.')];
+    for (const r of [...TRIOS].sort((a, b) => !!b.until - !!a.until)) {   // 기간 한정(OP 브로스 등)을 맨 위에
       if (!recipeOpen(r)) continue;
-      const d = ITEM_BY_ID[r.id], picks = (trioPick[r.id] || [null, null, null]).map((k, n) => (k != null && S.inv[k] && S.inv[k].id === r.mats[n] ? k : null));
+      const d = ITEM_BY_ID[r.id], picks = (trioPick[r.id] || r.mats.map(() => null)).map((k, n) => (k != null && S.inv[k] && S.inv[k].id === r.mats[n] ? k : null));
       trioPick[r.id] = picks;
       const rw = el('div', 'trio-row'), art = el('div', 'trio-pic'), mid = el('div', 'trio-mid'), slots = el('div', 'slots3');
       art.style.setProperty('--r', RARITY[d.rarity].color); art.append(pic({ id: r.id }, 'main'), el('em', '', fmt(d.income)));
       const title = el('b', '', d.name);
       if (LIMITED_TRIOS[r.gate]) { title.append(el('small', 'trio-sp', '한정')); const t = el('small', 'trio-gt', ''); t.id = 'trio-gt-' + r.gate; title.append(t); }
+      if (r.until) { title.append(el('small', 'trio-sp', '기간 한정')); const t = el('small', 'trio-gt', ` 내일 사라져요 · ${clockText(trioUntilLeft(r))} 남음`); t.id = 'trio-ut-' + r.id; title.append(t); }
       r.mats.forEach((m, n) => {
         const k = picks[n], it = k != null ? S.inv[k] : null;
         const b = btn('', () => { if (it) picks[n] = null; else trioSel = { id: r.id, n }; sfx('click'); refreshPanel(); }, false, 'slot' + (it ? ' full' : ' need'));
@@ -875,6 +876,7 @@ function refreshHud() {
   setText('grab-t', R.player.block ? '까기' : R.player.carry ? '놓기' : !R.nearest && R.nearBuild ? { speed: '상점', fuse: '퓨즈', trio: '트리오' }[R.nearBuild] : '들기');
   $('holdtip').hidden = !R.player.block;
   if ($('trio-roll')) setText('trio-roll', clockText(trioRollLeft()));
+  for (const r of TRIOS) if (r.until && $('trio-ut-' + r.id)) setText('trio-ut-' + r.id, ` 내일 사라져요 · ${clockText(trioUntilLeft(r))} 남음`);
   for (const id in LIMITED_TRIOS) if ($('trio-gt-' + id)) setText('trio-gt-' + id, eventOn(id) ? ` ${clockText(eventLeft(id))} 남음` : '');
   setText('inv-n', String(S.inv.length)); $('inv-n').hidden = !S.inv.length;
   const list = COMMANDS.filter(c => on(c.id)), key = list.map(c => c.id + Math.ceil(R.effects[c.id])).join();
