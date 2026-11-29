@@ -59,7 +59,7 @@ function flyToInv(it) {
   const done = () => { target.classList.remove('pop'); void target.offsetWidth; target.classList.add('pop'); };
   if (calmMotion || !cv.animate) { done(); return; }
   const img = el('img', 'fly'), app = $('app').getBoundingClientRect(), b = target.getBoundingClientRect();
-  let x = R.player.x * view.scale, y = (R.player.y - 70 - view.camY) * view.scale;
+  let x = (R.player.x - (view.camX || 0)) * view.scale, y = (R.player.y - 70 - view.camY) * view.scale;
   if (on('flip')) { x = app.width - x; y = app.height - y; }
   img.src = spriteURL(it.id, it.gold ? 'gold' : 'main'); img.alt = '';
   $('app').append(img);
@@ -89,7 +89,7 @@ function reveal({ it, first, bonus }, from = FUSE, title = '퓨즈 성공!') {
   };
   if (calmMotion || !img.animate) { box.onclick = close; timers.push(setTimeout(close, 2000)); return; }
   const a = $('app').getBoundingClientRect(), b = target.getBoundingClientRect(), cx = a.width / 2, cy = a.height * 0.4;
-  let x0 = from.x * view.scale, y0 = (from.y - 60 - view.camY) * view.scale;
+  let x0 = (from.x - (view.camX || 0)) * view.scale, y0 = (from.y - 60 - view.camY) * view.scale;
   if (on('flip')) { x0 = a.width - x0; y0 = a.height - y0; }
   if (y0 < -100 || y0 > a.height + 100) { x0 = cx; y0 = a.height; }
   const at = (x, y, s, turn = 0) => `translate(${x - cx}px,${y - cy}px) scale(${s}) rotate(${turn}deg)`;
@@ -209,7 +209,7 @@ function oddsList(mats, luck) {
 // 결과표에서 이 캐릭터가 나올 확률
 const chanceOf = (list, id) => { const e = list.find(q => q[0] === id); return e ? pct(e[1] / list.reduce((a, q) => a + q[1], 0) * 100) : '-'; };
 function whereText(d) {
-  if (d.zone === VZ) return `산타 마을에서 훔치기 (${pct(spawnChance(d))}) · 관리자가 열었을 때 우리 위 포탈로`;
+  if (isVil(d.zone)) return `산타 마을 ${ZONES[d.zone].name}에서 훔치기 (${pct(spawnChance(d))}) · 관리자가 열었을 때 우리 위 포탈로`;
   if (d.zone >= 0) return `${d.zone + 1}. ${ZONES[d.zone].name}에서 훔치기 (${pct(spawnChance(d))})`;
   if (d.kind === 'lucky') { const b = LUCKY_BLOCKS[blockOfItem(d.id)]; return b ? `${b.name}에서 (${chanceOf(b.drops, d.id)})` : '럭키블럭에서'; }
   if (d.kind === 'trio') return `트리오 머신에서 (${trioMatsText(d.id)})`;
@@ -261,7 +261,7 @@ function bestPenUI() {
 }
 // ---------- 관리자 이벤트 탭 ----------
 let liveSent = '';
-const LIVE_NAMES = { fuseluck: '퓨즈 확률 UP', fire: '불 레이저 (불 특성)', ufo: 'UFO 습격 (외계인 특성)', luck2: '서버 행운 2배', storm: '번개 폭풍 (번개 특성 x3)', rainbow: '무지개 유성 (무지개 특성 x4)', blizzard: '눈보라 (얼음 특성 x4)', blackhole: '블랙홀 (블랙홀 특성 x4)', triobeam: '트리오 빔 (트리오 특성 x3)', luck4: '서버 행운 4배 (크리스마스)', santa: '산타 썰매 (크리스마스 특성 x3 + 선물)' };
+const LIVE_NAMES = { fuseluck: '퓨즈 확률 UP', fire: '불 레이저 (불 특성)', ufo: 'UFO 습격 (외계인 특성)', luck2: '서버 행운 2배', storm: '번개 폭풍 (번개 특성 x3)', rainbow: '무지개 유성 (무지개 특성 x4)', blizzard: '눈보라 (얼음 특성 x4)', blackhole: '블랙홀 (블랙홀 특성 x4)', triobeam: '트리오 빔 (트리오 특성 x3)', luck4: '서버 행운 4배 (크리스마스)', santa: '산타 썰매 (크리스마스 특성 x3 + 선물)', snowball: '눈싸움 (눈싸움 특성 x2)' };
 // 신규 지형 [생성!]: 한 번 누르면 확인, 한 번 더 누르면 영구 생성
 let zoneArm = false;
 function zoneRows() {
@@ -530,7 +530,7 @@ const BUILD = {
     out.splice(1, 0, btn('스폰 지우기 (모두에게서)', async () => { const e = await NET.sendSpawn('!clear'); toast(e || '스폰한 캐릭터와 럭키블럭을 모두에게서 지웠어요'); sfx(e ? 'bad' : 'drop'); }, false, 'sell wide spawn-clear'), el('small', 'muted', '이미 누가 가져간 것은 지워지지 않아요'));
     out.push(el('h3', '', '럭키블럭'), ...blockSpawnRows());
     ZONES.forEach((z, i) => group(`${i + 1}. ${z.name}`, ITEMS.filter(d => d.zone === i)));
-    group('산타 마을 (크리스마스)', ITEMS.filter(d => d.zone === VZ));
+    group('산타 마을 (크리스마스)', ITEMS.filter(d => isVil(d.zone)));
     for (const [kind, title] of [['trio', '트리오 머신'], ['holy', '홀리 퓨즈'], ['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터']]) group(title, ITEMS.filter(d => d.kind === kind));
     for (const b of Object.values(LUCKY_BLOCKS)) group(b.name, b.drops.map(e => ITEM_BY_ID[e[0]]));
     return out;
@@ -737,7 +737,7 @@ const BUILD = {
       for (const d of ITEMS) if (d.zone === i) g.append(card({ id: d.id }, [`등장 ${pct(spawnChance(d))}`, S.dex[d.id] ? `${S.dex[d.id]}번 훔침` : '미수집'], { hide: !S.dex[d.id], button: tap(d) }));
       out.push(el('h3', '', `${i + 1}. ${z.name}`), g);
     });
-    { const g = el('div', 'grid'); for (const d of ITEMS) if (d.zone === VZ) g.append(card({ id: d.id }, [`등장 ${pct(spawnChance(d))}`, S.dex[d.id] ? `${S.dex[d.id]}번 훔침` : '미수집'], { hide: !S.dex[d.id], button: tap(d) })); out.push(el('h3', '', '산타 마을 (크리스마스)'), g); }
+    { const g = el('div', 'grid'); for (const d of ITEMS) if (isVil(d.zone)) g.append(card({ id: d.id }, [`${ZONES[d.zone].name} ${pct(spawnChance(d))}`, S.dex[d.id] ? `${S.dex[d.id]}번 훔침` : '미수집'], { hide: !S.dex[d.id], button: tap(d) })); out.push(el('h3', '', '산타 마을 (크리스마스)'), g); }
     const line = d => d.kind === 'trio' ? '트리오 머신' : d.kind === 'holy' ? (d.rarity === 'secret' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(HOLY_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(HOLY_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(HOLY_TABLE[d.rarity], d.id)}`) : d.kind === 'lucky' ? `럭블 ${chanceOf((LUCKY_BLOCKS[blockOfItem(d.id)] || { drops: [] }).drops, d.id)}` : d.kind === 'royal' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(FUSE_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(FUSE_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(FUSE_TABLE[d.rarity], d.id)}`;
     for (const [kind, title] of [['trio', '트리오 머신'], ['holy', '홀리 퓨즈'], ['fuse', '로얄 퓨즈: 일반~영웅 재료'], ['royal', '로얄 퓨즈: 비밀 재료'], ...Object.entries(LUCKY_BLOCKS).map(([k, b]) => ['@' + k, b.name])]) {
       const g = el('div', 'grid');

@@ -121,7 +121,7 @@
       ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
       "events": {
         "$e": {
-          ".validate": "($e === 'fuseluck' || $e === 'fire' || $e === 'ufo' || $e === 'luck2' || $e === 'storm' || $e === 'rainbow' || $e === 'blizzard' || $e === 'blackhole' || $e === 'triobeam' || $e === 'luck4' || $e === 'santa' || $e === 'village' || $e === 'greentea' || $e === 'phoenix' || $e === 'bestbro') && newData.isNumber()"
+          ".validate": "($e === 'fuseluck' || $e === 'fire' || $e === 'ufo' || $e === 'luck2' || $e === 'storm' || $e === 'rainbow' || $e === 'blizzard' || $e === 'blackhole' || $e === 'triobeam' || $e === 'luck4' || $e === 'santa' || $e === 'village' || $e === 'snowball' || $e === 'greentea' || $e === 'phoenix' || $e === 'bestbro') && newData.isNumber()"
         }
       },
       "msg": {

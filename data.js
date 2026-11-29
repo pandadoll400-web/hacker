@@ -35,9 +35,21 @@ const ZONE_KEY2 = 'abuse_zone9';
 // 산타 마을 (크리스마스): 세로 지형 목록 밖, 기지 아래 별도 영역. 우리 위 포탈로만 감. 관리자가 열고 닫음 (live/events/village)
 // 지형 번호 VZ(-2): ZONES[VZ], FEATURES[VZ], R.owners[VZ]처럼 음수 키로 붙여서 기존 지형 함수를 그대로 씀 (배열 길이/반복에는 안 잡힘)
 const VZ = -2;
-const VILLAGE = { name: '산타 마을', terrain: 'village', color: '#e8f4ff', owner: { name: '잠꾸러기 산타', ai: 'walk', req: 20 } };
-ZONES[VZ] = VILLAGE;
+// 십자 모양 마을: 가운데 광장(VZ) + 위/왼쪽/오른쪽/아래 지형. 칸 하나 600x640, col -1/0/1 -> x -600/0/600, row 0/1/2
+const VIL_OWNER = { name: '잠꾸러기 산타', ai: 'walk', req: 0, calm: true };   // calm: 주워도 안 깨고 안 쫓아옴
+const VILLAGE = { name: '산타 마을 광장', terrain: 'village', color: '#e8f4ff', owner: VIL_OWNER };
+const VAREAS = {
+  [-2]: { col: 0, row: 1, zone: VILLAGE },
+  [-3]: { col: 0, row: 0, zone: { name: '오로라 언덕', terrain: 'v_aurora', color: '#1c2550', owner: VIL_OWNER } },
+  [-4]: { col: -1, row: 1, zone: { name: '얼음 호수', terrain: 'v_lake', color: '#cfefff', owner: VIL_OWNER } },
+  [-5]: { col: 1, row: 1, zone: { name: '장난감 공장', terrain: 'v_toys', color: '#ffe0d8', owner: VIL_OWNER } },
+  [-6]: { col: 0, row: 2, zone: { name: '눈 숲', terrain: 'v_forest', color: '#e4f2ea', owner: VIL_OWNER } },
+};
+const VIL_IDS = [-2, -3, -4, -5, -6];
+const isVil = z => VIL_IDS.includes(z);
+for (const k of VIL_IDS) ZONES[k] = VAREAS[k].zone;
 const VILLAGE_TOP = WORLD.h + 400;
+const VILLAGE_BOTTOM = VILLAGE_TOP + WORLD.zoneH * 3;
 try {
   const z9 = localStorage.getItem(ZONE_KEY2);
   if (localStorage.getItem(ZONE_KEY) || z9) ZONES.push(NEW_ZONE);
@@ -202,17 +214,27 @@ const ITEMS = [
   { id: 'studytrio', zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '공부 트리오', income: 200000 },
   { id: 'planettrio',zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '행성 트리오', income: 380000 },
   { id: 'bestbro',   zone: -1, kind: 'trio', rarity: 'secret', chance: 0, name: '베스트 브로', income: 350000 },
-  // 산타 마을에서 훔침 (zone: VZ)
-  { id: 'v_snowball', zone: VZ, rarity: 'common', chance: 26, name: '눈덩이', income: 3000 },
-  { id: 'v_candle', zone: VZ, rarity: 'common', chance: 22, name: '촛불', income: 3200 },
-  { id: 'v_cocoa', zone: VZ, rarity: 'common', chance: 18, name: '코코아 머그', income: 3500 },
-  { id: 'v_penguin', zone: VZ, rarity: 'uncommon', chance: 13, name: '목도리 펭귄', income: 5000 },
-  { id: 'v_wreathcat', zone: VZ, rarity: 'uncommon', chance: 9, name: '리스 고양이', income: 6000 },
-  { id: 'v_fawn', zone: VZ, rarity: 'rare', chance: 6, name: '아기 순록', income: 15000 },
-  { id: 'v_soldier', zone: VZ, rarity: 'epic', chance: 4, name: '장난감 병정', income: 40000 },
-  { id: 'v_aurora', zone: VZ, rarity: 'secret', chance: 1.2, name: '오로라 고래', income: 120000 },
-  { id: 'v_santabot', zone: VZ, rarity: 'secret', chance: 0.5, name: '산타 로봇', income: 160000 },
-  { id: 'v_northstar', zone: VZ, rarity: 'secret', chance: 0.3, name: '북극성 요정', income: 200000 },
+  // 산타 마을에서 훔침 (지형마다 4종, 각 지형 확률 합 100). 광장 -2, 위 오로라 언덕 -3, 왼쪽 얼음 호수 -4, 오른쪽 장난감 공장 -5, 아래 눈 숲 -6
+  { id: 'v_snowball', zone: -2, rarity: 'common', chance: 35, name: '눈덩이', income: 3000 },
+  { id: 'v_candle', zone: -2, rarity: 'common', chance: 30, name: '촛불', income: 3200 },
+  { id: 'v_cocoa', zone: -2, rarity: 'common', chance: 22, name: '코코아 머그', income: 3500 },
+  { id: 'v_penguin', zone: -2, rarity: 'uncommon', chance: 13, name: '목도리 펭귄', income: 5000 },
+  { id: 'v_squirrel', zone: -6, rarity: 'common', chance: 38, name: '솔방울 다람쥐', income: 4000 },
+  { id: 'v_wreathcat', zone: -6, rarity: 'uncommon', chance: 30, name: '리스 고양이', income: 6000 },
+  { id: 'v_fawn', zone: -6, rarity: 'rare', chance: 24, name: '아기 순록', income: 15000 },
+  { id: 'v_owl', zone: -6, rarity: 'epic', chance: 8, name: '눈올빼미', income: 35000 },
+  { id: 'v_icefish', zone: -4, rarity: 'uncommon', chance: 40, name: '얼음 물고기', income: 7000 },
+  { id: 'v_seal', zone: -4, rarity: 'rare', chance: 32, name: '아기 물범', income: 18000 },
+  { id: 'v_polar', zone: -4, rarity: 'epic', chance: 25, name: '스케이트 북극곰', income: 45000 },
+  { id: 'v_aurora', zone: -4, rarity: 'secret', chance: 3, name: '오로라 고래', income: 120000 },
+  { id: 'v_train', zone: -5, rarity: 'uncommon', chance: 40, name: '장난감 기차', income: 8000 },
+  { id: 'v_soldier', zone: -5, rarity: 'epic', chance: 33, name: '장난감 병정', income: 40000 },
+  { id: 'v_jackbox', zone: -5, rarity: 'epic', chance: 24, name: '깜짝 상자', income: 55000 },
+  { id: 'v_santabot', zone: -5, rarity: 'secret', chance: 3, name: '산타 로봇', income: 160000 },
+  { id: 'v_lantern', zone: -3, rarity: 'rare', chance: 55, name: '별 랜턴', income: 22000 },
+  { id: 'v_golem', zone: -3, rarity: 'epic', chance: 38, name: '얼음 수정 골렘', income: 70000 },
+  { id: 'v_northstar', zone: -3, rarity: 'secret', chance: 5, name: '북극성 요정', income: 200000 },
+  { id: 'v_aurorafox', zone: -3, rarity: 'secret', chance: 2, name: '오로라 여우', income: 300000 },
   // 홀리 퓨즈(크리스마스)에서 나옴. 일반~영웅 재료 결과 12 + 비밀 결과 4 (확률은 아래 HOLY_TABLE)
   { id: 'h_ginger', zone: -1, kind: 'holy', rarity: 'common', chance: 0, name: '진저쿠키', income: 60 },
   { id: 'h_pine', zone: -1, kind: 'holy', rarity: 'common', chance: 0, name: '솔방울', income: 150 },
@@ -245,6 +267,7 @@ const TRAITS = {
   hole:    { name: '블랙홀', mul: 4,   chance: 15, color: '#b06bff' },
   trio:    { name: '트리오', mul: 3,   chance: 15, color: '#48ffd2' },
   xmas:    { name: '크리스마스', mul: 3, chance: 20, color: '#ff4a5a' },   // 크리스마스 한정: 산타 썰매가 지나가면 붙음
+  snow:    { name: '눈싸움', mul: 2, chance: 25, color: '#9fdcff' },       // 크리스마스 한정: 눈싸움 눈덩이에 맞으면 붙음
 };
 // short: 아래 알림 줄에 쓰는 짧은 이름 ("Forge가 2배럭을 활성화 했다!")
 const EVENTS = {
@@ -260,6 +283,7 @@ const EVENTS = {
   // 크리스마스 한정 (관리자 패널)
   luck4:    { name: '서버 행운 4배', short: '4배럭' },   // 희귀, 영웅, 비밀이 지형에 나올 확률 4배 (2배럭과 겹치면 4배)
   santa:    { name: '산타 썰매',     short: '산타' },    // 산타 썰매가 지형 위를 날며 크리스마스 특성 + 선물 럭키블럭
+  snowball: { name: '눈싸움',        short: '눈싸움' },  // 눈덩이가 지형을 가로질러 날아감 -> 눈싸움 특성
 };
 // 타이탄 포지 스냅을 하면 켜지는 이벤트
 const SNAP_EVENTS = ['fuseluck', 'fire', 'ufo', 'luck2'];

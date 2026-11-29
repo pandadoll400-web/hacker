@@ -49,9 +49,9 @@ const rollTrait = (it, id) => Math.random() * 100 < TRAITS[id].chance && addTrai
 
 // ---------- 지나다니는 레이저 / UFO ----------
 // 들고 있거나 떨어지는 중인 것은 제외
-const reachable = i => R.items.filter(o => o !== R.player.carry && o.fall <= 0 && zoneAt(o.y) === i);
+const reachable = i => R.items.filter(o => o !== R.player.carry && o.fall <= 0 && zoneAt(o.y, o.x) === i);
 // 지나다니며 특성을 붙이는 이벤트: 이벤트 id -> 지나가는 것
-const PASS_IDS = ['fire', 'ufo', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'santa'];
+const PASS_IDS = ['fire', 'ufo', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'santa', 'snowball'];
 const pickTargets = (i, trait, n) => reachable(i).filter(o => !traitsOf(o).includes(trait)).sort(() => Math.random() - 0.5).slice(0, n);
 function newPass(id, i) {
   const dir = Math.random() < 0.5 ? 1 : -1, q = { id, zone: i, dir, x: dir > 0 ? -70 : WORLD.w + 70 };
@@ -59,6 +59,7 @@ function newPass(id, i) {
   else if (id === 'storm') { q.hit = new Set(); q.bolts = []; q.x = dir > 0 ? -110 : WORLD.w + 110; q.y = zoneTop(i) + 44; }
   else if (id === 'blizzard') { q.hit = new Set(); q.x = dir > 0 ? -90 : WORLD.w + 90; }
   else if (id === 'santa') { q.hit = new Set(); q.x = dir > 0 ? -100 : WORLD.w + 100; q.y = zoneTop(i) + 62; q.drops = santaDrops(); }
+  else if (id === 'snowball') { q.x = dir > 0 ? 48 : WORLD.w - 48; q.y = zoneTop(i) + 96; q.t = 0; q.next = 0.6; q.balls = []; q.targets = pickTargets(i, 'snow', 6); }
   else if (id === 'triobeam') { q.hit = new Set(); q.x = dir > 0 ? -80 : WORLD.w + 80; q.y = zoneTop(i) + 58; }
   else if (id === 'blackhole') { q.x = 130 + Math.random() * (WORLD.w - 260); q.y = zoneTop(i) + 170 + Math.random() * 300; q.t = 0; q.next = 1; q.pull = null; q.targets = pickTargets(i, 'hole', 4); }
   else if (id === 'rainbow') { q.targets = pickTargets(i, 'rainbow', 3); q.trail = []; q.booms = []; q.wait = 0; meteorFrom(q); }
@@ -88,7 +89,7 @@ function updateEvents(dt) {
   }
   for (const id of PASS_IDS) {
     if (!R.live[id]) { R.passTimers[id] = null; continue; }
-    const here = zoneAt(R.player.y);
+    const here = zoneAt(R.player.y, R.player.x);
     const list = R.passTimers[id] || (R.passTimers[id] = ZONES.map((_, i) => (i === here ? 0.6 : 1 + Math.random() * 6)));
     list.forEach((v, i) => {
       if ((list[i] = v - dt) > 0) return;
@@ -132,7 +133,7 @@ function stepRainbow(q, dt) {
   for (const b of q.booms) b.t += dt;
   q.booms = q.booms.filter(b => b.t < 0.9);
   if (q.wait > 0) { q.wait -= dt; if (q.wait <= 0) meteorFrom(q); return; }
-  const gone = o => !R.items.includes(o) || o === R.player.carry || zoneAt(o.y) !== q.zone;
+  const gone = o => !R.items.includes(o) || o === R.player.carry || zoneAt(o.y, o.x) !== q.zone;
   while (q.targets.length && gone(q.targets[0])) q.targets.shift();
   const it = q.targets[0];
   if (!it) { if (!q.booms.length) q.done = true; q.trail = []; q.x = -999; return; }
@@ -148,7 +149,7 @@ function stepRainbow(q, dt) {
   q.targets.shift(); q.trail = []; q.x = -999; q.wait = 0.7;
 }
 function stepUfo(q, dt) {
-  const gone = o => !R.items.includes(o) || o === R.player.carry || zoneAt(o.y) !== q.zone;
+  const gone = o => !R.items.includes(o) || o === R.player.carry || zoneAt(o.y, o.x) !== q.zone;
   while (q.targets.length && gone(q.targets[0])) { q.targets.shift(); q.beam = 0; }
   const it = q.targets[0];
   if (!it) {
@@ -182,7 +183,7 @@ function stepHole(q, dt) {
   if (q.pull) { q.pull.t += dt; if (q.pull.t >= 0.5) q.pull = null; }
   if (q.t > HOLE_T.open && q.t < HOLE_T.close && (q.next -= dt) <= 0) {
     q.next = 0.7;
-    const gone = o => !R.items.includes(o) || o === R.player.carry || zoneAt(o.y) !== q.zone;
+    const gone = o => !R.items.includes(o) || o === R.player.carry || zoneAt(o.y, o.x) !== q.zone;
     while (q.targets.length && gone(q.targets[0])) q.targets.shift();
     const it = q.targets.shift();
     if (it) {
@@ -221,14 +222,35 @@ function stepSanta(q, dt) {
     burst(it.x, it.y - 8, '#ffffff', 8); burst(it.x, it.y - 8, '#ff4a5a', 5);
     rollTrait(it, 'xmas');
   }
-  if (zoneAt(R.player.y) === q.zone) for (const gx of q.drops.filter(gx => (q.dir > 0 ? q.x >= gx : q.x <= gx))) {
+  if (zoneAt(R.player.y, R.player.x) === q.zone) for (const gx of q.drops.filter(gx => (q.dir > 0 ? q.x >= gx : q.x <= gx))) {
     R.gifts.push({ key: 'santa', x: gx, y: zoneTop(q.zone) + 160 + Math.random() * 320, fall: 0.9, born: R.time, life: 120, santa: true });
     if (!q.said) { q.said = true; toast('산타가 산타 럭키블럭을 떨어뜨려요! 2분 안에 닿으면 주워요'); sfx('trait'); }
   }
   q.drops = q.drops.filter(gx => !(q.dir > 0 ? q.x >= gx : q.x <= gx));
   if (q.x < -140 || q.x > WORLD.w + 140) q.done = true;
 }
-const PASS_STEP = { fire: stepFire, ufo: stepUfo, storm: stepStorm, rainbow: stepRainbow, blizzard: stepBlizzard, blackhole: stepHole, triobeam: stepTrio, santa: stepSanta };
+// 눈싸움: 지형 한쪽 눈 요새에서 눈사람이 캐릭터에게 눈덩이를 하나씩 포물선으로 던짐 -> 맞으면 눈싸움 특성 (최대 6개)
+const SNOW_FLY = 0.75;
+function stepSnowball(q, dt) {
+  q.t += dt;
+  const gone = o => !R.items.includes(o) || o === R.player.carry || zoneAt(o.y, o.x) !== q.zone;
+  for (const b of q.balls) {
+    if ((b.f += dt / SNOW_FLY) < 1) continue;
+    b.done = true;
+    burst(b.x1, b.y1, '#ffffff', 14); burst(b.x1, b.y1, '#9fdcff', 6);
+    if (Math.abs(b.y1 - R.player.y) < 500) R.shake = Math.max(R.shake, 0.12);
+    if (!gone(b.it)) rollTrait(b.it, 'snow');
+  }
+  q.balls = q.balls.filter(b => !b.done);
+  while (q.targets.length && gone(q.targets[0])) q.targets.shift();
+  if ((q.next -= dt) <= 0 && q.targets.length) {
+    q.next = 0.55;
+    const it = q.targets.shift();
+    q.balls.push({ it, f: 0, x0: q.x + q.dir * 18, y0: q.y - 20, x1: it.x, y1: it.y - 10 });
+  }
+  if ((!q.targets.length && !q.balls.length && q.t > 1.2) || q.t > 12) q.done = true;
+}
+const PASS_STEP = { fire: stepFire, ufo: stepUfo, storm: stepStorm, rainbow: stepRainbow, blizzard: stepBlizzard, blackhole: stepHole, triobeam: stepTrio, santa: stepSanta, snowball: stepSnowball };
 const RAINBOW = ['#ff4a5a', '#ff9a2e', '#ffe14a', '#5dff7a', '#48b8ff', '#a26bff'];
 
 // "Forge가 2배럭을 활성화 했다!" (받침이 있으면 을, 없으면 를)
@@ -498,6 +520,24 @@ const ICON_ART = {
     p.move(0, 4, () => ITEM_ART.h_ornament(p), 0, 0.95);
     p.oval(-8, -24, 8, 4, '#2f9a58', 1.6, -0.4); p.oval(8, -24, 8, 4, '#2f9a58', 1.6, 0.4); p.circ(0, -23, 3, '#e8283a', 1.2);
   },
+  // 눈싸움: 눈 요새 + 눈사람이 눈덩이를 던지는 자세 (이벤트 아이콘, 지나가는 그림)
+  snowball(p) {
+    glow(p.c, 0, 6, 34, '#9fdcff', 0.4);
+    p.path(c => { c.moveTo(-34, 30); c.lineTo(-34, 14); c.quadraticCurveTo(-30, 8, -24, 12); c.quadraticCurveTo(-18, 6, -12, 12); c.quadraticCurveTo(-6, 6, 0, 12); c.lineTo(0, 30); c.closePath(); }, '#eaf6ff', 2.4, [-34, 6, 34, 24]);
+    for (const [x, y] of [[-26, 22], [-14, 24], [-20, 16], [-6, 22]]) p.circ(x, y, 4.2, '#ffffff', 1.4);
+    p.circ(8, 14, 13, '#ffffff', 2.4); p.circ(8, -8, 10, '#ffffff', 2.4);
+    p.eyes(8, -10, 4, 1.8); p.poly([8, -6, 18, -4, 8, -3], '#ff8a2e', 1.2);
+    p.rect(-1, -2, 18, 5, '#e8283a', 2, 1.4); p.rect(10, 1, 5, 10, '#e8283a', 2, 1.2);
+    p.line([18, 10, 26, -4], '#7a4a2a', 3); p.circ(28, -8, 6.5, '#ffffff', 2); p.circ(29.5, -6.5, 2.6, '#cfe8ff', 0);
+    p.line([-1, 10, -8, 2], '#7a4a2a', 3);
+    for (const [x, y] of [[20, -24], [-18, -14], [30, 18]]) flakeArt(p.c, x, y, 3.4, '#ffffff', 1.4);
+  },
+  t_snow(p) {
+    p.circ(0, 4, 24, '#ffffff', 2.6); p.circ(7, 11, 10, '#e2f2ff', 0); p.gloss(-9, -8, 6, 3);
+    p.eyes(0, 0, 6, 2.6); p.grin(0, 9, 3.4);
+    p.oval(-25, 10, 8, 10, '#e8283a', 2.2, -0.3); p.oval(25, 10, 8, 10, '#2f9a58', 2.2, 0.3);
+    flakeArt(p.c, 22, -24, 6, '#ffffff', 2);
+  },
   luck2(p) { glow(p.c, 0, 0, 34, '#5dff7a', 0.5); p.move(0, -2, () => cloverArt(p, '#3fd46a'), 0.15, 1.05); p.text('x2', 18, 22, 14, '#eaffd8'); },
   fuseluck: p => holyLuckArt(p),   // 홀리 퓨즈 + 호랑가시 잎 (예전: 로얄 퓨즈 + 클로버)
   fire(p) { p.move(0, -12, () => droneArt(p), 0, 0.8); p.poly([-4, 2, 4, 2, 9, 33, -9, 33], '#ff5a22', 0); p.poly([-1.8, 2, 1.8, 2, 4, 33, -4, 33], '#fff3a0', 0); flameArt(p, -14, 32, 9, 1); flameArt(p, 14, 32, 9, 2); },
@@ -617,6 +657,12 @@ function drawTraits(c, p, it, x, y, size, t) {
     for (let k = 0; k < 3; k++) { const f = (t * 0.6 + k / 3) % 1; c.globalAlpha = 1 - f; star(c, x + Math.sin(k * 2.1 + t) * r * 0.8, y - r * 1.1 + f * r * 1.6, size * 0.035, '#ffffff'); }
     c.globalAlpha = 1;
   }
+  if (list.includes('snow')) {
+    glow(c, x, y, r * 1.35, '#9fdcff', 0.24);
+    for (let k = 0; k < 3; k++) { const a = t * 1.9 + k * TAU / 3, cx = x + Math.cos(a) * r * 1.05, cy = y + Math.sin(a) * r * 0.45, s = size * 0.065; c.fillStyle = INK; c.beginPath(); c.arc(cx, cy, s + 1.6, 0, TAU); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(cx, cy, s, 0, TAU); c.fill(); c.fillStyle = '#cfe8ff'; c.beginPath(); c.arc(cx + s * 0.3, cy + s * 0.3, s * 0.45, 0, TAU); c.fill(); }
+    const f = (t * 0.8) % 1; c.globalAlpha = 1 - f; for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 0.4; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x + Math.cos(a) * r * (0.5 + f * 0.7), y - r * 0.9 + Math.sin(a) * r * 0.25 * (0.5 + f), size * 0.025, 0, TAU); c.fill(); }
+    c.globalAlpha = 1;
+  }
   if (list.includes('trio')) {
     glow(c, x, y, r * 1.45, '#48ffd2', 0.26);
     TRIO_COLORS.forEach((col, k) => {
@@ -641,6 +687,7 @@ function drawPass(c, p, q, t) {
   if (q.id === 'blackhole') { drawHole(c, p, q, t); return; }
   if (q.id === 'triobeam') { drawTrio(c, p, q, t); return; }
   if (q.id === 'santa') { drawSanta(c, p, q, t); return; }
+  if (q.id === 'snowball') { drawSnowball(c, p, q, t); return; }
   if (q.id === 'fire') {
     const top = zoneTop(q.zone), y0 = top + 26, y1 = top + WORLD.zoneH - 14, k = 1 + Math.sin(t * 34) * 0.15;
     c.globalAlpha = 0.28; c.fillStyle = '#ff5a22'; c.fillRect(q.x - 15 * k, y0, 30 * k, y1 - y0); c.globalAlpha = 0.6; c.fillRect(q.x - 7 * k, y0, 14 * k, y1 - y0); c.globalAlpha = 1; c.fillStyle = '#fff3a0'; c.fillRect(q.x - 2.6, y0, 5.2, y1 - y0);
@@ -704,6 +751,18 @@ function drawSanta(c, p, q, t) {
   c.globalAlpha = 1;
   glow(c, q.x, q.y, 64, '#ff5a6a', 0.35);
   c.save(); c.translate(q.x, q.y + bob); if (q.dir < 0) c.scale(-1, 1); c.drawImage(icon('santa'), -54, -54, 108, 108); c.restore();
+}
+function drawSnowball(c, p, q, t) {
+  c.save(); c.globalAlpha = Math.min(1, q.t / 0.4); c.translate(q.x, q.y + (calmMotion ? 0 : Math.sin(t * 4) * 2)); if (q.dir < 0) c.scale(-1, 1); c.drawImage(icon('snowball'), -50, -50, 100, 100); c.restore();
+  for (const b of q.balls) {
+    const gx = b.x0 + (b.x1 - b.x0) * b.f, gy = b.y0 + (b.y1 - b.y0) * b.f, x = gx, y = gy - Math.sin(b.f * Math.PI) * 120;
+    shadow(c, gx, gy + 26, 8, 0.25);
+    for (let n = 1; n <= 3; n++) { const g = Math.max(0, b.f - n * 0.05), tx = b.x0 + (b.x1 - b.x0) * g, ty = b.y0 + (b.y1 - b.y0) * g - Math.sin(g * Math.PI) * 120; c.globalAlpha = 0.35 / n; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(tx, ty, 8 - n, 0, TAU); c.fill(); }
+    c.globalAlpha = 1;
+    c.fillStyle = INK; c.beginPath(); c.arc(x, y, 10.5, 0, TAU); c.fill();
+    c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x, y, 8.5, 0, TAU); c.fill();
+    c.fillStyle = '#cfe8ff'; c.beginPath(); c.arc(x + 2.5, y + 2.5, 4, 0, TAU); c.fill();
+  }
 }
 function drawTrio(c, p, q, t) {
   const top = zoneTop(q.zone), y0 = q.y + 20, y1 = top + WORLD.zoneH - 14, f = calmMotion ? 0 : Math.sin(t * 20) * 0.12;

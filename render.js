@@ -15,7 +15,7 @@ function resize() {
 function toWorld(x, y) {
   let wx = x / view.scale, wy = y / view.scale;
   if (on('flip')) { wx = view.w - wx; wy = view.h - wy; }
-  return { x: wx, y: wy + view.camY };
+  return { x: wx + (view.camX || 0), y: wy + view.camY };
 }
 const hitBuilding = q => liveBuildings().find(k => { const b = BUILDINGS[k]; return Math.abs(q.x - b.x) < b.w / 2 && q.y > b.y - b.h && q.y < b.y + 14; }) || null;
 const isHot = k => R.nearBuild === k || hoverBuild === k;
@@ -32,17 +32,20 @@ function label(text, x, y, size, color, back) {
 function render(dt = 0.016) {
   const p = R.player, t = R.time;
   ctx.imageSmoothingQuality = 'high';
-  const vil = !R.snap && zoneAt(p.y) === VZ;
-  const target = vil ? clamp(p.y - view.h * 0.54, VILLAGE_TOP - 60, Math.max(VILLAGE_TOP - 60, VILLAGE_TOP + WORLD.zoneH + 60 - view.h)) : clamp((R.snap ? (R.snap.kind === 2 ? R.snap.y : R.snap.y - 60) : p.y) - view.h * (!R.snap && p.y >= WORLD.baseTop ? 0.44 : 0.54), worldTop() - 80, Math.max(worldTop() - 80, WORLD.h + BASE_PAD - view.h));
+  const vil = !R.snap && inVillage();
+  const target = vil ? clamp(p.y - view.h * 0.54, VILLAGE_TOP - 60, Math.max(VILLAGE_TOP - 60, VILLAGE_BOTTOM + 60 - view.h)) : clamp((R.snap ? (R.snap.kind === 2 ? R.snap.y : R.snap.y - 60) : p.y) - view.h * (!R.snap && p.y >= WORLD.baseTop ? 0.44 : 0.54), worldTop() - 80, Math.max(worldTop() - 80, WORLD.h + BASE_PAD - view.h));
   R.camY = R.camY === null || Math.abs(target - R.camY) > 900 ? target : R.camY + (target - R.camY) * (1 - Math.exp(-dt * 9));
-  const camY = view.camY = R.camY, k = view.dpr * view.scale, vis = (y, m = 90) => y > camY - m && y < camY + view.h + m;
+  // 산타 마을에서만 카메라가 좌우로도 따라감 (마을 밖은 항상 0)
+  const targetX = vil ? clamp(p.x - view.w / 2, -WORLD.w, WORLD.w * 2 - view.w) : 0;
+  R.camX = R.camX == null || !vil || Math.abs(targetX - R.camX) > 900 ? targetX : R.camX + (targetX - R.camX) * (1 - Math.exp(-dt * 9));
+  const camY = view.camY = R.camY, camX = view.camX = R.camX, k = view.dpr * view.scale, vis = (y, m = 90) => y > camY - m && y < camY + view.h + m;
   ctx.setTransform(k, 0, 0, k, 0, 0);
   ctx.globalAlpha = 1;
   ctx.fillStyle = '#0b0720'; ctx.fillRect(0, 0, view.w, view.h);
   ctx.save();
   if (on('flip')) { ctx.translate(view.w, view.h); ctx.rotate(Math.PI); }
   if (R.shake > 0 && !calmMotion) ctx.translate(view.w / 2, view.h / 2), ctx.scale(1.05, 1.05), ctx.translate(-view.w / 2, -view.h / 2), ctx.translate((Math.random() - 0.5) * 22 * R.shake, (Math.random() - 0.5) * 22 * R.shake);
-  ctx.translate(0, -camY);
+  ctx.translate(-camX, -camY);
 
   // 바닥: 아래 지형부터 그려서 위 지형 경계가 덮도록
   if (vis(WORLD.baseTop + 380, 500)) ctx.drawImage(baseGround(), 0, WORLD.baseTop, WORLD.w, WORLD.baseH + BASE_PAD);
@@ -55,14 +58,14 @@ function render(dt = 0.016) {
     if (z.terrain === 'sand') for (const f of FEATURES[i]) { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(Math.floor(t * 6) * 0.6); ctx.lineWidth = 4; ctx.strokeStyle = '#5a351288'; ctx.beginPath(); ctx.arc(0, 0, f.r * 0.55, 0, 4.2); ctx.stroke(); ctx.restore(); }
   });
   ZONES.forEach((z, i) => { if (vis(zoneBottom(i))) drawBorder(z, i, t); });
-  if (zoneBottom(VZ) > camY - 40 && zoneTop(VZ) < camY + view.h + 40) { ctx.drawImage(ground(VZ), 0, zoneTop(VZ), WORLD.w, WORLD.zoneH + EDGE); label('산타 마을', WORLD.w / 2, VILLAGE_TOP + 26, 16, '#ffffff', '#b81e30e6'); }
+  if (VILLAGE_BOTTOM + 200 > camY && VILLAGE_TOP - 200 < camY + view.h) drawVillage(camX, camY, t);
   ctx.lineJoin = ctx.lineCap = 'round';
 
   // y좌표 순서로 그려 앞뒤가 자연스럽게 겹침
   const list = [];
   for (const it of R.items) if (it !== p.carry && vis(it.y, 150)) list.push([it.y + 20, () => drawGroundItem(it, t)]);
   ZONES.forEach((z, i) => { const b = bedOf(i); if (vis(b.y, 150)) list.push([b.y - 30, () => drawBedCached(b, i, R.owners[i].state === 'sleep')]); });
-  { const b = bedOf(VZ), vo = R.owners[VZ]; if (vo && vis(b.y, 150)) list.push([b.y - 30, () => drawBedCached(b, VZ, vo.state === 'sleep')]); if (vo && vis(vo.y, 150)) list.push([vo.state === 'sleep' ? vo.y + 10 : vo.y + 30, () => drawOwner(vo, t)]); }
+  { const b = bedOf(VZ), vo = R.owners[VZ]; if (vo && vis(b.y, 150)) list.push([b.y - 30, () => drawBedCached(b, VZ, true)]); if (vo && vis(vo.y, 150)) list.push([vo.y + 10, () => drawOwner(vo, t)]); }
   if (villageOpen() && vis(BASE_PORTAL.y, 120)) list.push([BASE_PORTAL.y, () => drawPortal(ctx, BASE_PORTAL.x, BASE_PORTAL.y, t, '산타 마을')]);
   if (vis(VILLAGE_PORTAL.y, 120)) list.push([VILLAGE_PORTAL.y, () => drawPortal(ctx, VILLAGE_PORTAL.x, VILLAGE_PORTAL.y, t, '기지로')]);
   for (const o of R.owners) if (vis(o.y, 150)) list.push([o.state === 'sleep' ? o.y + 10 : o.y + 30, () => drawOwner(o, t)]);
@@ -95,6 +98,17 @@ function render(dt = 0.016) {
     ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.globalAlpha = 0.85;
     const kx = sx + stick.dx * 46, ky = sy + stick.dy * 46, g = ctx.createRadialGradient(kx - 8, ky - 8, 2, kx, ky, 26); g.addColorStop(0, '#fff'); g.addColorStop(1, '#9fb0ff'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(kx, ky, 24, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
   }
+}
+// 산타 마을: 십자 밖은 밤하늘 + 눈발, 아래 줄부터 그려서 위 지형 경계가 덮음. 지형마다 이름표
+function drawVillage(camX, camY, t) {
+  ctx.fillStyle = '#0d1430'; ctx.fillRect(camX - 40, Math.max(camY - 40, VILLAGE_TOP - 400), view.w + 80, view.h + 80);
+  if (!calmMotion) { ctx.fillStyle = '#ffffff'; for (let n = 0; n < 40; n++) { const f = (t * (0.05 + (n % 5) * 0.012) + n * 0.137) % 1, x = camX + ((n * 97.3) % view.w) + Math.sin(t + n) * 10, y = camY + f * view.h; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.arc(x, y, 1.5 + (n % 3), 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; }
+  for (const k of [...VIL_IDS].sort((a, b) => VAREAS[b].row - VAREAS[a].row)) {
+    const x = zoneLeft(k), y = zoneTop(k);
+    if (x > camX + view.w + 20 || x + WORLD.w < camX - 20 || y > camY + view.h + 40 || y + WORLD.zoneH + EDGE < camY - 40) continue;
+    ctx.drawImage(ground(k), x, y, WORLD.w, WORLD.zoneH + EDGE);
+  }
+  for (const k of VIL_IDS) label(ZONES[k].name, zoneLeft(k) + WORLD.w / 2, zoneTop(k) + 26, 16, '#ffffff', k === VZ ? '#b81e30e6' : '#1f6a46e6');
 }
 // 럭키블럭: 손에서 앞으로 떨어짐 -> 통통 -> 흔들리며 빛 -> 펑! 캐릭터 등장
 function drawOpening(o, t) {
@@ -362,7 +376,7 @@ let vignette, vigKey = '';
 function drawOverlay(t) {
   const key = view.w + 'x' + Math.round(view.h);
   if (key !== vigKey) { vigKey = key; vignette = layer(150, 225, c => { const g = c.createRadialGradient(75, 105, 60, 75, 112, 160); g.addColorStop(0, '#0a042000'); g.addColorStop(1, '#0a042066'); c.fillStyle = g; c.fillRect(0, 0, 150, 225); }); }
-  const tint = c => { ctx.fillStyle = c; ctx.fillRect(0, 0, view.w, view.h); }, z = zoneAt(R.player.y);
+  const tint = c => { ctx.fillStyle = c; ctx.fillRect(0, 0, view.w, view.h); }, z = zoneAt(R.player.y, R.player.x);
   if (z >= 0) { const k = { lava: '#ff3a1a14', void: '#5a2fd01c', ice: '#8fd8ff12', sand: '#ffb84a10', trees: '#00402a1c', none: '#fff6a00c', core: '#00ffd210', space: '#3a2fff18', heaven: '#fff6c014' }[ZONES[z].terrain]; tint(k); }
   ctx.drawImage(vignette, 0, 0, view.w, view.h);
   if (on('gold')) tint('#ffc4001f');

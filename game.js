@@ -18,10 +18,14 @@ const fuseName = () => (fuseKind() === 'holy' ? '홀리 퓨즈' : '로얄 퓨즈
 const buildingOn = k => (k === 'fuse' ? fuseVisible() : k === 'trio' ? trioOpen() : true);
 const liveBuildings = () => Object.keys(BUILDINGS).filter(buildingOn);
 const SPAWN = { x: 300, y: WORLD.baseTop + 180 };
-const zoneTop = i => (i === VZ ? VILLAGE_TOP : WORLD.baseTop - WORLD.zoneH * (i + 1));
-const zoneBottom = i => (i === VZ ? VILLAGE_TOP + WORLD.zoneH : WORLD.baseTop - WORLD.zoneH * i);
-const zoneAt = y => (y >= VILLAGE_TOP ? VZ : y >= WORLD.baseTop ? -1 : Math.min(ZONES.length - 1, Math.floor((WORLD.baseTop - y) / WORLD.zoneH)));
-const bedOf = i => ({ x: WORLD.w / 2, y: zoneTop(i) + 220 });
+const zoneTop = i => (VAREAS[i] ? VILLAGE_TOP + WORLD.zoneH * VAREAS[i].row : WORLD.baseTop - WORLD.zoneH * (i + 1));
+const zoneBottom = i => zoneTop(i) + WORLD.zoneH;
+const zoneLeft = i => (VAREAS[i] ? WORLD.w * VAREAS[i].col : 0);
+// 마을 칸 찾기: (col,row) -> 지형 번호. 십자 밖이면 null
+const villageCell = (x, y) => { const col = Math.floor(x / WORLD.w), row = Math.floor((y - VILLAGE_TOP) / WORLD.zoneH); return VIL_IDS.find(k => VAREAS[k].col === col && VAREAS[k].row === row) ?? null; };
+// x를 안 주면 가운데 줄(광장, 위, 아래)로 봄. 십자 밖이면 광장
+const zoneAt = (y, x = WORLD.w / 2) => (y >= VILLAGE_TOP ? villageCell(x, y) ?? villageCell(WORLD.w / 2, clamp(y, VILLAGE_TOP, VILLAGE_BOTTOM - 1)) ?? VZ : y >= WORLD.baseTop ? -1 : Math.min(ZONES.length - 1, Math.floor((WORLD.baseTop - y) / WORLD.zoneH)));
+const bedOf = i => ({ x: zoneLeft(i) + WORLD.w / 2, y: zoneTop(i) + 220 });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
@@ -54,7 +58,7 @@ function makeFeatures(z, i) {
   return out;
 }
 const FEATURES = ZONES.map(makeFeatures);
-FEATURES[VZ] = makeFeatures(VILLAGE, VZ);
+for (const k of VIL_IDS) FEATURES[k] = makeFeatures(ZONES[k], k);
 // 맨 위 지형의 위쪽 끝 (숨겨진 지형이 생성되면 y가 음수까지 올라감)
 const worldTop = () => zoneTop(ZONES.length - 1);
 
@@ -75,9 +79,9 @@ function resetRuntime() {
   R.tiles.clear();
   R.player = { ...SPAWN, vx: 0, vy: 0, carry: null, block: null, stun: 0, inv: 0, scared: false, dir: 'down', face: 1, moving: false, walk: 0 };
   R.owners = ZONES.map((z, i) => ({ zone: i, ...bedOf(i), state: 'sleep', timer: 0, cycle: 0, face: 1 }));
-  R.owners[VZ] = { zone: VZ, ...bedOf(VZ), state: 'sleep', timer: 0, cycle: 0, face: 1 };
+  for (const k of VIL_IDS) R.owners[k] = { zone: k, ...bedOf(k), state: 'sleep', timer: 0, cycle: 0, face: 1 };
   ZONES.forEach((_, i) => refill(i, 0));
-  refill(VZ, 0);
+  for (const k of VIL_IDS) refill(k, 0);
   R.portalCd = 0;
   for (const f of S.field || []) spawnPinned(f, 0);
 }
@@ -120,8 +124,9 @@ function ageItems() {
 function freeSpot(i) {
   let p;
   for (let k = 0; k < 80; k++) {
-    p = { x: 52 + Math.random() * (WORLD.w - 104), y: zoneTop(i) + 70 + Math.random() * (WORLD.zoneH - 190) };
-    if (dist(p, bedOf(i)) < 115) continue;
+    p = { x: zoneLeft(i) + 52 + Math.random() * (WORLD.w - 104), y: zoneTop(i) + 70 + Math.random() * (WORLD.zoneH - 190) };
+    if ((!isVil(i) || i === VZ) && dist(p, bedOf(i)) < 115) continue;
+    if (i === VZ && dist(p, VILLAGE_PORTAL) < 90) continue;
     if (ZONES[i].terrain === 'core') { if (FEATURES[i].some(f => Math.abs(f.y - p.y) < 34)) continue; }
     else if (ZONES[i].terrain !== 'sand' && FEATURES[i].some(f => dist(f, p) < f.r + 40)) continue;
     if (k < 60 && R.items.some(o => dist(o, p) < 78)) continue;
@@ -161,13 +166,14 @@ function refill(i, fall = 0.3) { while (basics(i).length < BALANCE.itemsPerZone)
 function rerollItems() {
   R.items = R.items.filter(o => o === R.player.carry || o.away || o.left || o.pin);
   ZONES.forEach((_, i) => refill(i, 0.5));
+  for (const k of VIL_IDS) refill(k, 0.5);
 }
 // 관리자 라이브 스폰: 플레이어가 있는 지형(기지면 1지형)에 하늘에서 떨어짐, 2분 동안 있음
 function liveSpawn(id) {
   if (id === '!clear') return clearLiveSpawns();
   if (typeof id === 'string' && id[0] === '@') { const [key, n] = id.slice(1).split(':'); return spawnBlocks(key, Number(n) || 1); }
   if (!Object.hasOwn(ITEM_BY_ID, id) || !R.player) return null;
-  const pz = zoneAt(R.player.y), it = spawnItem(pz === VZ ? VZ : Math.max(0, pz), id, 0.9, true);
+  const pz = zoneAt(R.player.y, R.player.x), it = spawnItem(isVil(pz) ? pz : Math.max(0, pz), id, 0.9, true);
   it.life = 120; it.live = true;
   burst(it.x, it.y - 80, '#ffe14a', 24); burst(it.x, it.y - 80, rarOf(it).color, 18);
   feed(`Forge가 ${josa(defOf(it).name)} 스폰했다!`); toast(`라이브 스폰! ${iga(defOf(it).name)} ${ZONES[it.zone].name}에 떨어졌어요`); sfx('trait');
@@ -191,14 +197,15 @@ const SPAWN_BLOCK_COUNTS = [1, 5, 7];
 function spawnBlocks(key, n = 1) {
   if (!Object.hasOwn(LUCKY_BLOCKS, key) || !R.player) return null;
   n = Math.max(1, Math.min(10, Math.floor(n)));
-  const p = R.player, z = zoneAt(p.y), out = [];
+  const p = R.player, z = zoneAt(p.y, p.x), vil = isVil(z), out = [];
+  const x0 = vil ? zoneLeft(z) : 0, y0 = vil ? zoneTop(z) + 60 : worldTop() + 60, y1 = vil ? zoneBottom(z) - 40 : WORLD.h - 40;
   for (let i = 0; i < n; i++) {
     let pos = null;
     for (let k = 0; k < 40; k++) {
       const a = Math.random() * TAU, r = 110 + Math.random() * 130;
-      const q = { x: clamp(p.x + Math.cos(a) * r, 50, WORLD.w - 50), y: clamp(p.y + Math.sin(a) * r * 0.7, worldTop() + 60, WORLD.h - 40) };
+      const q = { x: clamp(p.x + Math.cos(a) * r, x0 + 50, x0 + WORLD.w - 50), y: clamp(p.y + Math.sin(a) * r * 0.7, y0, y1) };
       pos = q;
-      if (zoneAt(q.y) === z && !R.gifts.some(g => dist(g, q) < 60)) break;
+      if (zoneAt(q.y, q.x) === z && !R.gifts.some(g => dist(g, q) < 60)) break;
     }
     const g = { key, x: pos.x, y: pos.y, fall: 0.8 + i * 0.12, born: R.time, life: 120 };
     R.gifts.push(g); out.push(g);
@@ -254,14 +261,16 @@ function openHoly(announce) {
 // ---------- 산타 마을 포탈 ----------
 const villageOpen = () => eventOn('village');
 const BASE_PORTAL = { x: 476, y: WORLD.baseTop + 196 };
-const VILLAGE_PORTAL = { x: WORLD.w / 2, y: VILLAGE_TOP + WORLD.zoneH - 70 };
-const inVillage = () => !!R.player && zoneAt(R.player.y) === VZ;
+const VILLAGE_PORTAL = { x: WORLD.w / 2, y: zoneTop(VZ) + 480 };
+const inVillage = () => !!R.player && R.player.y >= VILLAGE_TOP;
+// 화면 왼쪽 끝 x (산타 마을에서만 카메라가 좌우로 움직임)
+const camLeft = () => (typeof view !== 'undefined' && view.camX) || 0;
 function goVillage(into) {
   const p = R.player;
   if (into) { p.x = VILLAGE_PORTAL.x; p.y = VILLAGE_PORTAL.y - 90; } else { p.x = BASE_PORTAL.x - 70; p.y = BASE_PORTAL.y + 40; }
-  p.vx = p.vy = 0; R.portalCd = 1; R.camY = null;
+  p.vx = p.vy = 0; R.portalCd = 1; R.camY = null; R.camX = null;
   burst(p.x, p.y, '#ff5a6a', 24); burst(p.x, p.y, '#7dff9a', 18); sfx('trait');
-  if (into) toast('산타 마을! 캐릭터를 훔쳐서 아래 포탈로 돌아가세요'); else if (!villageOpen()) toast('산타 마을이 닫혔어요. 기지로 돌아왔어요');
+  if (into) toast('산타 마을! 위·아래·양옆 지형도 돌아보고, 훔친 캐릭터는 광장 포탈로 가져가세요'); else if (!villageOpen()) toast('산타 마을이 닫혔어요. 기지로 돌아왔어요');
 }
 function updatePortals(dt) {
   if (!R.player || R.snap) return;
@@ -327,6 +336,7 @@ function tryGrab() {
   burst(it.x, it.y, rarOf(it).color, 10);
   // 어느 지형에 놓여 있든 주우면 그 물건 지형의 주인이 쫓아옴
   const o = R.owners[it.zone], need = ZONES[it.zone].owner.req;
+  if (ZONES[it.zone].owner.calm) return;     // 산타 마을: 산타는 계속 자고 안 쫓아옴
   if (speedStat() < need) {                  // 스피드 부족: 바로 잡힘
     p.scared = true; o.state = 'instant'; R.shake = 0.3;
     toast(`스피드 부족! ${need} 필요 (지금 ${Math.floor(speedStat())})`);
@@ -338,7 +348,7 @@ function tryGrab() {
 function dropCarry() {
   const p = R.player, it = p.carry;
   p.carry = null;
-  if (zoneAt(p.y) === it.zone) { sendHome(it); toast('같은 지형이라 원래 자리로 돌아갔어요'); }
+  if (zoneAt(p.y, p.x) === it.zone) { sendHome(it); toast('같은 지형이라 원래 자리로 돌아갔어요'); }
   else { layDown(it); toast('여기에 내려놨어요'); }
   calm(R.owners[it.zone]);
   sfx('drop');
@@ -352,7 +362,7 @@ function calm(o) { if (o.state !== 'sleep') o.state = 'return'; }
 // 잡히면 들고 있던 물건을 그 자리에 떨어뜨리고 잠깐 기절
 function dropHere(it) {
   const p = R.player;
-  if (zoneAt(p.y) === it.zone) {
+  if (zoneAt(p.y, p.x) === it.zone) {
     const spot = { x: p.x, y: p.y };
     Object.assign(it, { x: spot.x, y: spot.y, home: spot, away: false, left: false, born: R.time, life: it.pin ? Infinity : itemLife() });
     const list = basics(it.zone).filter(o => o !== it);
@@ -445,7 +455,7 @@ function openBlock() {
   const it = { id: rollBlock(id), gold: false }, first = !S.dex[it.id];
   S.inv.push(it); S.dex[it.id] = (S.dex[it.id] || 0) + 1; writeSave();
   const y = Math.min(p.y + 80, WORLD.h + 200);
-  R.opening = { t: 0, it, first, block: id, x0: p.x, y0: p.y - 78, x: clamp(p.x, 60, WORLD.w - 60), y, popped: false };
+  R.opening = { t: 0, it, first, block: id, x0: p.x, y0: p.y - 78, x: clamp(p.x, camLeft() + 60, camLeft() + WORLD.w - 60), y, popped: false };
   sfx('grab');
   return true;
 }
@@ -486,7 +496,7 @@ function updateOpening(dt) {
 }
 
 // ---------- 로얄 퓨즈 ----------
-const fuseable = it => defOf(it).zone >= 0 || defOf(it).zone === VZ;
+const fuseable = it => defOf(it).zone >= 0 || isVil(defOf(it).zone);
 const allSecret = mats => mats.length === BALANCE.fuseSlots && mats.every(it => defOf(it).rarity === 'secret');
 // 재료 하나의 확률 줄. 퓨즈럭이면 FUSE_LUCK_TABLE의 같은 줄
 function fuseRow(it, all4, luck, holy = fuseKind() === 'holy') {
@@ -638,7 +648,7 @@ function penPos(k) {
   return { x: cx + Math.sin(t * 0.55 + k * 2.1) * 20, y: PEN.y + 84 + Math.sin(t * 0.8 + k * 1.3) * 10 };
 }
 function updatePlayer(dt) {
-  const p = R.player, z = zoneAt(p.y), terr = z < 0 ? 'none' : ZONES[z].terrain;
+  const p = R.player, z = zoneAt(p.y, p.x), terr = z < 0 ? 'none' : ZONES[z].terrain;
   p.stun = Math.max(0, p.stun - dt); p.inv = Math.max(0, p.inv - dt);
   const stuck = p.stun > 0 || p.scared || !!R.snap;
   let ix = stuck ? 0 : R.input.x, iy = stuck ? 0 : R.input.y;
@@ -649,8 +659,11 @@ function updatePlayer(dt) {
   const k = 1 - Math.exp(-(terr === 'ice' ? 2.4 : terr === 'space' ? 6 : 18) * dt);
   p.vx += (ix * sp - p.vx) * k; p.vy += (iy * sp - p.vy) * k;
   if (stuck) p.vx = p.vy = 0;
-  p.x = clamp(p.x + p.vx * dt, 22, WORLD.w - 22);
-  p.y = z === VZ ? clamp(p.y + p.vy * dt, VILLAGE_TOP + 40, VILLAGE_TOP + WORLD.zoneH - 30) : clamp(p.y + p.vy * dt, worldTop() + 40, WORLD.h - 30);
+  if (inVillage()) villageMove(p, p.vx * dt, p.vy * dt);
+  else {
+    p.x = clamp(p.x + p.vx * dt, 22, WORLD.w - 22);
+    p.y = clamp(p.y + p.vy * dt, worldTop() + 40, WORLD.h - 30);
+  }
   const v = Math.hypot(p.vx, p.vy);
   p.moving = v > 20;
   if (p.moving) {
@@ -659,7 +672,7 @@ function updatePlayer(dt) {
     if ((R.stepTimer += dt) > 0.13) { R.stepTimer = 0; dust(p.x, p.y + 24, terr); }
   }
 
-  const nz = zoneAt(p.y), nt = nz < 0 ? 'none' : ZONES[nz].terrain;
+  const nz = zoneAt(p.y, p.x), nt = nz < 0 ? 'none' : ZONES[nz].terrain;
   if (nt === 'trees') for (const f of FEATURES[nz]) pushOut(p, f, f.r + 12);
   if (nt === 'lava' && p.inv <= 0) {
     const f = FEATURES[nz].find(q => dist(q, p) < q.r - 4);
@@ -682,11 +695,17 @@ function updatePlayer(dt) {
   if (it) {
     it.x = p.x; it.y = p.y;
     // 자기 지형 밖으로 나간 순간 빈자리를 바로 채움
-    if (!it.left && !it.away && zoneAt(p.y) !== it.zone) { it.left = true; if (!it.rain) refill(it.zone); }
-    if (p.y >= WORLD.baseTop && zoneAt(p.y) !== VZ) deposit();   // 산타 마을(기지 아래)은 기지가 아님
+    if (!it.left && !it.away && zoneAt(p.y, p.x) !== it.zone) { it.left = true; if (!it.rain) refill(it.zone); }
+    if (p.y >= WORLD.baseTop && !inVillage()) deposit();   // 산타 마을(기지 아래)은 기지가 아님
   }
   R.nearest = p.carry ? null : nearestItem();
   R.nearBuild = liveBuildings().find(k => Math.abs(p.x - BUILDINGS[k].x) < 95 && Math.abs(p.y - BUILDINGS[k].y) < 70) || null;
+}
+// 산타 마을 이동: 십자 모양 안에서만. 몸 둘레(가로 22, 위 40, 아래 30)가 전부 마을 칸 안이어야 함. 축마다 따로 막아서 벽을 따라 미끄러짐
+const villageFree = (x, y) => villageCell(x - 22, y - 40) !== null && villageCell(x + 22, y - 40) !== null && villageCell(x - 22, y + 30) !== null && villageCell(x + 22, y + 30) !== null;
+function villageMove(p, dx, dy) {
+  if (villageFree(p.x + dx, p.y)) p.x += dx; else p.vx = 0;
+  if (villageFree(p.x, p.y + dy)) p.y += dy; else p.vy = 0;
 }
 function pushOut(a, f, r) {
   const dx = a.x - f.x, dy = a.y - f.y, d = Math.hypot(dx, dy) || 1;
@@ -706,7 +725,7 @@ function updateTiles(dt, inVoid) {
   const key = Math.floor(p.x / TILE_W) + ',' + Math.floor(p.y / TILE_H), t = R.tiles.get(key);
   if (!t) R.tiles.set(key, { t: 0.9, hole: false });
   else if (t.hole && p.inv <= 0) {
-    const z = zoneAt(p.y), it = p.carry;
+    const z = zoneAt(p.y, p.x), it = p.carry;
     p.carry = null;
     if (it) { if (it.zone === z) { sendHome(it); calm(R.owners[z]); } else layDown(it); }
     Object.assign(p, { x: WORLD.w / 2, y: zoneBottom(z) + 40, vx: 0, vy: 0, stun: 1, inv: 2 });
@@ -752,7 +771,7 @@ function updateOwner(o, dt) {
     moveTo(o, p, sp * 0.85 * dt);
     if (o.cycle >= 2) { o.cycle -= 2; burst(o.x, o.y, '#b9a8ff', 12); moveTo(o, p, 80); }
   } else moveTo(o, p, sp * dt);
-  const oz = zoneAt(o.y);
+  const oz = zoneAt(o.y, o.x);
   if (oz >= 0 && ZONES[oz].terrain === 'trees') {
     for (const f of FEATURES[oz]) if (pushOut(o, f, f.r + 12)) o.x += (o.x < p.x ? 1 : -1) * 60 * dt;
   }

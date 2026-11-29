@@ -232,3 +232,7 @@ function drawAmbient(c, i, t) {
 }
 
 GROUND.village = (c, p, rnd, w, h) => villageGround(c, p, rnd, w, h);
+GROUND.v_aurora = (c, p, rnd, w, h) => villageAurora(c, p, rnd, w, h);
+GROUND.v_lake = (c, p, rnd, w, h) => villageLake(c, p, rnd, w, h);
+GROUND.v_toys = (c, p, rnd, w, h) => villageToys(c, p, rnd, w, h);
+GROUND.v_forest = (c, p, rnd, w, h) => villageForest(c, p, rnd, w, h);

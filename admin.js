@@ -12,7 +12,7 @@ function runCommand(text) {
   if (S.ap < cmd.cost) return fail(`AP가 부족해요 (${cmd.cost} 필요)`);
   S.ap -= cmd.cost;
   R.effects[id] = cmd.time;
-  if (id === 'rain') { R.rainZone = Math.max(0, zoneAt(R.player.y)); R.rainTimer = 0; }
+  if (id === 'rain') { R.rainZone = Math.max(0, zoneAt(R.player.y, R.player.x)); R.rainTimer = 0; }
   if (id === 'luck' || id === 'gold') rerollItems();
   if (id === 'snap') startSnap();
   else { R.shake = 0.5; announce(cmd.shout); sfx('abuse'); }
