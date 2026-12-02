@@ -70,9 +70,9 @@ function axeIconArt(p, lv) {
   p.gloss(14, -22, 4, 1.6);
 }
 // 나무 포탈: 큰 나무 줄기 가운데 빛나는 구멍
-function drawTreePortal(c, x, y, t, label1) {
-  glow(c, x, y - 30, 80, '#7dff6a', 0.35);
-  c.save(); c.translate(x, y);
+function drawTreePortal(c, x, y, t, label1, s = 1) {
+  glow(c, x, y - 30 * s, 80 * s, '#7dff6a', 0.35);
+  c.save(); c.translate(x, y); c.scale(s, s);
   const p = mkPen(c);
   p.path(q => { q.moveTo(-50, 10); q.quadraticCurveTo(-40, -50, -46, -110); q.lineTo(46, -110); q.quadraticCurveTo(40, -50, 50, 10); q.closePath(); }, '#7a4a24', 3, [-50, -110, 100, 120]);
   for (const s of [-1, 1]) p.path(q => { q.moveTo(s * 44, 8); q.quadraticCurveTo(s * 70, 14, s * 80, 4); q.quadraticCurveTo(s * 64, 0, s * 46, -6); q.closePath(); }, '#6a3e1e', 2.4, [s < 0 ? -80 : 44, -6, 36, 20]);
@@ -82,7 +82,7 @@ function drawTreePortal(c, x, y, t, label1) {
   for (let k = 0; k < 5; k++) { const a0 = (calmMotion ? 0 : t * 3) + k * TAU / 5; c.lineWidth = 5; c.strokeStyle = k % 2 ? '#9cff7a' : '#ffe14a'; c.beginPath(); c.ellipse(0, -36, 8 + k * 3.6, 12 + k * 5, 0, a0, a0 + 2.2); c.stroke(); }
   c.lineWidth = 4; c.strokeStyle = '#c98a4c'; c.beginPath(); c.ellipse(0, -36, 26, 38, 0, 0, TAU); c.stroke();
   c.restore();
-  for (let k = 0; k < 4; k++) { const a = (calmMotion ? 0 : t * 1.5) + k * TAU / 4; star(c, x + Math.cos(a) * 56, y - 60 + Math.sin(a) * 40, 4, k % 2 ? '#ffffff' : '#9cff7a'); }
+  for (let k = 0; k < 4; k++) { const a = (calmMotion ? 0 : t * 1.5) + k * TAU / 4; star(c, x + Math.cos(a) * 56 * s, y - 60 * s + Math.sin(a) * 40 * s, 4, k % 2 ? '#ffffff' : '#9cff7a'); }
   if (label1) label(label1, x, y + 22, 12, '#ffffff', '#2f6a2ae6');
 }
 // 스냅3 나무꾼 (발이 0,0): 갈색 모자, 살구색 얼굴, 청록 셔츠, 남색 바지

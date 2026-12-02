@@ -71,7 +71,7 @@ function render(dt = 0.016) {
   if (villageOpen() && vis(BASE_PORTAL.y, 120)) list.push([BASE_PORTAL.y, () => drawPortal(ctx, BASE_PORTAL.x, BASE_PORTAL.y, t, '산타 마을')]);
   if (vis(VILLAGE_PORTAL.y, 120)) list.push([VILLAGE_PORTAL.y, () => drawPortal(ctx, VILLAGE_PORTAL.x, VILLAGE_PORTAL.y, t, '기지로')]);
   // 트리버스터: 기지의 나무 포탈(열렸을 때), 마을의 기지로 포탈, 도끼 상점, 나무
-  if (tbOpen() && vis(BASE_TB_PORTAL.y, 200)) list.push([BASE_TB_PORTAL.y, () => drawTreePortal(ctx, BASE_TB_PORTAL.x, BASE_TB_PORTAL.y, t, '트리버스터')]);
+  if (tbOpen() && vis(BASE_TB_PORTAL.y, 200)) list.push([BASE_TB_PORTAL.y, () => drawTreePortal(ctx, BASE_TB_PORTAL.x, BASE_TB_PORTAL.y, t, '트리버스터', 0.5)]);
   if (vis(TB_PORTAL.y, 200)) list.push([TB_PORTAL.y, () => drawTreePortal(ctx, TB_PORTAL.x, TB_PORTAL.y, t, '기지로')]);
   if (vis(AXE_SHOP.y, 200)) list.push([AXE_SHOP.y, () => drawAxeShop(t)]);
   for (const tr of tbTrees()) if (vis(tr.y, 220)) list.push([tr.y, () => drawTBTree(tr, t)]);
@@ -347,12 +347,28 @@ const TRIO_AT = { x: 300, y: FUSE.y, k: 0.6 };
 let traitShadowSprite = null;
 function drawTraitShadow(t) {
   const b = BUILD_ART.traitmachine, { x, y } = TRIO_AT, k = 0.5;   // 지팡이 사탕이 지형 간판에 안 닿게 조금 작게
+  if (traitReleased()) { drawTraitMachine(t, x, y, k); return; }
   if (!traitShadowSprite) traitShadowSprite = silhouette(buildingSprite('traitmachine'), '#05030c');
   shadow(ctx, x, y + 2, b.box[2] * k * 0.42, 0.7);
   glow(ctx, x, y - 70, 105, '#ff5a6a', 0.12 + (calmMotion ? 0 : Math.sin(t * 2) * 0.03));
   ctx.globalAlpha = 0.92; ctx.drawImage(traitShadowSprite, x + b.box[0] * k, y + b.box[1] * k, b.box[2] * k, b.box[3] * k); ctx.globalAlpha = 1;
   label('곧 출시됩니다', x, y - 46, 11, '#ffd0d8', '#140d2cd0');
   label('트레이트 머신 ???', x, y + 18, 12, '#9a92b8', '#140d2ce6');
+}
+// 공개된 트레이트 머신: 돌리는 중이면 흔들림 + 진행 막대, 다 되면 반짝
+function drawTraitMachine(t, x, y, k) {
+  const hot = isHot('trait'), run = !!S.trait, left = traitLeft(), ready = run && left <= 0, f = run ? 1 - left / TRAIT_MS : 0;
+  if (hot || ready || eventOn('traitluck')) glow(ctx, x, y - 70, 110, ready ? '#ffe14a' : '#ff7ad9', 0.4 + (ready ? Math.sin(t * 5) * 0.15 : 0));
+  drawBuilding('traitmachine', x + (run && !ready && !calmMotion ? Math.sin(t * 30) * 0.6 : calmMotion ? 0 : Math.sin(t * 2) * 0.4), y, k);
+  if (run && !ready) {
+    ctx.fillStyle = '#1a1038'; ctx.beginPath(); ctx.roundRect(x - 36, y - 32, 72, 8, 4); ctx.fill();
+    ctx.fillStyle = '#ff7ad9'; ctx.beginPath(); ctx.roundRect(x - 35, y - 31, 70 * Math.max(0.03, f), 6, 3); ctx.fill();
+  }
+  if (ready) { star(ctx, x, y - 80, 16 + Math.sin(t * 6) * 2, '#fff3a0'); label('?', x, y - 79, 20, '#ffffff'); }
+  if (eventOn('traitluck')) label(`특성럭 ${clockText(eventLeft('traitluck'))}`, x, y - 150, 11, '#3a0d2c', '#ff9ad0ee');
+  if (ready) label('완료! 눌러서 받기', x, y + 18, 13, '#4a2800', '#ffe14a');
+  else if (run) label(fuseTime(left), x, y + 18, 13, '#ffe0f4', '#3a1c4aee');
+  else label(hot ? '눌러서 트레이트' : '트레이트 머신', x, y + 18, 13, hot ? '#3a0d2c' : '#ffffff', hot ? '#ff9ad0' : '#140d2ce6');
 }
 // 맵 위 럭키블럭 (관리자 스폰)
 function drawGift(g, t) {

@@ -700,6 +700,10 @@ function drawTraits(c, p, it, x, y, size, t) {
     for (let k = 0; k < 3; k++) { const f = (t * 0.6 + k / 3) % 1; c.globalAlpha = 1 - f; star(c, x + Math.sin(k * 2.1 + t) * r * 0.8, y - r * 1.1 + f * r * 1.6, size * 0.035, '#ffffff'); }
     c.globalAlpha = 1;
   }
+  if (list.includes('santa')) {   // 산타 특성: 빨간 빛 + 머리 위 산타 모자들이 빙글
+    glow(c, x, y, r * 1.45, '#ff4a5a', 0.28);
+    for (let k = 0; k < 3; k++) { const a = t * 1.5 + k * TAU / 3, cx = x + Math.cos(a) * r * 1.05, cy = y - r * 0.2 + Math.sin(a) * r * 0.42, s = size * 0.07; c.fillStyle = '#e8283a'; c.beginPath(); c.moveTo(cx - s, cy + s * 0.5); c.lineTo(cx + s * 0.2, cy - s * 1.2); c.lineTo(cx + s, cy + s * 0.5); c.closePath(); c.fill(); c.fillStyle = '#ffffff'; c.fillRect(cx - s * 1.1, cy + s * 0.3, s * 2.2, s * 0.6); c.beginPath(); c.arc(cx + s * 0.2, cy - s * 1.2, s * 0.35, 0, TAU); c.fill(); }
+  }
   if (list.includes('snow')) {
     glow(c, x, y, r * 1.35, '#9fdcff', 0.24);
     for (let k = 0; k < 3; k++) { const a = t * 1.9 + k * TAU / 3, cx = x + Math.cos(a) * r * 1.05, cy = y + Math.sin(a) * r * 0.45, s = size * 0.065; c.fillStyle = INK; c.beginPath(); c.arc(cx, cy, s + 1.6, 0, TAU); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(cx, cy, s, 0, TAU); c.fill(); c.fillStyle = '#cfe8ff'; c.beginPath(); c.arc(cx + s * 0.3, cy + s * 0.3, s * 0.45, 0, TAU); c.fill(); }

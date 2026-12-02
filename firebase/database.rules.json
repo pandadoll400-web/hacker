@@ -121,7 +121,7 @@
       ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
       "events": {
         "$e": {
-          ".validate": "($e === 'fuseluck' || $e === 'fire' || $e === 'ufo' || $e === 'luck2' || $e === 'storm' || $e === 'rainbow' || $e === 'blizzard' || $e === 'blackhole' || $e === 'triobeam' || $e === 'luck4' || $e === 'santa' || $e === 'village' || $e === 'snowball' || $e === 'treebuster' || $e === 'greentea' || $e === 'phoenix' || $e === 'bestbro') && newData.isNumber()"
+          ".validate": "($e === 'fuseluck' || $e === 'fire' || $e === 'ufo' || $e === 'luck2' || $e === 'storm' || $e === 'rainbow' || $e === 'blizzard' || $e === 'blackhole' || $e === 'triobeam' || $e === 'luck4' || $e === 'santa' || $e === 'village' || $e === 'snowball' || $e === 'treebuster' || $e === 'traitluck' || $e === 'greentea' || $e === 'phoenix' || $e === 'bestbro') && newData.isNumber()"
         }
       },
       "msg": {
@@ -149,6 +149,11 @@
           ".validate": "$c.matches(/^[A-Z0-9]{2,20}$/) && newData.hasChildren(['at']) && (!newData.child('coins').exists() || newData.child('coins').isNumber()) && (!newData.child('ap').exists() || newData.child('ap').isNumber())"
         }
       },
+      "traitadd": {
+        "$i": {
+          ".validate": "$i.length <= 30 && newData.val() === true"
+        }
+      },
       "$other": {
         ".validate": false
       }
@@ -172,6 +177,10 @@
         ".validate": "newData.hasChildren(['at']) && newData.child('at').isNumber()"
       },
       "phx": {
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true && !data.exists()",
+        ".validate": "newData.hasChildren(['at']) && newData.child('at').isNumber()"
+      },
+      "traitm": {
         ".write": "auth != null && root.child('admins').child(auth.uid).val() === true && !data.exists()",
         ".validate": "newData.hasChildren(['at']) && newData.child('at').isNumber()"
       },

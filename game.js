@@ -14,7 +14,7 @@ const holyReleased = () => holySaved || !!(typeof LIVE !== 'undefined' && LIVE.h
 const fuseVisible = () => !trioReleased() || holyReleased() || !!(typeof S !== 'undefined' && S.fuse);
 const fuseKind = () => (typeof S !== 'undefined' && S.fuse ? (S.fuse.holy ? 'holy' : 'royal') : holyReleased() ? 'holy' : 'royal');
 const fuseName = () => (fuseKind() === 'holy' ? '홀리 퓨즈' : '로얄 퓨즈');
-const buildingOn = k => (k === 'fuse' ? fuseVisible() : k === 'axe' ? typeof inTB === 'function' && inTB() : true);
+const buildingOn = k => (k === 'fuse' ? fuseVisible() : k === 'trait' ? typeof traitReleased === 'function' && traitReleased() : k === 'axe' ? typeof inTB === 'function' && inTB() : true);
 const liveBuildings = () => Object.keys(BUILDINGS).filter(buildingOn);
 const SPAWN = { x: 300, y: WORLD.baseTop + 180 };
 const zoneTop = i => (VAREAS[i] ? VILLAGE_TOP + WORLD.zoneH * VAREAS[i].row : TB_AREAS[i] ? TB_TOP + WORLD.zoneH * TB_AREAS[i].row : WORLD.baseTop - WORLD.zoneH * (i + 1));
@@ -278,7 +278,7 @@ function goVillage(into) {
 }
 // ---------- 트리버스터 콜라보 (나무 포탈) ----------
 const tbOpen = () => eventOn('treebuster');
-const BASE_TB_PORTAL = { x: 124, y: WORLD.baseTop + 196 };
+const BASE_TB_PORTAL = { x: 214, y: WORLD.baseTop + 206 };   // 홀리 퓨즈와 트레이트 머신 사이 (작게 그림)
 const TB_PORTAL = { x: WORLD.w / 2, y: zoneTop(TB_HUB) + 540 };
 const AXE_SHOP = { x: 470, y: zoneTop(TB_HUB) + 330, w: 140, h: 150 };
 BUILDINGS.axe = AXE_SHOP;
@@ -286,7 +286,7 @@ const inTB = () => !!R.player && R.player.y >= TB_TOP - 400;
 function goTB(into) {
   const p = R.player;
   R.tbShake = null;
-  if (into) { p.x = TB_PORTAL.x; p.y = TB_PORTAL.y - 100; } else { p.x = BASE_TB_PORTAL.x + 70; p.y = BASE_TB_PORTAL.y + 40; }
+  if (into) { p.x = TB_PORTAL.x; p.y = TB_PORTAL.y - 100; } else { p.x = BASE_TB_PORTAL.x + 60; p.y = BASE_TB_PORTAL.y + 44; }
   p.vx = p.vy = 0; R.portalCd = 1; R.camY = null; R.camX = null;
   burst(p.x, p.y, '#7dff6a', 26); burst(p.x, p.y, '#c98a4c', 18); sfx('trait');
   if (into) toast('트리버스터 콜라보! 도끼를 사서 나무를 흔들고, 떨어진 캐릭터는 나무 포탈로 가져가세요'); else if (!tbOpen()) toast('트리버스터 지역이 닫혔어요. 기지로 돌아왔어요');
@@ -657,12 +657,66 @@ function redeem(text) {
   return `보상 획득! ${[c.coins && `${fmt(c.coins)} 코인`, c.ap && `${c.ap} AP`].filter(Boolean).join(', ')}`;
 }
 
+// ---------- 트레이트 머신 ----------
+// 관리자가 [트레이트 머신 공개]를 누르면 world/traitm에 영구로 써짐. 그 전에는 트리오 자리에 실루엣만
+let traitSaved = false;
+try { traitSaved = localStorage.getItem(TRAIT_KEY) === '1'; } catch { /* 저장소 막힘 */ }
+const traitReleased = () => traitSaved || !!(typeof LIVE !== 'undefined' && LIVE.traitm);
+BUILDINGS.trait = TRIO;
+function openTraitM(announce) {
+  const was = traitSaved;
+  traitSaved = true;
+  try { localStorage.setItem(TRAIT_KEY, '1'); } catch { /* 저장소 막힘 */ }
+  if (typeof panelSig !== 'undefined') panelSig = '';
+  if (was || !announce) return false;
+  const line = 'Forge가 트레이트 머신을 공개했다!';
+  feed(line); showForgeTitle(line, 'clover'); R.shake = 0.5; sfx('abuse');
+  toast('트레이트 머신 공개! 기지 가운데에서 캐릭터에 특성을 더 붙일 수 있어요');
+  burst(TRIO.x, TRIO.y - 60, '#ff7ad9', 30);
+  return true;
+}
+const traitAdded = id => typeof LIVE !== 'undefined' && Array.isArray(LIVE.traitAdd) && LIVE.traitAdd.includes(id);
+// 오른쪽 칸에 넣을 수 있는 캐릭터
+const traitRightOk = it => { const d = defOf(it); return traitAdded(d.id) || ((d.rarity === 'secret' || ['fuse', 'royal', 'holy'].includes(d.kind)) && d.income >= TRAIT_MIN); };
+const traitTier = it => (defOf(it).income > TRAIT_HIGH ? 'high' : 'mid');
+const traitRow = (right, luck = eventOn('traitluck')) => (luck ? TRAIT_LUCK_TABLE : TRAIT_TABLE)[traitTier(right)];
+const traitLeft = () => (S.trait ? Math.max(0, S.trait.end - Date.now()) : 0);
+// 왼쪽(받는 캐릭터) 번호 li, 오른쪽(재료) 번호 ri. 결과 특성은 지금 정해서 저장 (이미 가진 특성은 빼고 뽑음)
+function startTrait(li, ri) {
+  const L = S.inv[li], Rt = S.inv[ri];
+  if (!traitReleased() || S.trait || li === ri || !L || !Rt || !traitRightOk(Rt)) return '';
+  if (traitsOf(L).length >= TRAIT_MAX) return '특성이 이미 최대예요';
+  const luck = eventOn('traitluck'), row = traitRow(Rt, luck).filter(([k]) => !traitsOf(L).includes(k));
+  if (!row.length) return '더 붙일 수 있는 특성이 없어요';
+  S.trait = { end: Date.now() + TRAIT_MS, left: cleanItem(L), trait: weighted(row), luck };
+  S.inv = S.inv.filter((o, k) => k !== li && k !== ri);
+  burst(TRIO.x, TRIO.y - 60, '#ff7ad9', 34); R.shake = 0.3; sfx('abuse'); writeSave();
+  return 'ok';
+}
+function collectTrait() {
+  if (!S.trait || traitLeft() > 0) return null;
+  if (S.inv.length >= BALANCE.invSlots) { toast('인벤토리가 꽉 찼어요. 물건을 팔아 주세요'); return null; }
+  const it = { ...S.trait.left, xt: true }, trait = S.trait.trait;
+  it.traits = [...traitsOf(it).filter(k => k !== trait), trait];
+  S.inv.push(cleanItem(it)); S.trait = null;
+  burst(TRIO.x, TRIO.y - 60, TRAITS[trait].color, 40); sfx('win'); writeSave();
+  return { it: S.inv[S.inv.length - 1], trait };
+}
+// 관리자 트레이트 스킵: 돌리는 중이면 바로 받을 수 있게
+function skipTrait() {
+  if (!S.trait || traitLeft() <= 0) return false;
+  S.trait.end = Date.now(); writeSave(true);
+  toast('대장장이가 트레이트 머신을 스킵했어요! 바로 받으세요'); sfx('win');
+  return true;
+}
+
 // ---------- 업데이트 3 상점: 클로버, 무기고 ----------
 // 클로버: 사면 1번 지형에 떨어짐 (가져갈 때까지 사라지지 않음)
 function buyClover() {
+  if (S.clover) return '클로버는 계정당 한 개만 소환할 수 있어요';
   if (S.coins < CLOVER_COST) return '코인이 부족해요';
   if ((S.field || []).length >= 20) return '1번 지형에 놓인 내 캐릭터를 먼저 가져가 주세요';
-  S.coins -= CLOVER_COST;
+  S.coins -= CLOVER_COST; S.clover = true;
   const it = addField({ id: 'clover', gold: false });
   burst(it.x, it.y - 80, rarOf(it).color, 30); sfx('buy');
   return '';

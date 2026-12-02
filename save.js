@@ -4,13 +4,14 @@ const SAVE_KEY = 'bug-thief-admin';
 const SAVE_VERSION = 2;
 
 function freshSave() {
-  return { v: SAVE_VERSION, coins: 0, ap: BALANCE.startAp, steals: 0, speedLv: 0, pen: [], inv: [], dex: {}, codes: [], fuse: null, sound: true, snapEnd: 0, snap2End: 0, blocks: {}, at: 0, trade: null, field: [], weapons: false, weapon: null, axeLv: 0, snap3End: 0 };
+  return { v: SAVE_VERSION, coins: 0, ap: BALANCE.startAp, steals: 0, speedLv: 0, pen: [], inv: [], dex: {}, codes: [], fuse: null, sound: true, snapEnd: 0, snap2End: 0, blocks: {}, at: 0, trade: null, field: [], weapons: false, weapon: null, axeLv: 0, snap3End: 0, clover: false, trait: null };
 }
 const num = (v, max = 1e15) => (Number.isFinite(v) && v > 0 ? Math.min(v, max) : 0);
 const cleanItem = it => {
   if (!it || !Object.hasOwn(ITEM_BY_ID, it.id)) return null;
   const out = { id: it.id, gold: !!it.gold }, traits = capTraits(Object.keys(TRAITS).filter(k => Array.isArray(it.traits) && it.traits.includes(k)), maxTraitsOf(it));
   if (traits.length) out.traits = traits;
+  if (it.xt) out.xt = true;   // 트레이트 머신을 거침 (특성 최대 5개)
   return out;
 };
 // 특성은 배수 높은 순으로 최대 MAX_TRAITS개 (원래 순서 유지)
@@ -52,6 +53,8 @@ function parseSave(raw) {
   s.blocks = cleanBlocks(d.blocks);
   s.field = cleanField(d.field);
   s.weapons = d.weapons === true;
+  s.clover = d.clover === true;
+  if (d.trait && typeof d.trait.trait === 'string' && Object.hasOwn(TRAITS, d.trait.trait) && cleanItem(d.trait.left)) s.trait = { end: num(d.trait.end, Date.now() + TRAIT_MS) || Date.now() + TRAIT_MS, left: cleanItem(d.trait.left), trait: d.trait.trait, luck: d.trait.luck === true };
   s.axeLv = Math.min(AXE_COSTS.length, Math.floor(num(d.axeLv)));
   s.weapon = s.weapons && typeof d.weapon === 'string' && Object.hasOwn(WEAPONS, d.weapon) ? d.weapon : null;
   // 진행 중 거래에 맡겨 둔 물건 (거래가 끝나면 돌려받거나 상대 것을 받음)

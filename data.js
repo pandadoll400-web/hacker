@@ -296,6 +296,7 @@ const TRAITS = {
   trio:    { name: '트리오', mul: 3,   chance: 15, color: '#48ffd2' },
   xmas:    { name: '크리스마스', mul: 3, chance: 20, color: '#ff4a5a' },   // 크리스마스 한정: 산타 썰매가 지나가면 붙음
   snow:    { name: '눈싸움', mul: 2, chance: 25, color: '#9fdcff' },       // 크리스마스 한정: 눈싸움 눈덩이에 맞으면 붙음
+  santa:   { name: '산타',   mul: 3.5, chance: 0, color: '#ff4a5a' },      // 트레이트 머신에서만 나옴 (700K 넘는 재료 8%)
 };
 // short: 아래 알림 줄에 쓰는 짧은 이름 ("Forge가 2배럭을 활성화 했다!")
 const EVENTS = {
@@ -312,6 +313,7 @@ const EVENTS = {
   luck4:    { name: '서버 행운 4배', short: '4배럭' },   // 희귀, 영웅, 비밀이 지형에 나올 확률 4배 (2배럭과 겹치면 4배)
   santa:    { name: '산타 썰매',     short: '산타' },    // 산타 썰매가 지형 위를 날며 크리스마스 특성 + 선물 럭키블럭
   snowball: { name: '눈싸움',        short: '눈싸움' },  // 눈덩이가 지형을 가로질러 날아감 -> 눈싸움 특성
+  traitluck:{ name: '특성 확률 UP',  short: '특성럭' },  // 트레이트 머신에서 좋은 특성이 더 잘 나옴
 };
 // 타이탄 포지 스냅을 하면 켜지는 이벤트
 const SNAP_EVENTS = ['fuseluck', 'fire', 'ufo', 'luck2'];
@@ -426,7 +428,14 @@ const SOLD_OUT_CODES = ['FIRSTCODE777', 'SUNSUNSUN333', 'FORGE0620', 'FRIENDFORG
 // 한 계정만 쓸 수 있는 코드 (다른 사람은 sold out!). 보상 캐릭터는 1번 지형에 무한히 놓임
 const USER_CODES = { TREEBUSTER: { user: 'tf141', item: 'f_paper' } };
 const MAX_TRAITS = 3;     // 한 캐릭터에 붙는 특성 최대 개수 (배수는 최대 x4)
-const maxTraitsOf = it => (it && Object.hasOwn(ITEM_BY_ID, it.id) && ITEM_BY_ID[it.id].maxTraits) || MAX_TRAITS;   // 클로버는 4개
+// 트레이트 머신: 왼쪽 캐릭터에 특성 1개 추가 (3개 넘게 최대 TRAIT_MAX개). 오른쪽에 넣은 캐릭터는 사라짐
+// 오른쪽: 비밀 등급 또는 퓨즈 결과(로얄/퓨즈/홀리)이면서 기본 수익 100K 이상 (관리자가 추가한 캐릭터는 그냥 됨)
+const TRAIT_MAX = 5, TRAIT_MS = 90 * 60 * 1000, TRAIT_MIN = 100000, TRAIT_HIGH = 700000;
+const TRAIT_TABLE = { mid: [['fire', 85], ['bolt', 15]], high: [['fire', 70], ['bolt', 20], ['santa', 8], ['rainbow', 2]] };
+const TRAIT_LUCK_TABLE = { mid: [['fire', 75], ['bolt', 25]], high: [['fire', 60], ['bolt', 25], ['santa', 11], ['rainbow', 4]] };
+const TRAIT_KEY = 'abuse_traitm';
+// 특성 최대 개수: 트레이트 머신을 거친 캐릭터(xt)는 5개, 클로버는 4개, 나머지 3개
+const maxTraitsOf = it => (it && it.xt ? TRAIT_MAX : (it && Object.hasOwn(ITEM_BY_ID, it.id) && ITEM_BY_ID[it.id].maxTraits) || MAX_TRAITS);
 const FIELD_ZONE = 0;     // 트리오 결과 / 코드 보상이 놓이는 지형 (1번 지형)
 const CODES = {
   '서버오픈': { coins: 100, ap: 10 },

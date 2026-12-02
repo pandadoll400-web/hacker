@@ -72,8 +72,8 @@ async function firebaseBackend() {
 }
 
 // 관리자 페이지에서 보내는 실시간 서버 메시지와 이벤트 (로그인 안 해도 받음)
-const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'luck4', 'santa', 'village', 'snowball', 'treebuster'];
-const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, trio: 0, holy: 0, fuseAdd: [], poll: null, votes: {} };
+const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'luck4', 'santa', 'village', 'snowball', 'treebuster', 'traitluck'];
+const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, trio: 0, holy: 0, traitm: 0, traitAdd: [], fuseAdd: [], poll: null, votes: {} };
 // 투표 표 세기: 사람들이 누른 것(votes/{투표id}) + 관리자가 조종한 수(live/poll의 w, l)
 const pollCount = side => { const p = LIVE.poll; if (!p) return 0; return Math.max(0, Object.values(LIVE.votes || {}).filter(v => v === side).length + (Number(p[side]) || 0)); };
 let pollOff = null, pollWatch = '';
@@ -117,12 +117,20 @@ function gotHoly(at) {
   LIVE.holy = at;
   if (typeof openHoly === 'function') openHoly(NET.now() - at < 15000);
 }
+// 트레이트 머신 공개 (world/traitm 또는 msg.traitm)
+function gotTraitM(at) {
+  at = Number(at) || 1;
+  if (LIVE.traitm) return;
+  LIVE.traitm = at;
+  if (typeof openTraitM === 'function') openTraitM(NET.now() - at < 15000);
+}
 function onWorld(v) {
   if (!v) return;
   if (v.z8) gotZone(v.z8.at);
   if (v.z9) gotZone9(v.z9.at);
   if (v.trio) gotTrio(v.trio.at);
   if (v.holy) gotHoly(v.holy.at);
+  if (v.traitm) gotTraitM(v.traitm.at);
 }
 function onLive(v) {
   v = v && typeof v === 'object' ? v : {};
@@ -133,10 +141,12 @@ function onLive(v) {
   LIVE.events = ev;
   LIVE.fuseAdd = v.fuseadd && typeof v.fuseadd === 'object' ? Object.keys(v.fuseadd).filter(id => v.fuseadd[id] && Object.hasOwn(ITEM_BY_ID, id)) : [];
   watchPoll(v.poll);
+  LIVE.traitAdd = v.traitadd && typeof v.traitadd === 'object' ? Object.keys(v.traitadd).filter(id => v.traitadd[id] && Object.hasOwn(ITEM_BY_ID, id)) : [];
   if (v.msg && v.msg.zone8) gotZone(v.msg.zone8);
   if (v.msg && v.msg.zone9) gotZone9(v.msg.zone9);
   if (v.msg && v.msg.trio) gotTrio(v.msg.trio);
   if (v.msg && v.msg.holy) gotHoly(v.msg.holy);
+  if (v.msg && v.msg.traitm) gotTraitM(v.msg.traitm);
   // 관리자 스냅: 10초 안의 것만, 같은 것은 한 번만 (live/snap 또는 예전 규칙용 live/msg의 snap 표시)
   const trySnap = sn => {
     if (!sn || !sn.id || LIVE.said.has('s' + sn.id)) return;
@@ -156,7 +166,7 @@ function onLive(v) {
   const trySkip = sk => {
     if (!sk || !sk.id || LIVE.said.has('k' + sk.id)) return;
     LIVE.said.add('k' + sk.id);
-    if (NET.now() - (Number(sk.at) || 0) < 10000 && typeof skipFuse === 'function') skipFuse();
+    if (NET.now() - (Number(sk.at) || 0) < 10000) { if (sk.kind === 'trait') { if (typeof skipTrait === 'function') skipTrait(); } else if (typeof skipFuse === 'function') skipFuse(); }
   };
   trySkip(v.skip);
   if (v.msg && v.msg.skip) trySkip(v.msg);
@@ -293,11 +303,11 @@ const NET = {
       try { await this.writeMsg({ id: 'spawn' + id, text: '', at: this.b.TS, spawn: item, where: adminWhereNow() }); return ''; } catch (e) { return writeFail(e); }
     }
   },
-  async sendSkipFuse() {
+  async sendSkipFuse(kind = 'fuse') {
     if (!this.admin) return '관리자만 쓸 수 있어요';
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    try { await this.b.set('live/skip', { id, at: this.b.TS }); return ''; } catch {
-      try { await this.writeMsg({ id: 'skip' + id, text: '', at: this.b.TS, skip: true }); return ''; } catch (e) { return writeFail(e); }
+    try { await this.b.set('live/skip', { id, at: this.b.TS, kind }); return ''; } catch {
+      try { await this.writeMsg({ id: 'skip' + id, text: '', at: this.b.TS, skip: true, kind }); return ''; } catch (e) { return writeFail(e); }
     }
   },
   // ---------- 업데이트 3 관리자 패널 ----------
@@ -348,7 +358,7 @@ const NET = {
   msgEv() { const m = LIVE.raw && LIVE.raw.msg; return m && m.ev && typeof m.ev === 'object' ? { ...m.ev } : {}; },
   writeMsg(o) {
     const m = LIVE.raw && LIVE.raw.msg, ev = this.msgEv(), out = Object.keys(ev).length ? { ...o, ev } : { ...o };
-    for (const k of ['zone8', 'zone9', 'trio', 'holy']) if (m && m[k] && !out[k]) out[k] = m[k];     // 생성된 지형, 피닉스 표시도 계속 이어 담음
+    for (const k of ['zone8', 'zone9', 'trio', 'holy', 'traitm']) if (m && m[k] && !out[k]) out[k] = m[k];     // 생성된 지형, 피닉스 표시도 계속 이어 담음
     return this.b.set('live/msg', out);
   },
   // 숨겨진 지형 영구 생성 (한 번만, 지울 수 없음). 예전 콘솔 규칙이면 live/msg 안에 zone8로 담음
@@ -372,6 +382,18 @@ const NET = {
     if (LIVE.holy || (typeof holyReleased === 'function' && holyReleased())) return '이미 공개됐어요';
     if (!(LIVE.trio || (typeof trioReleased === 'function' && trioReleased()))) return '트리오 머신을 먼저 출시하세요';
     return this.worldOnce('holy', 'holy');
+  },
+  // 트레이트 머신 공개 (한 번만, 되돌릴 수 없음)
+  async releaseTrait() {
+    if (!this.admin) return '관리자만 쓸 수 있어요';
+    if (LIVE.traitm || (typeof traitReleased === 'function' && traitReleased())) return '이미 공개됐어요';
+    return this.worldOnce('traitm', 'traitm');
+  },
+  // 트레이트 머신 오른쪽 칸에 도감 캐릭터 허용 / 빼기 (모두에게)
+  async setTraitAdd(id, on) {
+    if (!this.admin) return '관리자만 쓸 수 있어요';
+    if (!Object.hasOwn(ITEM_BY_ID, id)) return '없는 캐릭터예요';
+    try { if (on) await this.b.set('live/traitadd/' + id, true); else await this.b.remove('live/traitadd/' + id); return ''; } catch (e) { return writeFail(e); }
   },
   // world/<key>에 한 번만 씀 (지울 수 없음). 예전 콘솔 규칙이면 live/msg 안에 field로 담음
   async worldOnce(key, field) {

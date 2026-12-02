@@ -407,6 +407,12 @@ button.snap2{background:linear-gradient(#ff7a5a,#c8202f);color:#fff;font-weight:
 .lv-wh{padding:10px;border-radius:12px;border:2px solid #4a4470;background:#0a0818;font-weight:900}
 .lv-wh.on{border-color:var(--yl);background:#2a2208;color:var(--yl)}
 .lv-wh.tb.on{border-color:#9cff7a;background:#12301a;color:#9cff7a}
+.tm-slots{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;text-align:center}
+.tm-slot small{display:block;font-weight:800;margin-bottom:4px}.tm-slot .slot{width:100%;aspect-ratio:1;font-size:34px}.tm-slot em{display:block;font-style:normal;font-size:12px;color:var(--dim);margin-top:4px}
+.tm-odds{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:6px}
+.tm-odd{text-align:center;border:2px solid var(--r);border-radius:12px;padding:4px 2px;background:#0c0820aa}.tm-odd img{width:100%;max-width:56px}.tm-odd b{display:block;color:var(--yl)}.tm-odd small{display:block;font-size:11px;color:var(--dim)}
+.tm-run{max-width:200px;margin:0 auto 10px}
+button.trait-btn{background:linear-gradient(#ff9ad0,#b03ad0);color:#fff}
 .lv-card{display:grid;gap:6px;padding:10px;margin:6px 0 10px;border:2px solid #3d3270;border-radius:14px;background:#0c0820aa}
 .lv-card>div{display:grid;gap:6px}
 .lv-sub{display:block;font-size:14px;color:var(--yl)}
