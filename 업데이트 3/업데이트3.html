@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>업데이트 3: 트레이트 머신</title>
+<style>
+/* 업데이트 3: 트레이트 머신 */
+*{box-sizing:border-box}
+:root{--bg:#0b0720;--card:#1b1538;--card2:#241c4a;--line:#3d3270;--txt:#f5f2ff;--dim:#b5acdc;--cy:#7dff9a;--pk:#ff4fa3;--yl:#ffe14a;--rd:#ff5a4a;--gold:#ffcf33}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(circle at 50% 0,#2a1f5c,var(--bg) 60%) fixed;color:var(--txt);font:500 16px/1.65 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+main{max-width:980px;margin:auto;padding:28px 18px 80px}
+h1{font-size:clamp(28px,6vw,44px);line-height:1.2;margin:0 0 6px;text-wrap:balance}
+h1 small{display:block;font-size:16px;color:var(--cy);letter-spacing:.08em;margin-bottom:6px}
+h2{font-size:26px;margin:56px 0 14px;display:flex;align-items:center;gap:10px}
+h2 b{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--cy);color:#06261f;font-size:17px;flex:none}
+h3{font-size:19px;margin:28px 0 10px}
+p{margin:0 0 12px;max-width:68ch}
+.lead{color:var(--dim);font-size:17px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 8px}
+nav a{color:var(--txt);text-decoration:none;background:var(--card);border:1px solid var(--line);padding:6px 12px;border-radius:999px;font-size:14px}
+nav a:hover{border-color:var(--cy)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.two{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}
+.tag{display:inline-block;font-size:12px;font-weight:800;padding:1px 9px;border-radius:999px;vertical-align:middle}
+.fix{background:#123f36;color:var(--cy);border:1px solid #1f7a66}
+.ask{background:#4a3a08;color:var(--yl);border:1px solid #8a6a10}
+.mine{background:#3a1440;color:#ff9dcd;border:1px solid #7a2a6a}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-size:14px;font-weight:700}
+td.n,th.n{text-align:right}
+.scroll{overflow-x:auto}
+.char{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.char video{display:block;width:100%;aspect-ratio:1;background:#0b0720}
+.char div{padding:10px 12px}
+.char b{font-size:17px}
+.char div>span{display:block;color:var(--dim);font-size:14px}
+.char em{font-style:normal;color:var(--yl);font-weight:800}
+figure{margin:0}
+figure img{display:block;width:100%;border-radius:14px;border:1px solid var(--line)}
+figcaption{color:var(--dim);font-size:14px;margin-top:6px}
+.note{border-left:4px solid var(--yl);background:#2a2208;padding:12px 14px;border-radius:0 12px 12px 0;margin:14px 0}
+.note.red{border-color:var(--rd);background:#2e0e14}
+.sum{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-top:18px}
+.sum div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.sum b{display:block;font-size:18px}
+.sum span{color:var(--dim);font-size:14px}
+ol.q li{margin-bottom:10px}
+/* 게임 창 미리보기 */
+.ui{width:100%;max-width:380px;margin:auto;border-radius:18px;overflow:hidden;background:linear-gradient(#2a2156,#150f2e);border:3px solid #ffcf33;box-shadow:0 14px 40px #000a}
+.ui header{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 16px;background:linear-gradient(100deg,#7a3ad0,#c08a1c);font-weight:900;font-size:20px}
+.ui header i{font-style:normal;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#0006;font-size:20px}
+.ui .body{padding:14px}
+.slots4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.slot{aspect-ratio:1;border:2px dashed #8a6ac8;border-radius:12px;background:#0c0820;display:grid;place-items:center;color:#8a7ab8;font-size:24px}
+.slot img{width:88%}
+.res{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.res div{text-align:center;background:#0c0820aa;border:2px solid var(--rc,#6a5ab8);border-radius:12px;padding:4px 2px}
+.res img{width:100%;max-width:70px}
+.res b{display:block;font-size:15px;color:var(--yl)}
+.res small{display:block;font-size:11px;color:var(--dim);line-height:1.2}
+.btn{display:block;text-align:center;font-weight:900;font-size:18px;padding:11px;border-radius:12px;background:linear-gradient(#5dffd8,#18c9a4);color:#04302a}
+.ui.trio{border-color:#48ffd2}
+.ui.trio header{background:linear-gradient(100deg,#1f6e74,#2f6a8a)}
+.row3{display:grid;grid-template-columns:1.1fr 1fr;gap:10px;align-items:center;padding:10px;border:2px solid #3d3270;border-radius:14px;margin-bottom:10px;background:#0c0820aa}
+.row3 .pic{position:relative;text-align:center}
+.row3 .pic img{width:100%;max-width:140px}
+.row3 .pic em{position:absolute;right:0;top:0;font-style:normal;font-weight:900;color:var(--yl);background:#140d2ce6;border-radius:8px;padding:0 7px;font-size:14px}
+.row3 b{display:block;font-size:15px;margin-bottom:4px}
+.row3 .s3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:6px}
+.row3 .s3 span{aspect-ratio:1;border:2px dashed #3fa08a;border-radius:9px;background:#08051a;display:grid;place-items:center}
+.row3 .s3 img{width:90%}
+.row3 .btn{font-size:15px;padding:6px}
+.ui.code{border-color:#f7a01e;background:#141826}
+.ui.code header{background:linear-gradient(100deg,#d9540a,#f7a01e)}
+.codein{height:52px;border:2px solid #f7a01e;border-radius:12px;background:#0a0d16;display:grid;place-items:center;font-weight:800;font-size:18px;margin-bottom:10px}
+.sold{text-align:center;font-weight:900;font-size:30px;color:#ff4a5a;letter-spacing:.06em;transform:rotate(-4deg);border:4px solid #ff4a5a;border-radius:12px;padding:2px 10px;width:max-content;margin:0 auto 12px;text-shadow:0 2px 0 #000}
+.cbtn{display:grid;grid-template-columns:1.7fr 1fr;gap:10px}
+.cbtn span{text-align:center;padding:11px;border-radius:12px;font-weight:800;background:linear-gradient(100deg,#ef7d1c,#f9a41c)}
+.cbtn span+span{background:#2a303c}
+code{font-family:Consolas,monospace;background:#0c0820;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--cy)}
+.kfmt td:last-child{font-weight:900;color:var(--yl)}
+footer{margin-top:60px;color:var(--dim);font-size:14px}
+.ui.holy{border-color:#ff5a6a}
+.ui.holy header{background:linear-gradient(100deg,#b81e30,#1f7a44)}
+.ui.holy .slot{border-color:#3fa060}
+.btn.red{background:linear-gradient(#ff7a8a,#d42a3c);color:#fff}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;text-align:center}
+.vs img{width:100%;max-width:200px;border-radius:14px;border:1px solid var(--line);background:#0b0720}
+.vs i{font-style:normal;font-size:28px;color:var(--dim)}
+.ui.trait{border-color:#b07aff}
+.ui.trait header{background:linear-gradient(100deg,#6a2ad0,#d42a3c)}
+.tslots{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;text-align:center}
+.tslots small{display:block;font-weight:800;color:var(--txt);margin-bottom:4px}
+.tslots .slot{font-size:34px}
+.tslots .slot.sec{border-color:#ff5a6a}
+.tslots em{display:block;font-style:normal;font-size:12px;color:var(--dim);margin-top:4px;line-height:1.3}
+.ui.admin{border-color:#c8c8d8;background:linear-gradient(#232038,#121020)}
+.ui.admin header{background:linear-gradient(100deg,#3a3a5a,#6a6a8a)}
+.inp{flex:1;min-height:34px;border:2px solid #4a4470;border-radius:9px;background:#0a0818;color:var(--dim);font-size:13px;display:flex;align-items:center;padding:0 9px}
+.send{flex:none;display:grid;place-items:center;padding:0 12px;min-height:34px;border-radius:9px;background:linear-gradient(#5dffd8,#18c9a4);color:#04302a;font-weight:900;font-size:14px}
+.send.tall{writing-mode:vertical-rl;padding:8px 4px}
+.arow{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.av{width:34px;height:34px;border-radius:50%;border:2px solid #4a4470;background:#0a0818;flex:none}
+.poll{display:flex;gap:8px;margin-bottom:12px}.poll>div{flex:1;display:grid;gap:6px}
+.tabs4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.tabs4 span{aspect-ratio:1;border:2px solid #4a4470;border-radius:10px;background:#0a0818;display:flex;align-items:flex-end;justify-content:center;padding:4px;font-size:12px;font-weight:800;text-align:center;line-height:1.2}
+.addrow{font-size:14px;margin-bottom:8px}.pick{display:inline-block;border:2px solid #4a4470;border-radius:8px;padding:1px 8px;margin:0 4px;background:#0a0818;color:var(--yl);font-weight:800}
+.arow.code{font-weight:800;margin-top:10px}
+.wbtn{display:block;text-align:center;border:2px solid #4a4470;border-radius:10px;padding:9px;margin-top:8px;font-weight:800;background:#1a1630}
+.ui.shop{border-color:#ffcf33}
+.ui.shop header{background:linear-gradient(100deg,#e06a00,#ffcf33);color:#2a1400}
+.sh-sec{border:2px solid #3d3270;border-radius:12px;padding:8px;margin-bottom:10px;background:#0c0820aa}
+.sh-sec>small{display:block;font-weight:800;color:var(--dim);margin-bottom:6px;font-size:12px}
+.sh-sec>em{display:block;font-style:normal;font-size:12px;color:var(--dim);margin-top:6px}
+.lbrow{display:flex;gap:8px;align-items:center}.lbic{width:70px;flex:none}
+.g8{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.g8 i{aspect-ratio:1;border:2px solid #4a4470;border-radius:7px;background:#08051a}
+.skin{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.flag{flex:1;padding:12px;background:linear-gradient(90deg,#3a2a7a,#5a3ab0);clip-path:polygon(0 0,100% 0,92% 50%,100% 100%,0 100%);font-weight:800}
+.ax3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}.ax3 img{width:100%}.ax3 b{display:block;font-size:12px}
+.clv{display:flex;gap:10px;align-items:center}.clv img{width:96px}.clv b{display:block;font-size:17px}.clv span{display:block;color:var(--yl);font-weight:900}.clv .send{display:inline-grid;margin-top:6px;color:#04302a}
+.ui ul,.two ul{padding-left:20px}
+</style>
+</head>
+<body>
+<main>
+  <h1><small>서버 터뜨리기 · 업데이트 3 기획서</small>트레이트 머신 · 관리자 패널 · 상점</h1>
+  <p class="lead">트리오 머신을 없애고 그 자리에 <b style="color:var(--yl)">트레이트 머신</b>을 넣어요. 왼쪽 칸 캐릭터에 특성을 하나 더 붙여 주는 기계예요. 오른쪽 칸에는 비밀 등급이나 퓨즈 결과를 재료로 넣어요. 관리자 패널과 상점도 직접 그린 그림대로 바꾸고, 무기고를 새로 만들어요. 무기는 나중에 플레이어끼리 겨룰 때 써요.</p>
+  <div class="note"><b>지금 게임에 바로 넣은 것:</b> 트리오 머신을 삭제했어요. 그 자리에는 트레이트 머신 <b>검정 실루엣</b>만 "곧 출시됩니다"로 떠 있고, 아직 쓸 수는 없어요. 이미 가진 트리오 캐릭터와 트리오 럭키블럭은 그대로 남아요.</div>
+  <p><span class="tag fix">확정</span> 말씀해 주신 것 &nbsp; <span class="tag mine">제안</span> 제가 정한 것 &nbsp; <span class="tag ask">정해 주세요</span> 아직 모르는 것</p>
+  <nav>
+    <a href="#s1">1. 한눈에 보기</a><a href="#s2">2. 트레이트 머신</a><a href="#s3">3. 산타 특성 · 특성 럭</a><a href="#s4">4. 관리자 패널</a><a href="#s5">5. 상점</a><a href="#s6">6. 무기고</a><a href="#s7">7. 지금 게임</a><a href="#s8">8. 정해 줄 것</a>
+  </nav>
+
+  <h2 id="s1"><b>1</b>한눈에 보기</h2>
+  <div class="sum">
+    <div><b>트레이트 머신</b><span>트리오 머신 자리. 캐릭터에 특성 1개 추가, 1시간 30분</span></div>
+    <div><b>산타 특성 x3.5</b><span>새 특성. 700K 넘는 재료를 넣으면 8%</span></div>
+    <div><b>특성 럭</b><span>관리자 이벤트. 좋은 특성이 더 잘 나옴 + HUD 아이콘</span></div>
+    <div><b>관리자 패널 개편</b><span>투표, 네모 4개 탭, 도감에서 추가, 코드 생성</span></div>
+    <div><b>상점 개편</b><span>럭키블럭 · 베이스 스킨 · 무기고 · 캐릭터(클로버)</span></div>
+    <div><b>무기고</b><span>도끼 3종. 인벤토리에서 장착, 나중에 대결용</span></div>
+  </div>
+
+  <h2 id="s2"><b>2</b>트레이트 머신</h2>
+  <div class="two">
+    <figure><img src="사진/스케치_트레이트머신.png" alt="손 그림: 날개와 지팡이 사탕이 달린 traits! 기계와 trait machine 창"><figcaption>직접 그린 그림</figcaption></figure>
+    <figure><img src="사진/traitmachine.png" alt="게임 그림: 보라색 상자, traits! 간판, 지팡이 사탕, 양옆 날개" style="background:#0b0720;padding:10px"><figcaption>게임 그림 (art-trait.js). 지금은 이 모양의 검정 실루엣만 보여요 <span class="tag mine">제안</span></figcaption></figure>
+  </div>
+  <h3>창 미리보기</h3>
+  <div class="two">
+    <div class="ui trait">
+      <header>Trait Machine <i>×</i></header>
+      <div class="body">
+        <div class="tslots">
+          <div><small>character</small><span class="slot">+</span><em>특성을 받을 캐릭터</em></div>
+          <div><small>trait character</small><span class="slot sec">+</span><em>비밀 · 퓨즈 결과만 (사라짐)</em></div>
+        </div>
+        <div class="res">
+          <div style="--rc:#ff8a3a"><img src="사진/t_fire.png" alt=""><b>70%</b><small>불 x2.5</small></div>
+          <div style="--rc:#ffe14a"><img src="사진/t_bolt.png" alt=""><b>20%</b><small>번개 x3</small></div>
+          <div style="--rc:#ff4a5a"><img src="사진/t_santa.png" alt=""><b>8%</b><small>산타 x3.5</small></div>
+          <div style="--rc:#ff7ad9"><img src="사진/t_rainbow.png" alt=""><b>2%</b><small>무지개 x4</small></div>
+        </div>
+        <span class="btn red">craft! (1시간 30분)</span>
+      </div>
+    </div>
+    <div>
+      <h3 style="margin-top:0">규칙 <span class="tag fix">확정</span></h3>
+      <ul>
+        <li><b>왼쪽 칸 (character)</b>: 특성을 받을 캐릭터 1개.</li>
+        <li><b>오른쪽 칸 (trait character)</b>: <b>비밀 등급</b>이나 <b>퓨즈에서 나온 캐릭터</b>만 넣을 수 있어요. 크래프트하면 <b>사라져요</b>.</li>
+        <li>오른쪽 캐릭터의 수익으로 확률표가 정해져요.</li>
+        <li>특성이 이미 <b>3개</b>인 캐릭터에도 하나 더 붙일 수 있어요. 3개 제한을 넘어요.</li>
+        <li>퓨즈처럼 <b>1시간 30분</b> 걸려요. 관리자 패널에서 <b>스킵</b>할 수 있어요.</li>
+      </ul>
+    </div>
+  </div>
+  <h3>확률표 <span class="tag fix">확정</span></h3>
+  <div class="scroll"><table>
+    <thead><tr><th>오른쪽 캐릭터 수익</th><th>불 (x2.5)</th><th>번개 (x3)</th><th>산타 (x3.5)</th><th>무지개 (x4)</th></tr></thead>
+    <tbody>
+      <tr><td>100K ~ 700K</td><td><b>85%</b></td><td><b>15%</b></td><td>-</td><td>-</td></tr>
+      <tr><td>700K 초과</td><td><b>70%</b></td><td><b>20%</b></td><td><b>8%</b></td><td><b>2%</b></td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">수익은 특성 배수를 뺀 <b>기본 수익</b>으로 볼게요(예: 홀리 산타 500K는 100K~700K 줄). <span class="tag mine">제안</span></p>
+
+  <h2 id="s3"><b>3</b>산타 특성 · 특성 럭</h2>
+  <div class="grid">
+    <div class="char"><img src="사진/t_santa.png" alt="산타 모자 아이콘, x3.5" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>산타 특성</b><span>수익 <em>x3.5</em>. 캐릭터 위에 빨간 모자 오라 <span class="tag fix">확정</span></span></div></div>
+    <div class="char"><img src="사진/traitluck.png" alt="작은 트레이트 머신과 네잎클로버 아이콘" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>특성 럭 (HUD)</b><span>관리자가 켜면 화면 위 이벤트 칸에 이 아이콘과 남은 시간이 떠요 <span class="tag fix">확정</span></span></div></div>
+  </div>
+  <h3>특성 럭 때 확률표 <span class="tag mine">제안</span></h3>
+  <div class="scroll"><table>
+    <thead><tr><th>오른쪽 캐릭터 수익</th><th>불</th><th>번개</th><th>산타</th><th>무지개</th></tr></thead>
+    <tbody>
+      <tr><td>100K ~ 700K</td><td>85% → <b>75%</b></td><td>15% → <b>25%</b></td><td>-</td><td>-</td></tr>
+      <tr><td>700K 초과</td><td>70% → <b>60%</b></td><td>20% → <b>25%</b></td><td>8% → <b>11%</b></td><td>2% → <b>4%</b></td></tr>
+    </tbody>
+  </table></div>
+  <p>크래프트를 시작할 때 특성 럭이 켜져 있었으면 1시간 30분 뒤 결과도 특성 럭 확률로 나와요. 퓨즈럭과 같은 방식이에요. <span class="tag mine">제안</span></p>
+
+  <h2 id="s4"><b>4</b>관리자 패널</h2>
+  <div class="two">
+    <figure><img src="사진/스케치_관리자.png" alt="손 그림: 관리자 패널"><figcaption>직접 그린 그림</figcaption></figure>
+    <div class="ui admin">
+      <header>Admin <i>×</i></header>
+      <div class="body">
+        <div class="arow"><i class="av"></i><span class="inp">모두에게 보낼 메시지</span><span class="send">전송</span></div>
+        <div class="poll"><div><span class="inp">투표 주제</span><span class="inp">선택지 (예: 불 / 번개)</span></div><span class="send tall">전송</span></div>
+        <div class="tabs4"><span>특성 럭</span><span>스냅</span><span>라이브 스폰</span><span>럭키블럭</span></div>
+        <div class="addrow">퓨즈에 <span class="pick">도감 선택</span> 추가하기</div>
+        <div class="addrow">트레이트 머신에 <span class="pick">도감 선택</span> 추가하기</div>
+        <div class="arow code">Code : <span class="inp"></span><span class="send">생성하기</span></div>
+        <span class="wbtn">신규 지형 스폰</span>
+        <span class="wbtn">신규 장소 스폰</span>
+      </div>
+    </div>
+  </div>
+  <div class="scroll"><table>
+    <thead><tr><th>줄</th><th>하는 일</th><th></th></tr></thead>
+    <tbody>
+      <tr><td>서버 메시지</td><td>지금처럼 접속한 모두에게 "대장장이 : 메시지"를 보내요.</td><td><span class="tag fix">확정</span></td></tr>
+      <tr><td>투표</td><td>위 칸은 주제, 아래 칸은 선택지예요. 전송하면 모두의 화면에 투표창이 뜨고, 사람들이 누르면 표가 올라가요. <b>관리자는 표 수를 +/−로 직접 조종</b>할 수 있어요.</td><td><span class="tag fix">확정</span></td></tr>
+      <tr><td>네모 4개</td><td><b>특성 럭 · 스냅 · 라이브 스폰 · 럭키블럭</b>. 누르면 그 칸이 펼쳐지고, 거기서 전체 서버에 켜거나 추가해요. 패널이 길어지지 않게 탭으로 접어요.</td><td><span class="tag fix">확정</span></td></tr>
+      <tr><td>퓨즈에 [도감 선택] 추가하기</td><td>도감에서 캐릭터를 골라 퓨즈 결과 목록에 넣어요.</td><td><span class="tag ask">정해 주세요</span></td></tr>
+      <tr><td>트레이트 머신에 [도감 선택] 추가하기</td><td>도감에서 캐릭터를 골라 오른쪽 칸(trait character)에 넣을 수 있게 허용해요.</td><td><span class="tag ask">정해 주세요</span></td></tr>
+      <tr><td>Code [ ] 생성하기</td><td>관리자가 칸에 적은 코드를 바로 만들어요. 보상은 코인, AP, 캐릭터 중에서 고르고 사용 횟수를 정해요.</td><td><span class="tag mine">제안</span></td></tr>
+      <tr><td>신규 지형 스폰</td><td>지금 있는 "신규 지형 생성" 버튼이에요(되돌릴 수 없음).</td><td><span class="tag fix">확정</span></td></tr>
+      <tr><td>신규 장소 스폰</td><td>산타 마을처럼 포탈로 가는 장소를 열고 닫아요.</td><td><span class="tag mine">제안</span></td></tr>
+      <tr><td>트레이트 스킵</td><td>퓨즈 스킵처럼, 누르면 크래프트 중인 접속자 모두가 바로 받아요.</td><td><span class="tag fix">확정</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="s5"><b>5</b>상점</h2>
+  <div class="two">
+    <figure><img src="사진/스케치_상점.png" alt="손 그림: 상점"><figcaption>직접 그린 그림</figcaption></figure>
+    <div class="ui shop">
+      <header>Shop! <i>×</i></header>
+      <div class="body">
+        <div class="sh-sec"><small>럭키블럭</small><div class="lbrow"><img class="lbic" src="사진/santablock.png" alt=""><div class="g8"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><em>산타 럭키블럭 · 나오는 캐릭터 칸</em></div>
+        <div class="sh-sec"><small>베이스 스킨</small><div class="skin"><span class="flag">우리 스킨</span><span class="send">buy!</span></div></div>
+        <div class="sh-sec"><small>무기고</small><div class="ax3"><div><img src="사진/ax_omega.png" alt=""><b>오메가 도끼</b></div><div><img src="사진/ax_gold.png" alt=""><b>골드 도끼</b></div><div><img src="사진/ax_net.png" alt=""><b>그물채</b></div></div></div>
+        <div class="sh-sec"><small>캐릭터</small><div class="clv"><img src="사진/clover.png" alt=""><div><b>클로버</b><span>350K</span><span class="send">소환!</span></div></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="scroll"><table>
+    <thead><tr><th>칸</th><th>내용</th><th></th></tr></thead>
+    <tbody>
+      <tr><td>럭키블럭</td><td>산타 럭키블럭(지금 Celestial, 트리오 블럭도 탭으로). 오른쪽에 나오는 캐릭터와 확률.</td><td><span class="tag fix">확정</span></td></tr>
+      <tr><td>베이스 스킨</td><td>내 기지(우리, 바닥) 모양을 바꾸는 스킨을 사요. 수익에는 영향이 없어요.</td><td><span class="tag ask">어떤 스킨? 가격?</span></td></tr>
+      <tr><td>무기고</td><td>오메가 도끼, 골드 도끼, 그물채. 아래 6번 참고.</td><td><span class="tag fix">확정</span></td></tr>
+      <tr><td>캐릭터: 클로버</td><td><b>350K 코인</b>으로 사서 소환해요. 일반 지형에서도 스폰되고, <b>특성은 최대 4개</b>까지 붙고, 지형에 나와도 <b>사라지지 않고 계속 있어요</b>.</td><td><span class="tag fix">확정</span></td></tr>
+      <tr><td>클로버 수익 · 등급</td><td>초당 수익과 등급, 어느 지형에 나오는지</td><td><span class="tag ask">정해 주세요</span></td></tr>
+    </tbody>
+  </table></div>
+
+  <h2 id="s6"><b>6</b>무기고</h2>
+  <div class="grid">
+    <div class="char"><img src="사진/ax_omega.png" alt="보라색 두 날 도끼" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>오메가 도끼</b><span>가장 센 무기 <span class="tag mine">제안</span></span></div></div>
+    <div class="char"><img src="사진/ax_gold.png" alt="금색 도끼" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>골드 도끼</b><span>중간 <span class="tag mine">제안</span></span></div></div>
+    <div class="char"><img src="사진/ax_net.png" alt="그물채" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>그물채</b><span>기본 <span class="tag mine">제안</span></span></div></div>
+  </div>
+  <ul style="margin-top:14px">
+    <li><span class="tag fix">확정</span> 상점 아래 무기고에서 사고, <b>인벤토리에서 장착</b>하면 손에 들어요.</li>
+    <li><span class="tag fix">확정</span> 쓰임은 <b>나중에 플레이어끼리 겨룰 때</b>예요. 그 전까지는 들고 다니는 모습만 바뀌어요.</li>
+    <li><span class="tag ask">정해 주세요</span> 가격, 그리고 대결 방식(언제 하는지)</li>
+  </ul>
+
+  <h2 id="s7"><b>7</b>지금 게임에 들어간 것</h2>
+  <div class="two">
+    <figure><img src="사진/게임화면_PC.png" alt="기지: 왼쪽 홀리 퓨즈, 가운데 트레이트 머신 검정 실루엣, 오른쪽 스피드 상점"><figcaption>PC 화면. 가운데 검정 실루엣이 트레이트 머신이에요(곧 출시됩니다).</figcaption></figure>
+    <figure><img src="사진/게임화면_모바일.png" alt="같은 장면의 휴대폰 화면"><figcaption>휴대폰 화면 (390 x 844)</figcaption></figure>
+  </div>
+  <ul>
+    <li>트리오 머신이 없어졌어요. 조합, 리롤, 한정 트리오(피닉스, 녹차, 베스트 브로), 관리자 출시 버튼이 전부 빠졌어요.</li>
+    <li>이미 가진 트리오 캐릭터, 트리오 럭키블럭, 트리오 특성(트리오 빔)은 그대로예요.</li>
+    <li>트레이트 머신 실루엣은 눌러도 반응이 없어요.</li>
+  </ul>
+
+  <h2 id="s8"><b>8</b>정해 줄 것</h2>
+  <ol class="q">
+    <li>100K 미만 퓨즈 결과(예: 연필)는 오른쪽 칸에 못 넣게 할지 <span class="tag mine">제안: 못 넣음</span></li>
+    <li>트레이트 머신으로 붙일 수 있는 최대 특성 수 <span class="tag mine">제안: 5개</span></li>
+    <li>이미 가진 특성이 또 나오면 <span class="tag mine">제안: 다시 뽑기</span></li>
+    <li>관리자 "퓨즈에 / 트레이트 머신에 도감 선택 추가하기"의 정확한 뜻</li>
+    <li>베이스 스킨 종류와 가격</li>
+    <li>클로버 수익, 등급, 나오는 지형</li>
+    <li>무기 가격과 대결 방식</li>
+  </ol>
+  <footer>업데이트 3 기획서 · 그림은 게임 그림 코드(update3-art.js, art-trait.js)로 그렸고, 손 그림은 보내 주신 사진이에요.</footer>
+</main>
+</body>
+</html>

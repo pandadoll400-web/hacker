@@ -4,18 +4,17 @@ const TILE_W = 75, TILE_H = 80;                       // 보이드 발판
 const PEN = { x: 36, y: WORLD.baseTop + 232, w: 528, h: 150 };
 const SHOP = { x: 474, y: WORLD.baseTop + 128, w: 130, h: 150 };  // y는 건물 바닥
 const FUSE = { x: 112, y: WORLD.baseTop + 128, w: 160, h: 160 };
-const TRIO = { x: 300, y: WORLD.baseTop + 128, w: 130, h: 120 };   // 트리오 머신 (8시 50분 전에는 검정 실루엣)
-const BUILDINGS = { speed: SHOP, fuse: FUSE, trio: TRIO };
+const TRIO = { x: 300, y: WORLD.baseTop + 128, w: 130, h: 120 };   // 트리오 머신이 있던 자리 (업데이트 3: 트레이트 머신 실루엣, 아직 못 씀)
+const BUILDINGS = { speed: SHOP, fuse: FUSE };
 // 관리자가 [트리오 머신 출시]를 누르면 모두에게서 로얄 퓨즈가 사라지고 트리오 머신이 열림. 돌리던 퓨즈가 있으면 결과를 받을 때까지 퓨즈가 남음
 // 관리자(weqwxe3)는 출시 전에도 트리오 머신을 먼저 쓸 수 있음 (퓨즈는 그대로)
 const trioReleased = () => trioSaved || !!(typeof LIVE !== 'undefined' && LIVE.trio);
-const trioOpen = () => trioReleased() || !!(typeof NET !== 'undefined' && NET.admin);
 // 홀리 퓨즈: 트리오 출시 뒤 관리자가 공개하면 같은 자리에 생김. 돌리던 로얄 퓨즈가 있으면 그 결과를 받을 때까지 로얄
 const holyReleased = () => holySaved || !!(typeof LIVE !== 'undefined' && LIVE.holy);
 const fuseVisible = () => !trioReleased() || holyReleased() || !!(typeof S !== 'undefined' && S.fuse);
 const fuseKind = () => (typeof S !== 'undefined' && S.fuse ? (S.fuse.holy ? 'holy' : 'royal') : holyReleased() ? 'holy' : 'royal');
 const fuseName = () => (fuseKind() === 'holy' ? '홀리 퓨즈' : '로얄 퓨즈');
-const buildingOn = k => (k === 'fuse' ? fuseVisible() : k === 'trio' ? trioOpen() : true);
+const buildingOn = k => (k === 'fuse' ? fuseVisible() : true);
 const liveBuildings = () => Object.keys(BUILDINGS).filter(buildingOn);
 const SPAWN = { x: 300, y: WORLD.baseTop + 180 };
 const zoneTop = i => (VAREAS[i] ? VILLAGE_TOP + WORLD.zoneH * VAREAS[i].row : WORLD.baseTop - WORLD.zoneH * (i + 1));
@@ -535,50 +534,6 @@ function collectFuse() {
   S.fuse = null;
   burst(FUSE.x, FUSE.y - 60, rarOf(it).color, 40); writeSave();
   return { it, first, bonus };
-}
-
-// ---------- 트리오 머신 ----------
-// 트리오 피닉스: 관리자가 5분 동안 여는 한정 레시피 (live/events/phoenix)
-const phoenixOpened = () => eventOn('phoenix');
-const trioOf = id => TRIOS.find(r => r.id === id) || null;
-// 랜덤 3개 로테이션 (서버 시간 기준 2시간 슬롯, 모두에게 같음)
-const trioNow = () => (typeof NET !== 'undefined' && NET.now ? NET.now() : Date.now());
-const trioSlot = () => Math.floor(trioNow() / TRIO_ROLL_MS);
-const trioRollLeft = () => (trioSlot() + 1) * TRIO_ROLL_MS - trioNow();
-const trioPool = () => TRIOS.filter(r => !r.until && (!r.gate || (r.gate === 'zone9' && zone9Opened()))).map(r => r.id);
-// 기간 한정 레시피(until)의 남은 시간(ms). 지나면 0
-const trioUntilLeft = r => (r && r.until ? Math.max(0, r.until - trioNow()) : 0);
-let trioRot = { key: '', ids: [] };
-function trioRotation() {
-  const slot = trioSlot(), pool = trioPool(), key = slot + ':' + pool.join();
-  if (trioRot.key !== key) {
-    const rnd = seeded(slot * 7919 + 17), ids = [...pool];
-    for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
-    trioRot = { key, ids: ids.slice(0, TRIO_SHOW) };
-  }
-  return trioRot.ids;
-}
-function recipeOpen(r) {
-  if (!r || !trioOpen()) return false;
-  if (LIMITED_TRIOS[r.gate]) return eventOn(r.gate);
-  if (r.until) return trioUntilLeft(r) > 0;
-  return trioRotation().includes(r.id);
-}
-// 칸마다 필요한 재료만 들어감. 넣은 3개는 사라지고 특성은 모두 이어받음, 3개 다 황금이면 황금
-function craftTrio(id, idx) {
-  const r = trioOf(id);
-  if (!recipeOpen(r) || !Array.isArray(idx) || idx.length !== r.mats.length || new Set(idx).size !== r.mats.length) return null;
-  const mats = idx.map(k => S.inv[k]);
-  if (!mats.every((it, n) => it && it.id === r.mats[n])) return null;
-  const traits = capTraits([...new Set(mats.flatMap(traitsOf))]), it = { id: r.id, gold: mats.every(m => m.gold) };
-  if (traits.length) it.traits = traits;
-  const set = new Set(idx), first = !S.dex[it.id];
-  S.inv = S.inv.filter((o, k) => !set.has(k));
-  // 결과는 1번 지형에 떨어짐 (가져와야 인벤토리로, 도감도 그때)
-  const placed = addField(it);
-  burst(TRIO.x, TRIO.y - 60, '#48ffd2', 40); burst(TRIO.x, TRIO.y - 60, rarOf(it).color, 24); R.shake = 0.3; sfx('win');
-  burst(placed.x, placed.y - 80, rarOf(it).color, 30);
-  return { it, first };
 }
 
 // ---------- 스피드 상점 / 코드 ----------

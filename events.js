@@ -77,16 +77,6 @@ function updateEvents(dt) {
   if (begun.length) { for (const id of begun) feed(forgeLine(id)); sfx('trait'); }
   if (ended.length) toast(`${ended.join(', ')} 종료`);
   updateMessages();
-  // 녹차 트리오 / 트리오 피닉스 5분 한정: 관리자가 열면 스냅처럼 크게 알림
-  for (const [id, lt] of Object.entries(LIMITED_TRIOS)) {
-    const live = eventOn(id);
-    if (live && !R.live[id] && trioOpen()) {
-      const name = ITEM_BY_ID[lt.item].name.replace(/^트리오 /, ''), line = `Forge가 트리오 머신에 ${name}${/[가-힣]/.test(name) && (name.charCodeAt(name.length - 1) - 0xac00) % 28 ? '을' : '를'} 추가했다!`;
-      feed(line); showForgeTitle(line, lt.item); R.shake = 0.5; sfx('abuse');
-      toast(`${ITEM_BY_ID[lt.item].name} ${lt.min}분 한정! 트리오 머신에서 만들 수 있어요`);
-    }
-    R.live[id] = live;
-  }
   for (const id of PASS_IDS) {
     if (!R.live[id]) { R.passTimers[id] = null; continue; }
     const here = zoneAt(R.player.y, R.player.x);

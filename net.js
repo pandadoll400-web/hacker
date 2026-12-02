@@ -72,7 +72,7 @@ async function firebaseBackend() {
 }
 
 // 관리자 페이지에서 보내는 실시간 서버 메시지와 이벤트 (로그인 안 해도 받음)
-const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'greentea', 'phoenix', 'bestbro', 'luck4', 'santa', 'village', 'snowball'];
+const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'luck4', 'santa', 'village', 'snowball'];
 const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, trio: 0, holy: 0 };
 // 숨겨진 지형 생성 표시 (world/z8 또는 예전 규칙용 live/msg의 zone8). 받으면 영구로 열림, 15초 안이면 알림
 function gotZone(at) {

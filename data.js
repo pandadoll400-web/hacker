@@ -343,33 +343,7 @@ const HOLY_LUCK_TABLE = {
   secret4:  [['hs_wreath', 62], ['hs_star', 20], ['hs_angel', 13], ['hs_santa', 5]],
 };
 const KIND_TAG = { royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ', trio: '트리오 ', holy: '홀리 ' };
-// 트리오 머신 레시피: 재료 3개(칸 순서대로)를 넣으면 id 캐릭터 1개. 관리자가 출시해야 열림
-// gate: phoenix/greentea(관리자가 5분 열기), bestbro(관리자가 3분 열기), zone9(천상 서버가 생기면)
-// gate 없는 레시피(+ 천상 서버가 있으면 zone9)는 랜덤 풀: 2시간마다 모두에게 같은 3개만 뜸. 한정은 열려 있으면 추가로 뜸
-const TRIO_SHOW = 3, TRIO_ROLL_MS = 2 * 3600000;
-const TRIOS = [
-  { id: 'sporttrio',  mats: ['f_rope', 'f_racket', 'f_pingpong'] },
-  { id: 'balltrio',   mats: ['f_shuttle', 'lanball', 'holedonut'] },
-  { id: 'royaltrio',  mats: ['divinecrown', 'divinesword', 'lafuse'] },
-  { id: 'studytrio',  mats: ['f_pencil', 'f_eraser', 'f_paper'] },
-  { id: 'planettrio', mats: ['sp_planet', 'sun', 'cl_whale'] },
-  { id: 'greentrio',  mats: ['kettle', 'pot99', 'spirit'], gate: 'greentea' },
-  { id: 'tb_phoenix', mats: ['bsdevil', 'cablesnake', 'toaster'], gate: 'phoenix' },
-  { id: 'hv_patch',   mats: ['hv_gate', 'hv_wing', 'sp_rocket'], gate: 'zone9' },
-  { id: 'bestbro',    mats: ['tb_phoenix', 'cl_dragon', 'tb_jelly'], gate: 'bestbro' },
-  // until: 기간 한정. 그 시각(한국 시간) 전까지 항상 보이고 리롤 풀에는 안 들어감. 재료는 2개도 됨
-  { id: 'opbros',     mats: ['sun', 'hs_santa'], until: Date.parse('2026-12-01T00:00+09:00') },
-];
-const GREENTEA_MIN = 5;   // 녹차 트리오를 열어 두는 시간(분)
-const PHOENIX_MIN = 5;    // 트리오 피닉스를 열어 두는 시간(분)
-const BESTBRO_MIN = 3;    // 베스트 브로를 열어 두는 시간(분)
-// 관리자가 몇 분 동안만 여는 한정 트리오: 이벤트 id -> 레시피 결과, 시간(분), 머신 위 타이머 색(글씨/바탕/빛)
-const LIMITED_TRIOS = {
-  greentea: { item: 'greentrio', min: GREENTEA_MIN, fg: '#eaffd8', bg: '#1f4a1ce6', glow: '#7dff6a' },
-  phoenix:  { item: 'tb_phoenix', min: PHOENIX_MIN, fg: '#fff0d8', bg: '#5a1f0ce6', glow: '#ff8a3a' },
-  bestbro:  { item: 'bestbro', min: BESTBRO_MIN, fg: '#1c1450', bg: '#ffd23fee', glow: '#ffd23f' },
-};
-
+// 트리오 머신은 업데이트 3에서 삭제 (트리오 캐릭터는 그대로 남음). 그 자리에 트레이트 머신 실루엣
 // 럭키블럭 상점 (admin: true는 상점에 안 나옴). drops: [캐릭터, 확률(%)] 합 100 / packs: 묶음 개수, 가격(코인), was: 할인 전 가격
 const LUCKY_BLOCKS = {
   celestial: {
