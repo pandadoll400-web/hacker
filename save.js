@@ -4,19 +4,19 @@ const SAVE_KEY = 'bug-thief-admin';
 const SAVE_VERSION = 2;
 
 function freshSave() {
-  return { v: SAVE_VERSION, coins: 0, ap: BALANCE.startAp, steals: 0, speedLv: 0, pen: [], inv: [], dex: {}, codes: [], fuse: null, sound: true, snapEnd: 0, snap2End: 0, blocks: {}, at: 0, trade: null, field: [] };
+  return { v: SAVE_VERSION, coins: 0, ap: BALANCE.startAp, steals: 0, speedLv: 0, pen: [], inv: [], dex: {}, codes: [], fuse: null, sound: true, snapEnd: 0, snap2End: 0, blocks: {}, at: 0, trade: null, field: [], weapons: false, weapon: null };
 }
 const num = (v, max = 1e15) => (Number.isFinite(v) && v > 0 ? Math.min(v, max) : 0);
 const cleanItem = it => {
   if (!it || !Object.hasOwn(ITEM_BY_ID, it.id)) return null;
-  const out = { id: it.id, gold: !!it.gold }, traits = capTraits(Object.keys(TRAITS).filter(k => Array.isArray(it.traits) && it.traits.includes(k)));
+  const out = { id: it.id, gold: !!it.gold }, traits = capTraits(Object.keys(TRAITS).filter(k => Array.isArray(it.traits) && it.traits.includes(k)), maxTraitsOf(it));
   if (traits.length) out.traits = traits;
   return out;
 };
 // 특성은 배수 높은 순으로 최대 MAX_TRAITS개 (원래 순서 유지)
-function capTraits(list) {
-  if (list.length <= MAX_TRAITS) return list;
-  const keep = new Set([...list].sort((a, b) => TRAITS[b].mul - TRAITS[a].mul).slice(0, MAX_TRAITS));
+function capTraits(list, max = MAX_TRAITS) {
+  if (list.length <= max) return list;
+  const keep = new Set([...list].sort((a, b) => TRAITS[b].mul - TRAITS[a].mul).slice(0, max));
   return list.filter(k => keep.has(k));
 }
 // 1번 지형에 놓인 내 캐릭터 (트리오 결과, 코드 보상): pin으로 구분
@@ -42,7 +42,8 @@ function parseSave(raw) {
   const pending = cleanItem(d.pending);              // 버전 1에서 옮겨 오는 물건
   if (d.v === 1 && pending) s.inv.push(pending);
   for (const it of ITEMS) { const n = Math.floor(num(d.dex && d.dex[it.id])); if (n) s.dex[it.id] = n; }
-  if (Array.isArray(d.codes)) s.codes = d.codes.filter(c => Object.hasOwn(CODES, c) || Object.hasOwn(USER_CODES, c));
+  // 관리자가 만든 코드(live/codes)도 쓴 기록이 남아야 해서 영문 대문자/숫자 코드는 모두 남김
+  if (Array.isArray(d.codes)) s.codes = d.codes.filter(c => typeof c === 'string' && (Object.hasOwn(CODES, c) || Object.hasOwn(USER_CODES, c) || /^[A-Z0-9]{2,20}$/.test(c))).slice(0, 300);
   if (d.fuse && typeof d.fuse.id === 'string' && Object.hasOwn(ITEM_BY_ID, d.fuse.id)) {
     // 시계가 뒤로 돌아가도 최대 1시간 30분까지만 기다림
     s.fuse = { end: num(d.fuse.end, Date.now() + BALANCE.fuseMs) || Date.now() + BALANCE.fuseMs, id: d.fuse.id, gold: d.fuse.gold === true, luck: d.fuse.luck === true, bonus: typeof d.fuse.bonus === 'string' && Object.hasOwn(ITEM_BY_ID, d.fuse.bonus) ? d.fuse.bonus : null, mats: cleanList(d.fuse.mats, BALANCE.fuseSlots), holy: d.fuse.holy === true };
@@ -50,6 +51,8 @@ function parseSave(raw) {
   s.sound = d.sound !== false;
   s.blocks = cleanBlocks(d.blocks);
   s.field = cleanField(d.field);
+  s.weapons = d.weapons === true;
+  s.weapon = s.weapons && typeof d.weapon === 'string' && Object.hasOwn(WEAPONS, d.weapon) ? d.weapon : null;
   // 진행 중 거래에 맡겨 둔 물건 (거래가 끝나면 돌려받거나 상대 것을 받음)
   if (d.trade && typeof d.trade.id === "string" && /^[\w-]{4,40}$/.test(d.trade.id)) s.trade = { id: d.trade.id, items: cleanList(d.trade.items, TRADE_SLOTS), blocks: cleanBlocks(d.trade.blocks) };
   s.at = num(d.at, 1e14);

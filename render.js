@@ -354,6 +354,11 @@ function drawPlayer(p, t) {
   if (on('speed')) { glow(ctx, p.x, p.y, 56, '#ffe14a', 0.35); if (p.moving) for (let k = 1; k < 4; k++) { ctx.globalAlpha = 0.18; ctx.fillStyle = '#ffe14a'; ctx.beginPath(); ctx.ellipse(p.x - p.vx * 0.02 * k, p.y - p.vy * 0.02 * k, 18, 26, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; } }
   if (p.inv > 0 && Math.floor(t * 12) % 2) ctx.globalAlpha = 0.5;
   pen.move(p.x, p.y, () => drawPlayerArt(pen, { t, dir: p.dir, face: p.face, moving: p.moving, walk: p.walk, stunned: p.stun > 0 || p.scared, carrying: !!p.carry || !!p.block, boost: on('speed') }));
+  // 장착한 무기 (업데이트 3 무기고): 들고 있는 게 없을 때 옆 손에
+  if (S.weapon && typeof weaponImg === 'function' && !p.carry && !p.block) {
+    const f = p.face < 0 ? -1 : 1;
+    ctx.save(); ctx.translate(p.x + 20 * f, p.y + 6); ctx.scale(f, 1); ctx.rotate(0.25 + (calmMotion ? 0 : Math.sin(t * 3 + p.walk) * 0.06)); ctx.drawImage(weaponImg(S.weapon), -22, -40, 44, 44); ctx.restore();
+  }
   ctx.globalAlpha = 1;
   if (p.block) { const y = p.y - 80 + Math.sin(t * 3) * 3; glow(ctx, p.x, y, 50, '#9f8cff', 0.55 + Math.sin(t * 5) * 0.12); ctx.drawImage(icon(blockIcon(p.block)), p.x - 38, y - 38, 76, 76); }
   if (p.carry) { const y = p.y - 74 + Math.sin(p.walk * 2) * 2.4; drawAura(ctx, defOf(p.carry).rarity, p.x, y, t); drawItem(ctx, p.carry.id, p.carry.gold, p.x, y, 72, t, p.carry.uid); drawTraits(ctx, pen, p.carry, p.x, y, 72, t); }

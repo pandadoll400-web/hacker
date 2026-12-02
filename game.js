@@ -158,7 +158,7 @@ function addField(src) {
 }
 function fieldTraits(it) {
   const f = (S.field || []).find(o => o.pin === it.pin);
-  if (f) { const t = capTraits(traitsOf(it)); if (t.length) f.traits = t; else delete f.traits; writeSave(); }
+  if (f) { const t = capTraits(traitsOf(it), maxTraitsOf(it)); if (t.length) f.traits = t; else delete f.traits; writeSave(); }
 }
 const allInZone = i => R.items.filter(o => o.zone === i && !o.away && !o.left).length;
 function refill(i, fall = 0.3) { while (basics(i).length < BALANCE.itemsPerZone) spawnItem(i, undefined, fall); }
@@ -500,8 +500,15 @@ const allSecret = mats => mats.length === BALANCE.fuseSlots && mats.every(it => 
 // 재료 하나의 확률 줄. 퓨즈럭이면 FUSE_LUCK_TABLE의 같은 줄
 function fuseRow(it, all4, luck, holy = fuseKind() === 'holy') {
   const r = defOf(it).rarity, key = r === 'secret' && all4 ? 'secret4' : r, table = holy ? (luck ? HOLY_LUCK_TABLE : HOLY_TABLE) : luck ? FUSE_LUCK_TABLE : FUSE_TABLE;
-  return (table[key] || table.common).map(([id, w]) => [ITEM_BY_ID[id], w]);
+  const row = (table[key] || table.common).map(([id, w]) => [ITEM_BY_ID[id], w]);
+  // 관리자가 추가한 캐릭터 (live/fuseadd): 기본 수익으로 정한 확률만큼 끼고 나머지는 그만큼 줄어듦
+  const extra = fuseExtras().filter(d => !row.some(e => e[0].id === d.id));
+  if (!extra.length) return row;
+  const sum = row.reduce((a, e) => a + e[1], 0), ex = Math.min(50, extra.reduce((a, d) => a + fuseAddPct(d.income), 0)), k = ex / extra.reduce((a, d) => a + fuseAddPct(d.income), 0);
+  return [...row.map(([d, w]) => [d, w * (100 - ex) / sum]), ...extra.map(d => [d, fuseAddPct(d.income) * k])];
 }
+// 관리자가 퓨즈에 추가한 캐릭터 목록 (모두에게 같음)
+const fuseExtras = () => (typeof LIVE !== 'undefined' && Array.isArray(LIVE.fuseAdd) ? LIVE.fuseAdd : []).filter(id => Object.hasOwn(ITEM_BY_ID, id)).map(id => ITEM_BY_ID[id]);
 // 결과 id -> 나올 확률(%). 재료마다 25%씩
 function fuseOdds(mats, luck = eventOn('fuseluck'), holy = fuseKind() === 'holy') {
   const out = {}, all4 = allSecret(mats);
@@ -566,12 +573,46 @@ function redeem(text) {
     return 'succeeded!';
   }
   if (SOLD_OUT_CODES.includes(key)) return 'sold out!';
+  // 관리자가 패널에서 만든 코드 (live/codes)
+  const lc = typeof LIVE !== 'undefined' && LIVE.raw && LIVE.raw.codes && Object.hasOwn(LIVE.raw.codes, key) ? LIVE.raw.codes[key] : null;
+  if (lc && !Object.hasOwn(CODES, key)) {
+    if (S.codes.includes(key)) return '이미 사용한 코드예요';
+    const coins = num(Number(lc.coins), 1e15), ap = Math.floor(num(Number(lc.ap), 1e6));
+    S.codes.push(key); S.coins += coins; S.ap += ap;
+    sfx('win'); writeSave();
+    return `보상 획득! ${[coins && `${fmt(coins)} 코인`, ap && `${ap} AP`].filter(Boolean).join(', ') || '없음'}`;
+  }
   if (!Object.hasOwn(CODES, key)) return '없는 코드예요';
   if (S.codes.includes(key)) return '이미 사용한 코드예요';
   const c = CODES[key];
   S.codes.push(key); S.coins += c.coins; S.ap += c.ap;
   sfx('win'); writeSave();
   return `보상 획득! ${[c.coins && `${fmt(c.coins)} 코인`, c.ap && `${c.ap} AP`].filter(Boolean).join(', ')}`;
+}
+
+// ---------- 업데이트 3 상점: 클로버, 무기고 ----------
+// 클로버: 사면 1번 지형에 떨어짐 (가져갈 때까지 사라지지 않음)
+function buyClover() {
+  if (S.coins < CLOVER_COST) return '코인이 부족해요';
+  if ((S.field || []).length >= 20) return '1번 지형에 놓인 내 캐릭터를 먼저 가져가 주세요';
+  S.coins -= CLOVER_COST;
+  const it = addField({ id: 'clover', gold: false });
+  burst(it.x, it.y - 80, rarOf(it).color, 30); sfx('buy');
+  return '';
+}
+// 무기고: 3개 묶음 한 번에. 인벤토리에서 하나를 장착
+function buyWeapons() {
+  if (S.weapons) return '이미 가지고 있어요';
+  if (S.coins < WEAPON_BUNDLE_COST) return '코인이 부족해요';
+  S.coins -= WEAPON_BUNDLE_COST; S.weapons = true;
+  burst(R.player.x, R.player.y - 10, '#b06bff', 30); sfx('buy'); writeSave();
+  return '';
+}
+function equipWeapon(id) {
+  if (!S.weapons || (id !== null && !Object.hasOwn(WEAPONS, id))) return false;
+  S.weapon = S.weapon === id ? null : id;
+  writeSave();
+  return true;
 }
 
 // ---------- 업데이트 ----------

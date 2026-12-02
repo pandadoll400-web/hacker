@@ -136,6 +136,19 @@
       "skip": {
         ".validate": "newData.hasChildren(['id', 'at']) && newData.child('id').isString() && newData.child('at').isNumber()"
       },
+      "poll": {
+        ".validate": "newData.hasChildren(['id', 'topic', 'at']) && newData.child('id').isString() && newData.child('topic').isString() && newData.child('topic').val().length <= 80 && (!newData.child('w').exists() || newData.child('w').isNumber()) && (!newData.child('l').exists() || newData.child('l').isNumber())"
+      },
+      "fuseadd": {
+        "$i": {
+          ".validate": "$i.length <= 30 && newData.val() === true"
+        }
+      },
+      "codes": {
+        "$c": {
+          ".validate": "$c.matches(/^[A-Z0-9]{2,20}$/) && newData.hasChildren(['at']) && (!newData.child('coins').exists() || newData.child('coins').isNumber()) && (!newData.child('ap').exists() || newData.child('ap').isNumber())"
+        }
+      },
       "$other": {
         ".validate": false
       }
@@ -164,6 +177,15 @@
       },
       "$other": {
         ".validate": false
+      }
+    },
+    "votes": {
+      ".read": true,
+      "$p": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "$p.length <= 30 && (newData.val() === 'w' || newData.val() === 'l')"
+        }
       }
     },
     "admins": {

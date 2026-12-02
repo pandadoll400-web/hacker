@@ -357,3 +357,48 @@ button.snap2{background:linear-gradient(#ff7a5a,#c8202f);color:#fff;font-weight:
 .trio-roll{text-align:center;margin:0 0 6px;font-size:14px;color:#bff8ec}
 .trio-roll b{color:#48ffd2;font-variant-numeric:tabular-nums}
 .holy-btn{background:linear-gradient(100deg,#d42a3c,#2f9a58)!important;color:#fff!important}
+/* 업데이트 3: 투표창 (15초) */
+#poll{position:absolute;left:50%;transform:translateX(-50%);top:max(118px,calc(env(safe-area-inset-top) + 108px));width:min(320px,calc(100% - 32px));padding:10px 12px 12px;border-radius:16px;background:linear-gradient(#2a2156f5,#150f2ef5);border:2px solid var(--yl);box-shadow:0 8px 24px #000a;z-index:6;text-align:center;animation:up .2s ease-out}
+#poll[hidden]{display:none}
+.pl-head{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--yl)}
+.pl-x{width:30px;height:30px;border-radius:50%;padding:0;background:#0006;color:#fff;font-size:18px}
+.pl-q{margin:4px 0 10px;font-weight:800;font-size:16px;overflow-wrap:anywhere}
+.pl-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.pl-b{display:flex;flex-direction:column;align-items:center;padding:8px;border-radius:12px;border:3px solid transparent;color:#fff}
+.pl-b b{font-size:24px;line-height:1.1}.pl-b span{font-size:14px;font-weight:700}
+.pl-b.w{background:linear-gradient(#5dff9a,#18a95a);color:#04301a}.pl-b.l{background:linear-gradient(#ff7a8a,#c42a3c)}
+.pl-b.on{border-color:#fff;box-shadow:0 0 14px #fff8}
+#poll small{color:var(--dim);font-size:12px}
+/* 관리자 패널: 투표, 네모 4개, 퓨즈에 추가, 코드 */
+.lv-poll{border:2px solid var(--yl);border-radius:14px;padding:10px;margin:8px 0;background:#0c0820aa;display:grid;gap:8px}
+.lv-ptopic{font-size:16px;overflow-wrap:anywhere}
+.lv-pside{display:grid;grid-template-columns:1fr 44px 44px;gap:6px;align-items:center;font-weight:900;font-size:17px}
+.lv-pside.w span{color:#5dff9a}.lv-pside.l span{color:#ff7a8a}
+.lv-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:16px 0 10px}
+.lv-tab{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:12px;border:2px solid #4a4470;background:#0a0818;font-size:12px;font-weight:800;line-height:1.2}
+.lv-tab img{width:40px;height:40px}
+.lv-tab.on{border-color:var(--yl);background:#2a2208;box-shadow:0 0 10px #ffe14a44}
+.lv-add{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 4px;font-weight:700}
+.lv-add.off{opacity:.55}
+.lv-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.lv-chip{display:flex;align-items:center;gap:5px;padding:3px 4px 3px 6px;border:2px solid #4a4470;border-radius:999px;background:#0a0818;font-size:13px}
+.lv-chip img{width:26px;height:26px}.lv-chip button{padding:0 8px;min-height:26px}
+.lv-code{display:grid;grid-template-columns:auto 1fr 1fr 64px;gap:6px;align-items:center}
+.lv-code button{grid-column:1/-1}
+.lv-code input{min-width:0}
+/* 상점: 베이스 스킨, 무기고, 캐릭터 */
+.shop-h{margin:14px 0 8px}
+.sh-skin{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-radius:14px;border:3px dashed #5a4a9a;background:linear-gradient(90deg,#2a1f5c,#3a2a7a);opacity:.8}
+.sh-soon{font-weight:900;color:var(--yl)}
+.sh-weap{padding:10px;border-radius:16px;border:3px solid #b07aff;background:radial-gradient(circle at 50% 0,#4a2a9a,#160838 70%);display:grid;gap:8px}
+.sh-ax{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+.sh-ax img{width:100%;max-width:96px}.sh-ax small{display:block;font-weight:800}
+.sh-char{display:grid;grid-template-columns:96px 1fr;gap:6px 10px;align-items:center;padding:10px;border-radius:16px;border:3px solid #3fd46a;background:radial-gradient(circle at 15% 40%,#1f6e3c,#0c2a18 70%)}
+.sh-cpic img{width:96px;height:96px;filter:drop-shadow(0 0 12px var(--r))}
+.sh-cinfo b{display:block;font-size:18px}.sh-cinfo small{display:block;color:var(--dim)}
+.sh-char>button{grid-column:1/-1}
+/* 인벤토리: 무기 장착 */
+.wp-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.wp{display:flex;flex-direction:column;align-items:center;padding:6px;border-radius:12px;border:2px solid #4a4470;background:#0c0820}
+.wp img{width:64px;height:64px}.wp small{font-weight:800}.wp em{font-style:normal;font-size:12px;color:var(--dim)}
+.wp.eq{border-color:var(--yl);background:#2a2208;box-shadow:0 0 12px #ffe14a55}.wp.eq em{color:var(--yl)}

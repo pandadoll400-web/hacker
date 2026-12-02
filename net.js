@@ -73,7 +73,17 @@ async function firebaseBackend() {
 
 // 관리자 페이지에서 보내는 실시간 서버 메시지와 이벤트 (로그인 안 해도 받음)
 const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'luck4', 'santa', 'village', 'snowball'];
-const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, trio: 0, holy: 0 };
+const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, trio: 0, holy: 0, fuseAdd: [], poll: null, votes: {} };
+// 투표 표 세기: 사람들이 누른 것(votes/{투표id}) + 관리자가 조종한 수(live/poll의 w, l)
+const pollCount = side => { const p = LIVE.poll; if (!p) return 0; return Math.max(0, Object.values(LIVE.votes || {}).filter(v => v === side).length + (Number(p[side]) || 0)); };
+let pollOff = null, pollWatch = '';
+function watchPoll(p) {
+  const id = p && typeof p.id === 'string' ? p.id : '';
+  LIVE.poll = id && typeof p.topic === 'string' ? p : null;
+  if (id === pollWatch) return;
+  if (pollOff) pollOff(); pollOff = null; pollWatch = id; LIVE.votes = {};
+  if (id && NET.b) pollOff = NET.b.on('votes/' + id, v => { LIVE.votes = v && typeof v === 'object' ? v : {}; NET.changed(); }, () => {});
+}
 // 숨겨진 지형 생성 표시 (world/z8 또는 예전 규칙용 live/msg의 zone8). 받으면 영구로 열림, 15초 안이면 알림
 function gotZone(at) {
   at = Number(at) || 1;
@@ -116,6 +126,8 @@ function onLive(v) {
   const ev = {}, mev = v.msg && v.msg.ev && typeof v.msg.ev === 'object' ? v.msg.ev : {};
   for (const id of LIVE_IDS) { const t = Math.max(Number(v.events && v.events[id]) || 0, Number(mev[id]) || 0); if (t > 0) ev[id] = t; }
   LIVE.events = ev;
+  LIVE.fuseAdd = v.fuseadd && typeof v.fuseadd === 'object' ? Object.keys(v.fuseadd).filter(id => v.fuseadd[id] && Object.hasOwn(ITEM_BY_ID, id)) : [];
+  watchPoll(v.poll);
   if (v.msg && v.msg.zone8) gotZone(v.msg.zone8);
   if (v.msg && v.msg.zone9) gotZone9(v.msg.zone9);
   if (v.msg && v.msg.trio) gotTrio(v.msg.trio);
@@ -281,6 +293,50 @@ const NET = {
     try { await this.b.set('live/skip', { id, at: this.b.TS }); return ''; } catch {
       try { await this.writeMsg({ id: 'skip' + id, text: '', at: this.b.TS, skip: true }); return ''; } catch (e) { return writeFail(e); }
     }
+  },
+  // ---------- 업데이트 3 관리자 패널 ----------
+  // 투표: 주제를 보내면 모두의 화면에 W / L 투표창. 관리자는 W, L 수를 직접 더하고 뺄 수 있음
+  async sendPoll(topic) {
+    topic = String(topic || '').trim().slice(0, 80);
+    if (!topic) return '투표 주제를 입력해 주세요';
+    if (!this.admin) return '관리자만 쓸 수 있어요';
+    try { await this.b.set('live/poll', { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), topic, at: this.b.TS, w: 0, l: 0 }); return ''; } catch (e) { return writeFail(e); }
+  },
+  async adjPoll(side, d) {
+    if (!this.admin) return '관리자만 쓸 수 있어요';
+    if (!LIVE.poll || (side !== 'w' && side !== 'l')) return '진행 중인 투표가 없어요';
+    const cur = Number(LIVE.poll[side]) || 0, real = pollCount(side) - cur, next = Math.max(-real, cur + d);
+    try { await this.b.set('live/poll/' + side, next); return ''; } catch (e) { return writeFail(e); }
+  },
+  async closePoll() {
+    if (!this.admin) return '관리자만 쓸 수 있어요';
+    try { await this.b.remove('live/poll'); return ''; } catch (e) { return writeFail(e); }
+  },
+  async vote(side) {
+    if (!LIVE.poll || (side !== 'w' && side !== 'l')) return '진행 중인 투표가 없어요';
+    if (!this.user) return '로그인하면 투표할 수 있어요';
+    try { await this.b.set(`votes/${LIVE.poll.id}/${this.user.uid}`, side); return ''; } catch (e) { return writeFail(e); }
+  },
+  myVote() { return this.user && LIVE.votes ? LIVE.votes[this.user.uid] || '' : ''; },
+  // 퓨즈에 도감 캐릭터 추가 / 빼기 (모두에게)
+  async setFuseAdd(id, on) {
+    if (!this.admin) return '관리자만 쓸 수 있어요';
+    if (!Object.hasOwn(ITEM_BY_ID, id)) return '없는 캐릭터예요';
+    try { if (on) await this.b.set('live/fuseadd/' + id, true); else await this.b.remove('live/fuseadd/' + id); return ''; } catch (e) { return writeFail(e); }
+  },
+  // 코드 만들기: 영문 대문자/숫자 2~20자, 보상 코인/AP. 계정마다 한 번씩
+  async makeCode(code, coins, ap) {
+    if (!this.admin) return '관리자만 쓸 수 있어요';
+    code = String(code || '').replace(/s+/g, '').toUpperCase();
+    if (!/^[A-Z0-9]{2,20}$/.test(code)) return '코드는 영문/숫자 2~20자로 적어 주세요';
+    if (Object.hasOwn(CODES, code) || Object.hasOwn(USER_CODES, code) || SOLD_OUT_CODES.includes(code)) return '이미 있는 코드예요';
+    coins = Math.floor(num(Number(coins), 1e15)); ap = Math.floor(num(Number(ap), 1e6));
+    if (!coins && !ap) return '보상(코인 또는 AP)을 적어 주세요';
+    try { await this.b.set('live/codes/' + code, { coins, ap, at: this.b.TS }); return ''; } catch (e) { return writeFail(e); }
+  },
+  async delCode(code) {
+    if (!this.admin) return '관리자만 쓸 수 있어요';
+    try { await this.b.remove('live/codes/' + code); return ''; } catch (e) { return writeFail(e); }
   },
   // live/msg에 쓸 때 그 안에 담아 둔 이벤트(ev)가 지워지지 않게 붙여서 씀
   msgEv() { const m = LIVE.raw && LIVE.raw.msg; return m && m.ev && typeof m.ev === 'object' ? { ...m.ev } : {}; },

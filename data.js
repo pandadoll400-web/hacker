@@ -253,6 +253,8 @@ const ITEMS = [
   { id: 'hs_star', zone: -1, kind: 'holy', rarity: 'secret', chance: 0, name: '홀리 스타', income: 80000 },
   { id: 'hs_angel', zone: -1, kind: 'holy', rarity: 'secret', chance: 0, name: '홀리 엔젤', income: 190000 },
   { id: 'hs_santa', zone: -1, kind: 'holy', rarity: 'secret', chance: 0, name: '홀리 산타', income: 500000 },
+  // 업데이트 3 상점 캐릭터: 사면 1번 지형에 떨어지고 가져갈 때까지 사라지지 않음. 특성은 최대 4개 (그림은 art-shop.js)
+  { id: 'clover', zone: -1, kind: 'shop', rarity: 'secret', chance: 0, name: '클로버', income: 350000, maxTraits: 4 },
 ];
 // 어뷰즈 시작 시각. 기지의 트리오 실루엣에 "어뷰즈까지: 몇시간 몇분 몇초"로 표시
 const ABUSE_AT = Date.parse('2026-11-29T08:50+09:00');
@@ -342,7 +344,13 @@ const HOLY_LUCK_TABLE = {
   secret:   [['hs_wreath', 85], ['hs_star', 15]],
   secret4:  [['hs_wreath', 62], ['hs_star', 20], ['hs_angel', 13], ['hs_santa', 5]],
 };
-const KIND_TAG = { royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ', trio: '트리오 ', holy: '홀리 ' };
+const KIND_TAG = { royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ', trio: '트리오 ', holy: '홀리 ', shop: '상점 ' };
+// 업데이트 3 상점: 캐릭터(클로버) 가격, 무기고 3개 묶음 가격
+const CLOVER_COST = 350000;
+const WEAPONS = { ax_omega: { name: '오메가 도끼' }, ax_gold: { name: '골드 도끼' }, ax_net: { name: '그물채' } };   // 그림은 art-shop.js. 나중에 플레이어끼리 겨룰 때 씀
+const WEAPON_BUNDLE_COST = 50e9;
+// 관리자가 퓨즈에 추가한 캐릭터의 확률(%): 기본 수익으로 정함. 퓨즈 확률표 모든 줄에 이 확률로 끼고 나머지는 그만큼 줄어듦
+const fuseAddPct = income => (income > 1e6 ? 0.4 : income > 500000 ? 1 : income > 100000 ? 2 : income > 10000 ? 5 : 10);
 // 트리오 머신은 업데이트 3에서 삭제 (트리오 캐릭터는 그대로 남음). 그 자리에 트레이트 머신 실루엣
 // 럭키블럭 상점 (admin: true는 상점에 안 나옴). drops: [캐릭터, 확률(%)] 합 100 / packs: 묶음 개수, 가격(코인), was: 할인 전 가격
 const LUCKY_BLOCKS = {
@@ -392,6 +400,7 @@ const SOLD_OUT_CODES = ['FIRSTCODE777', 'SUNSUNSUN333', 'FORGE0620', 'FRIENDFORG
 // 한 계정만 쓸 수 있는 코드 (다른 사람은 sold out!). 보상 캐릭터는 1번 지형에 무한히 놓임
 const USER_CODES = { TREEBUSTER: { user: 'tf141', item: 'f_paper' } };
 const MAX_TRAITS = 3;     // 한 캐릭터에 붙는 특성 최대 개수 (배수는 최대 x4)
+const maxTraitsOf = it => (it && Object.hasOwn(ITEM_BY_ID, it.id) && ITEM_BY_ID[it.id].maxTraits) || MAX_TRAITS;   // 클로버는 4개
 const FIELD_ZONE = 0;     // 트리오 결과 / 코드 보상이 놓이는 지형 (1번 지형)
 const CODES = {
   '서버오픈': { coins: 100, ap: 10 },
