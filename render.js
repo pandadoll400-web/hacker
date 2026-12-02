@@ -347,7 +347,7 @@ const TRIO_AT = { x: 300, y: FUSE.y, k: 0.6 };
 let traitShadowSprite = null;
 function drawTraitShadow(t) {
   const b = BUILD_ART.traitmachine, { x, y } = TRIO_AT, k = 0.5;   // 지팡이 사탕이 지형 간판에 안 닿게 조금 작게
-  if (traitReleased()) { drawTraitMachine(t, x, y, k); return; }
+  if (traitOpen()) { drawTraitMachine(t, x, y, k); if (!traitReleased()) label('관리자만 (공개 전)', x, y - 136, 11, '#ffffff', '#b81e30e6'); return; }
   if (!traitShadowSprite) traitShadowSprite = silhouette(buildingSprite('traitmachine'), '#05030c');
   shadow(ctx, x, y + 2, b.box[2] * k * 0.42, 0.7);
   glow(ctx, x, y - 70, 105, '#ff5a6a', 0.12 + (calmMotion ? 0 : Math.sin(t * 2) * 0.03));

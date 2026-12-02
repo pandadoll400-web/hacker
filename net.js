@@ -141,7 +141,7 @@ function onLive(v) {
   LIVE.events = ev;
   LIVE.fuseAdd = v.fuseadd && typeof v.fuseadd === 'object' ? Object.keys(v.fuseadd).filter(id => v.fuseadd[id] && Object.hasOwn(ITEM_BY_ID, id)) : [];
   watchPoll(v.poll);
-  LIVE.traitAdd = v.traitadd && typeof v.traitadd === 'object' ? Object.keys(v.traitadd).filter(id => v.traitadd[id] && Object.hasOwn(ITEM_BY_ID, id)) : [];
+  LIVE.traitAdd = v.traitadd && typeof v.traitadd === 'object' ? Object.keys(v.traitadd).filter(id => v.traitadd[id] && Object.hasOwn(TRAITS, id)) : [];
   if (v.msg && v.msg.zone8) gotZone(v.msg.zone8);
   if (v.msg && v.msg.zone9) gotZone9(v.msg.zone9);
   if (v.msg && v.msg.trio) gotTrio(v.msg.trio);
@@ -389,10 +389,10 @@ const NET = {
     if (LIVE.traitm || (typeof traitReleased === 'function' && traitReleased())) return '이미 공개됐어요';
     return this.worldOnce('traitm', 'traitm');
   },
-  // 트레이트 머신 오른쪽 칸에 도감 캐릭터 허용 / 빼기 (모두에게)
+  // 트레이트 머신에 특성 추가 / 빼기 (모두에게)
   async setTraitAdd(id, on) {
     if (!this.admin) return '관리자만 쓸 수 있어요';
-    if (!Object.hasOwn(ITEM_BY_ID, id)) return '없는 캐릭터예요';
+    if (!Object.hasOwn(TRAITS, id)) return '없는 특성이에요';
     try { if (on) await this.b.set('live/traitadd/' + id, true); else await this.b.remove('live/traitadd/' + id); return ''; } catch (e) { return writeFail(e); }
   },
   // world/<key>에 한 번만 씀 (지울 수 없음). 예전 콘솔 규칙이면 live/msg 안에 field로 담음

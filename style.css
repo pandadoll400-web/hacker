@@ -413,6 +413,10 @@ button.snap2{background:linear-gradient(#ff7a5a,#c8202f);color:#fff;font-weight:
 .tm-odd{text-align:center;border:2px solid var(--r);border-radius:12px;padding:4px 2px;background:#0c0820aa}.tm-odd img{width:100%;max-width:56px}.tm-odd b{display:block;color:var(--yl)}.tm-odd small{display:block;font-size:11px;color:var(--dim)}
 .tm-run{max-width:200px;margin:0 auto 10px}
 button.trait-btn{background:linear-gradient(#ff9ad0,#b03ad0);color:#fff}
+.tp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tp{display:flex;flex-direction:column;align-items:center;padding:8px 4px;border-radius:12px;border:2px solid var(--r);background:#0c0820}
+.tp img{width:56px;height:56px}.tp small{font-size:11px;color:var(--dim)}
+.tp.on{background:#2a2208;box-shadow:0 0 12px #ffe14a55}.tp.on small{color:var(--yl)}
 .lv-card{display:grid;gap:6px;padding:10px;margin:6px 0 10px;border:2px solid #3d3270;border-radius:14px;background:#0c0820aa}
 .lv-card>div{display:grid;gap:6px}
 .lv-sub{display:block;font-size:14px;color:var(--yl)}

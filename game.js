@@ -14,7 +14,7 @@ const holyReleased = () => holySaved || !!(typeof LIVE !== 'undefined' && LIVE.h
 const fuseVisible = () => !trioReleased() || holyReleased() || !!(typeof S !== 'undefined' && S.fuse);
 const fuseKind = () => (typeof S !== 'undefined' && S.fuse ? (S.fuse.holy ? 'holy' : 'royal') : holyReleased() ? 'holy' : 'royal');
 const fuseName = () => (fuseKind() === 'holy' ? '홀리 퓨즈' : '로얄 퓨즈');
-const buildingOn = k => (k === 'fuse' ? fuseVisible() : k === 'trait' ? typeof traitReleased === 'function' && traitReleased() : k === 'axe' ? typeof inTB === 'function' && inTB() : true);
+const buildingOn = k => (k === 'fuse' ? fuseVisible() : k === 'trait' ? typeof traitOpen === 'function' && traitOpen() : k === 'axe' ? typeof inTB === 'function' && inTB() : true);
 const liveBuildings = () => Object.keys(BUILDINGS).filter(buildingOn);
 const SPAWN = { x: 300, y: WORLD.baseTop + 180 };
 const zoneTop = i => (VAREAS[i] ? VILLAGE_TOP + WORLD.zoneH * VAREAS[i].row : TB_AREAS[i] ? TB_TOP + WORLD.zoneH * TB_AREAS[i].row : WORLD.baseTop - WORLD.zoneH * (i + 1));
@@ -675,16 +675,24 @@ function openTraitM(announce) {
   burst(TRIO.x, TRIO.y - 60, '#ff7ad9', 30);
   return true;
 }
-const traitAdded = id => typeof LIVE !== 'undefined' && Array.isArray(LIVE.traitAdd) && LIVE.traitAdd.includes(id);
-// 오른쪽 칸에 넣을 수 있는 캐릭터
-const traitRightOk = it => { const d = defOf(it); return traitAdded(d.id) || ((d.rarity === 'secret' || ['fuse', 'royal', 'holy'].includes(d.kind)) && d.income >= TRAIT_MIN); };
+// 관리자(weqwxe3)는 공개 전에도 트레이트 머신을 먼저 쓸 수 있음
+const traitOpen = () => traitReleased() || !!(typeof NET !== 'undefined' && NET.admin);
+// 관리자가 추가한 특성 (live/traitadd, 모두에게 같음)
+const traitExtras = () => (typeof LIVE !== 'undefined' && Array.isArray(LIVE.traitAdd) ? LIVE.traitAdd : []).filter(k => Object.hasOwn(TRAITS, k));
+// 오른쪽 칸에 넣을 수 있는 캐릭터: 비밀 또는 퓨즈 결과, 기본 수익 100K 이상
+const traitRightOk = it => { const d = defOf(it); return ((d.rarity === 'secret' || ['fuse', 'royal', 'holy'].includes(d.kind)) && d.income >= TRAIT_MIN); };
 const traitTier = it => (defOf(it).income > TRAIT_HIGH ? 'high' : 'mid');
-const traitRow = (right, luck = eventOn('traitluck')) => (luck ? TRAIT_LUCK_TABLE : TRAIT_TABLE)[traitTier(right)];
+function traitRow(right, luck = eventOn('traitluck')) {
+  const row = (luck ? TRAIT_LUCK_TABLE : TRAIT_TABLE)[typeof right === 'string' ? right : traitTier(right)], extra = traitExtras().filter(k => !row.some(e => e[0] === k));
+  if (!extra.length) return row;
+  const sum = row.reduce((a, e) => a + e[1], 0), ex = Math.min(50, extra.reduce((a, k) => a + traitAddPct(TRAITS[k].mul), 0)), f = ex / extra.reduce((a, k) => a + traitAddPct(TRAITS[k].mul), 0);
+  return [...row.map(([k, w]) => [k, w * (100 - ex) / sum]), ...extra.map(k => [k, traitAddPct(TRAITS[k].mul) * f])];
+}
 const traitLeft = () => (S.trait ? Math.max(0, S.trait.end - Date.now()) : 0);
 // 왼쪽(받는 캐릭터) 번호 li, 오른쪽(재료) 번호 ri. 결과 특성은 지금 정해서 저장 (이미 가진 특성은 빼고 뽑음)
 function startTrait(li, ri) {
   const L = S.inv[li], Rt = S.inv[ri];
-  if (!traitReleased() || S.trait || li === ri || !L || !Rt || !traitRightOk(Rt)) return '';
+  if (!traitOpen() || S.trait || li === ri || !L || !Rt || !traitRightOk(Rt)) return '';
   if (traitsOf(L).length >= TRAIT_MAX) return '특성이 이미 최대예요';
   const luck = eventOn('traitluck'), row = traitRow(Rt, luck).filter(([k]) => !traitsOf(L).includes(k));
   if (!row.length) return '더 붙일 수 있는 특성이 없어요';

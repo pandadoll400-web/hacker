@@ -434,6 +434,8 @@ const TRAIT_MAX = 5, TRAIT_MS = 90 * 60 * 1000, TRAIT_MIN = 100000, TRAIT_HIGH =
 const TRAIT_TABLE = { mid: [['fire', 85], ['bolt', 15]], high: [['fire', 70], ['bolt', 20], ['santa', 8], ['rainbow', 2]] };
 const TRAIT_LUCK_TABLE = { mid: [['fire', 75], ['bolt', 25]], high: [['fire', 60], ['bolt', 25], ['santa', 11], ['rainbow', 4]] };
 const TRAIT_KEY = 'abuse_traitm';
+// 관리자가 트레이트 머신에 추가한 특성의 확률(%): 배수가 클수록 낮음. 나머지 특성은 그만큼 줄어듦
+const traitAddPct = mul => (mul >= 4 ? 2 : mul >= 3 ? 5 : 10);
 // 특성 최대 개수: 트레이트 머신을 거친 캐릭터(xt)는 5개, 클로버는 4개, 나머지 3개
 const maxTraitsOf = it => (it && it.xt ? TRAIT_MAX : (it && Object.hasOwn(ITEM_BY_ID, it.id) && ITEM_BY_ID[it.id].maxTraits) || MAX_TRAITS);
 const FIELD_ZONE = 0;     // 트리오 결과 / 코드 보상이 놓이는 지형 (1번 지형)
