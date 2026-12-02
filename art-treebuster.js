@@ -1,0 +1,109 @@
+'use strict';
+// 트리버스터 콜라보: 나무 5종, 숲 바닥 6종, 도끼 상점, 나무 포탈, 스냅3 나무꾼(갈색 모자 + 파란 도끼)
+// 그림은 이 게임에서 새로 그림 (콜라보 이름만 표기)
+
+const TB_COLORS = {
+  1: { leaf: '#5fd25a', dark: '#2f8a3a', trunk: '#8a5a30', glow: '#9cff7a' },
+  2: { leaf: '#ff8a3a', dark: '#c4321c', trunk: '#4a2418', glow: '#ffb04a' },
+  3: { leaf: '#8a6aa0', dark: '#4a3a52', trunk: '#5a4632', glow: '#b07aff' },
+  4: { leaf: '#ffe14a', dark: '#3a5ab8', trunk: '#3a3a52', glow: '#7ad8ff' },
+  5: { leaf: '#cfefff', dark: '#6ab8e0', trunk: '#7a6a8a', glow: '#e8f8ff' },
+};
+// 나무 한 그루 (바닥 가운데가 0,0). lv 1~5 = 일반, 불꽃, 썩은, 전기, 얼음. sway: 흔들림(라디안)
+function tbTreeArt(p, lv, sway = 0, t = 0) {
+  const C = TB_COLORS[lv];
+  shadow(p.c, 0, 2, 54, 0.6);
+  p.path(q => { q.moveTo(-14, 0); q.quadraticCurveTo(-10, -40, -12, -78); q.lineTo(12, -78); q.quadraticCurveTo(10, -40, 16, 0); q.closePath(); }, C.trunk, 2.6, [-16, -78, 32, 78]);
+  p.line([-4, -20, -2, -52], shade(C.trunk, -0.3), 2);
+  if (lv === 3) { p.oval(-16, -6, 9, 5, '#c8a8d8', 1.6); p.oval(-16, -11, 6, 4, '#e8d0f0', 1.4); p.oval(18, -16, 7, 4, '#c8a8d8', 1.4); }
+  p.move(0, -86, () => {
+    const blobs = [[0, -40, 46], [-38, -10, 36], [38, -10, 36], [-20, 18, 32], [22, 18, 32], [0, 0, 40]];
+    for (const [x, y, r] of blobs) p.circ(x, y, r, C.dark, 2.6);
+    for (const [x, y, r] of blobs) p.circ(x, y - 4, r - 6, C.leaf, 0);
+    if (lv === 2) for (const [x, y] of [[-30, -40], [10, -66], [36, -34], [-6, -24]]) p.path(q => { q.moveTo(x, y + 10); q.quadraticCurveTo(x - 9, y, x, y - 14); q.quadraticCurveTo(x + 9, y, x, y + 10); q.closePath(); }, '#ffe14a', 1.6, [x - 9, y - 14, 18, 24]);
+    if (lv === 3) for (const [x, y] of [[-26, -30], [20, -46], [30, 6], [-12, 10]]) p.circ(x, y, 5, '#6a8a3a', 1.4);
+    if (lv === 4) for (const [x, y] of [[-24, -44], [26, -30], [-4, 4]]) p.poly([x, y - 12, x - 6, y, x - 1, y, x - 5, y + 12, x + 7, y - 3, x + 1, y - 3, x + 5, y - 12], '#ffffff', 1.4);
+    if (lv === 5) for (const [x, y] of [[-30, -32], [14, -60], [34, -8], [-10, 8]]) { p.line([x - 7, y, x + 7, y], '#ffffff', 2); p.line([x, y - 7, x, y + 7], '#ffffff', 2); }
+    p.gloss(-18, -58, 14, 5, -0.4, 0.4);
+  }, sway);
+}
+// 숲 바닥
+function tbGround(c, p, rnd, w, h, lv) {
+  const base = { 1: ['#7ad65e', '#5fbf4e'], 2: ['#5a2418', '#3a140e'], 3: ['#5a4a5e', '#3a2e40'], 4: ['#2a3466', '#182048'], 5: ['#dff4ff', '#b8e0f2'] }[lv];
+  c.fillStyle = vgrad(c, h, base[0], base[1]); c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 30; i++) blot(c, rnd() * w, rnd() * h, 40 + rnd() * 70, i % 2 ? shade(base[0], 0.25) : shade(base[1], -0.2), 0.25);
+  const path = []; for (let y = -30; y <= h + 60; y += 70) path.push(w / 2 + Math.sin(y / 120) * 40, y);
+  c.lineCap = 'round'; strokeCurve(c, path, shade(base[1], -0.25), 76); strokeCurve(c, path, lv === 5 ? '#f4fbff' : lv === 2 ? '#7a3a22' : '#a8845a', 62);
+  if (lv === 1) blades(c, rnd, 500, w, h, ['#4fa544', '#93e06c', '#3f8f3c'], 9);
+  if (lv === 2) for (let i = 0; i < 26; i++) glow(c, rnd() * w, rnd() * h, 6 + rnd() * 10, '#ff8a3a', 0.5);
+  if (lv === 3) for (let i = 0; i < 18; i++) { const x = rnd() * w, y = rnd() * h; p.oval(x, y, 12 + rnd() * 10, 6, '#6a8a3a88', 0); }
+  if (lv === 4) { c.strokeStyle = '#7ad8ff66'; c.lineWidth = 2; for (let i = 0; i < 10; i++) { let x = rnd() * w, y = rnd() * h; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (rnd() - 0.5) * 30; y += 14; c.lineTo(x, y); } c.stroke(); } }
+  if (lv === 5) for (let i = 0; i < 60; i++) { c.globalAlpha = 0.6; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(rnd() * w, rnd() * h, 1.3 + rnd() * 2, 0, TAU); c.fill(); c.globalAlpha = 1; }
+  for (let i = 0; i < 6; i++) rock(p, i % 2 ? 24 + rnd() * 30 : w - 24 - rnd() * 30, rnd() * h, 8 + rnd() * 8, lv === 5 ? '#a8c8d8' : '#8a8478', rnd);
+}
+// 트리버스터 마을 바닥: 잔디 광장 + 통나무 길 + 콜라보 간판 자리
+function tbHubGround(c, p, rnd, w, h) {
+  c.fillStyle = vgrad(c, h, '#8ad86a', '#6cc356'); c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 30; i++) blot(c, rnd() * w, rnd() * h, 50 + rnd() * 80, i % 2 ? '#b9f07f' : '#3f9442', 0.2);
+  blades(c, rnd, 600, w, h, ['#4fa544', '#93e06c', '#3f8f3c', '#b8f088'], 10);
+  for (let y = 20; y < h; y += 46) { p.rect(w / 2 - 46, y, 92, 30, '#b8844a', 8, 2.2); p.line([w / 2 - 36, y + 15, w / 2 + 36, y + 15], '#8a5a30', 1.6); }
+  for (let i = 0; i < 8; i++) rock(p, i % 2 ? 22 + rnd() * 30 : w - 22 - rnd() * 30, rnd() * h, 9 + rnd() * 8, '#a8b0a4', rnd);
+}
+// 도끼 상점 (바닥 가운데 0,0)
+function axeShopArt(p) {
+  p.rect(-62, -118, 124, 118, '#a8703a', 10, 3);
+  for (let y = -104; y < 0; y += 16) p.line([-58, y, 58, y], '#8a5a30', 2);
+  p.poly([-74, -112, 0, -162, 74, -112], '#3f8f3c', 3);
+  p.poly([-60, -118, 0, -152, 60, -118], '#5fd25a', 0);
+  p.rect(-26, -64, 52, 64, '#5a3418', 6, 2.6); p.circ(16, -32, 3.5, '#ffd23f', 1.4);
+  p.rect(-56, -100, 112, 26, '#fff6e0', 6, 2.6);
+  p.text('도끼 상점', 0, -86.5, 15, '#5a3418', '"Malgun Gothic", sans-serif');
+  p.move(44, -46, () => axeIconArt(p, 1), 0.5, 0.55);
+  p.move(-46, -46, () => axeIconArt(p, 5), -0.5, 0.55);
+}
+BUILD_ART.axeshop = { draw: axeShopArt, box: [-80, -170, 160, 178] };
+// 도끼 아이콘 (단계별 날 색)
+function axeIconArt(p, lv) {
+  const head = ['#c8ccd8', '#ff8a3a', '#9a6ac8', '#ffe14a', '#8fd8ff'][lv - 1];
+  p.rect(-4, -30, 8, 62, '#8a5a30', 3, 2.2);
+  p.path(q => { q.moveTo(2, -28); q.quadraticCurveTo(30, -32, 28, -4); q.quadraticCurveTo(16, -10, 2, -6); q.closePath(); }, head, 2.4, [2, -32, 28, 28]);
+  p.gloss(14, -22, 4, 1.6);
+}
+// 나무 포탈: 큰 나무 줄기 가운데 빛나는 구멍
+function drawTreePortal(c, x, y, t, label1) {
+  glow(c, x, y - 30, 80, '#7dff6a', 0.35);
+  c.save(); c.translate(x, y);
+  const p = mkPen(c);
+  p.path(q => { q.moveTo(-50, 10); q.quadraticCurveTo(-40, -50, -46, -110); q.lineTo(46, -110); q.quadraticCurveTo(40, -50, 50, 10); q.closePath(); }, '#7a4a24', 3, [-50, -110, 100, 120]);
+  for (const s of [-1, 1]) p.path(q => { q.moveTo(s * 44, 8); q.quadraticCurveTo(s * 70, 14, s * 80, 4); q.quadraticCurveTo(s * 64, 0, s * 46, -6); q.closePath(); }, '#6a3e1e', 2.4, [s < 0 ? -80 : 44, -6, 36, 20]);
+  for (const [bx, by, r] of [[0, -150, 56], [-50, -122, 40], [50, -122, 40], [0, -112, 44]]) p.circ(bx, by, r, '#2f8a3a', 2.6);
+  for (const [bx, by, r] of [[0, -154, 48], [-50, -126, 32], [50, -126, 32]]) p.circ(bx, by, r, '#5fd25a', 0);
+  c.fillStyle = '#0c2a14'; c.beginPath(); c.ellipse(0, -36, 26, 38, 0, 0, TAU); c.fill();
+  for (let k = 0; k < 5; k++) { const a0 = (calmMotion ? 0 : t * 3) + k * TAU / 5; c.lineWidth = 5; c.strokeStyle = k % 2 ? '#9cff7a' : '#ffe14a'; c.beginPath(); c.ellipse(0, -36, 8 + k * 3.6, 12 + k * 5, 0, a0, a0 + 2.2); c.stroke(); }
+  c.lineWidth = 4; c.strokeStyle = '#c98a4c'; c.beginPath(); c.ellipse(0, -36, 26, 38, 0, 0, TAU); c.stroke();
+  c.restore();
+  for (let k = 0; k < 4; k++) { const a = (calmMotion ? 0 : t * 1.5) + k * TAU / 4; star(c, x + Math.cos(a) * 56, y - 60 + Math.sin(a) * 40, 4, k % 2 ? '#ffffff' : '#9cff7a'); }
+  if (label1) label(label1, x, y + 22, 12, '#ffffff', '#2f6a2ae6');
+}
+// 스냅3 나무꾼 (발이 0,0): 갈색 모자, 살구색 얼굴, 청록 셔츠, 남색 바지
+function lumberjackArt(p, walk = 0) {
+  const s = Math.sin(walk);
+  for (const k of [-1, 1]) { const lift = Math.max(0, s * k) * 6; p.rect(k * 8 - 6, -28 - lift, 12, 24, '#2a3458', 4, 2.2); p.oval(k * 8, -4 - lift, 9, 5, '#5a3418', 2); }
+  p.path(c => c.roundRect(-20, -64, 40, 40, 12), '#2f8a7a', 2.6, [-20, -64, 40, 40]);
+  p.rect(-3, -62, 6, 34, '#256a5e', 2, 0);
+  p.tube([-18, -56, -24, -36 + s * 4], '#2f8a7a', 9); p.circ(-24, -34 + s * 4, 5.5, '#f5c8a0', 2);
+  p.circ(0, -82, 19, '#f5c8a0', 2.6);
+  p.circ(-6.5, -82, 2.6, INK, 0); p.circ(6.5, -82, 2.6, INK, 0); p.smile(0, -75, 3);
+  p.blush(0, -76, 11, 1.8);
+  p.oval(0, -96, 31, 8, '#8a5a30', 2.6);
+  p.path(c => { c.moveTo(-17, -96); c.quadraticCurveTo(-16, -118, 0, -118); c.quadraticCurveTo(16, -118, 17, -96); c.closePath(); }, '#a8703a', 2.6, [-17, -118, 34, 22]);
+  p.rect(-17, -102, 34, 6, '#5a3418', 1, 0);
+}
+// 파란 도끼 (손잡이 끝 0,0, 위로 날)
+function blueAxeArt(p) {
+  p.rect(-4, -70, 8, 76, '#8a5a30', 3, 2.2);
+  p.path(q => { q.moveTo(3, -68); q.quadraticCurveTo(40, -74, 38, -36); q.quadraticCurveTo(22, -44, 3, -40); q.closePath(); }, '#4a9aff', 2.6, [3, -74, 38, 38]);
+  p.path(q => { q.moveTo(-3, -66); q.quadraticCurveTo(-18, -60, -16, -46); q.lineTo(-3, -46); q.closePath(); }, '#2f6ad8', 2.2, [-18, -66, 15, 20]);
+  p.line([12, -62, 30, -60], '#cfe6ff', 2.2);
+  p.gloss(20, -58, 5, 2);
+}

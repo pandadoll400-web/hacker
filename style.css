@@ -383,7 +383,7 @@ button.snap2{background:linear-gradient(#ff7a5a,#c8202f);color:#fff;font-weight:
 .lv-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .lv-chip{display:flex;align-items:center;gap:5px;padding:3px 4px 3px 6px;border:2px solid #4a4470;border-radius:999px;background:#0a0818;font-size:13px}
 .lv-chip img{width:26px;height:26px}.lv-chip button{padding:0 8px;min-height:26px}
-.lv-code{display:grid;grid-template-columns:auto 1fr 1fr 64px;gap:6px;align-items:center}
+.lv-code{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;align-items:center}
 .lv-code button{grid-column:1/-1}
 .lv-code input{min-width:0}
 /* 상점: 베이스 스킨, 무기고, 캐릭터 */
@@ -402,3 +402,20 @@ button.snap2{background:linear-gradient(#ff7a5a,#c8202f);color:#fff;font-weight:
 .wp{display:flex;flex-direction:column;align-items:center;padding:6px;border-radius:12px;border:2px solid #4a4470;background:#0c0820}
 .wp img{width:64px;height:64px}.wp small{font-weight:800}.wp em{font-style:normal;font-size:12px;color:var(--dim)}
 .wp.eq{border-color:var(--yl);background:#2a2208;box-shadow:0 0 12px #ffe14a55}.wp.eq em{color:var(--yl)}
+/* 관리자 패널 카드 묶음, 트리버스터 버튼, 도끼 상점 */
+.lv-where{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px}
+.lv-wh{padding:10px;border-radius:12px;border:2px solid #4a4470;background:#0a0818;font-weight:900}
+.lv-wh.on{border-color:var(--yl);background:#2a2208;color:var(--yl)}
+.lv-wh.tb.on{border-color:#9cff7a;background:#12301a;color:#9cff7a}
+.lv-card{display:grid;gap:6px;padding:10px;margin:6px 0 10px;border:2px solid #3d3270;border-radius:14px;background:#0c0820aa}
+.lv-card>div{display:grid;gap:6px}
+.lv-sub{display:block;font-size:14px;color:var(--yl)}
+.lv-tabs{grid-template-columns:repeat(5,1fr)}
+.lv-tab{font-size:11px}.lv-tab img{width:36px;height:36px}
+button.tb-btn{background:linear-gradient(#7ad65e,#2f8a3a);color:#06260e;border-color:#9cff7a}
+.axe-head{display:grid;grid-template-columns:72px 1fr;gap:2px 10px;align-items:center;margin-bottom:10px}
+.axe-head img{width:72px;height:72px;grid-row:span 2}.axe-head b{font-size:18px}
+.axe-row{padding:8px;margin:8px 0;border:2px solid #3d3270;border-radius:12px;background:#0c0820aa;opacity:.75}
+.axe-row.ok{border-color:#5fd25a;opacity:1}
+.axe-row>b{display:block;margin-bottom:6px}
+.axe-drops{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}

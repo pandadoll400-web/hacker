@@ -14,16 +14,18 @@ const holyReleased = () => holySaved || !!(typeof LIVE !== 'undefined' && LIVE.h
 const fuseVisible = () => !trioReleased() || holyReleased() || !!(typeof S !== 'undefined' && S.fuse);
 const fuseKind = () => (typeof S !== 'undefined' && S.fuse ? (S.fuse.holy ? 'holy' : 'royal') : holyReleased() ? 'holy' : 'royal');
 const fuseName = () => (fuseKind() === 'holy' ? '홀리 퓨즈' : '로얄 퓨즈');
-const buildingOn = k => (k === 'fuse' ? fuseVisible() : true);
+const buildingOn = k => (k === 'fuse' ? fuseVisible() : k === 'axe' ? typeof inTB === 'function' && inTB() : true);
 const liveBuildings = () => Object.keys(BUILDINGS).filter(buildingOn);
 const SPAWN = { x: 300, y: WORLD.baseTop + 180 };
-const zoneTop = i => (VAREAS[i] ? VILLAGE_TOP + WORLD.zoneH * VAREAS[i].row : WORLD.baseTop - WORLD.zoneH * (i + 1));
+const zoneTop = i => (VAREAS[i] ? VILLAGE_TOP + WORLD.zoneH * VAREAS[i].row : TB_AREAS[i] ? TB_TOP + WORLD.zoneH * TB_AREAS[i].row : WORLD.baseTop - WORLD.zoneH * (i + 1));
 const zoneBottom = i => zoneTop(i) + WORLD.zoneH;
 const zoneLeft = i => (VAREAS[i] ? WORLD.w * VAREAS[i].col : 0);
 // 마을 칸 찾기: (col,row) -> 지형 번호. 십자 밖이면 null
 const villageCell = (x, y) => { const col = Math.floor(x / WORLD.w), row = Math.floor((y - VILLAGE_TOP) / WORLD.zoneH); return VIL_IDS.find(k => VAREAS[k].col === col && VAREAS[k].row === row) ?? null; };
 // x를 안 주면 가운데 줄(광장, 위, 아래)로 봄. 십자 밖이면 광장
-const zoneAt = (y, x = WORLD.w / 2) => (y >= VILLAGE_TOP ? villageCell(x, y) ?? villageCell(WORLD.w / 2, clamp(y, VILLAGE_TOP, VILLAGE_BOTTOM - 1)) ?? VZ : y >= WORLD.baseTop ? -1 : Math.min(ZONES.length - 1, Math.floor((WORLD.baseTop - y) / WORLD.zoneH)));
+// 트리버스터 영역: 세로 6칸 (row 0 = 얼음 ... 5 = 트리버스터 마을)
+const tbCell = y => { const row = clamp(Math.floor((y - TB_TOP) / WORLD.zoneH), 0, 5); return TB_IDS.find(k => TB_AREAS[k].row === row); };
+const zoneAt = (y, x = WORLD.w / 2) => (y >= TB_TOP - 400 ? tbCell(y) : y >= VILLAGE_TOP ? villageCell(x, y) ?? villageCell(WORLD.w / 2, clamp(y, VILLAGE_TOP, VILLAGE_BOTTOM - 1)) ?? VZ : y >= WORLD.baseTop ? -1 : Math.min(ZONES.length - 1, Math.floor((WORLD.baseTop - y) / WORLD.zoneH)));
 const bedOf = i => ({ x: zoneLeft(i) + WORLD.w / 2, y: zoneTop(i) + 220 });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -58,6 +60,7 @@ function makeFeatures(z, i) {
 }
 const FEATURES = ZONES.map(makeFeatures);
 for (const k of VIL_IDS) FEATURES[k] = makeFeatures(ZONES[k], k);
+for (const k of TB_IDS) FEATURES[k] = [];
 // 맨 위 지형의 위쪽 끝 (숨겨진 지형이 생성되면 y가 음수까지 올라감)
 const worldTop = () => zoneTop(ZONES.length - 1);
 
@@ -79,6 +82,8 @@ function resetRuntime() {
   R.player = { ...SPAWN, vx: 0, vy: 0, carry: null, block: null, stun: 0, inv: 0, scared: false, dir: 'down', face: 1, moving: false, walk: 0 };
   R.owners = ZONES.map((z, i) => ({ zone: i, ...bedOf(i), state: 'sleep', timer: 0, cycle: 0, face: 1 }));
   for (const k of VIL_IDS) R.owners[k] = { zone: k, ...bedOf(k), state: 'sleep', timer: 0, cycle: 0, face: 1 };
+  for (const k of TB_IDS) R.owners[k] = { zone: k, ...bedOf(k), state: 'sleep', timer: 0, cycle: 0, face: 1 };   // 주인 없음 (calm용 자리만)
+  R.tbShake = null; R.tbCd = {};
   ZONES.forEach((_, i) => refill(i, 0));
   for (const k of VIL_IDS) refill(k, 0);
   R.portalCd = 0;
@@ -161,7 +166,7 @@ function fieldTraits(it) {
   if (f) { const t = capTraits(traitsOf(it), maxTraitsOf(it)); if (t.length) f.traits = t; else delete f.traits; writeSave(); }
 }
 const allInZone = i => R.items.filter(o => o.zone === i && !o.away && !o.left).length;
-function refill(i, fall = 0.3) { while (basics(i).length < BALANCE.itemsPerZone) spawnItem(i, undefined, fall); }
+function refill(i, fall = 0.3) { if (isTB(i)) return; while (basics(i).length < BALANCE.itemsPerZone) spawnItem(i, undefined, fall); }
 function rerollItems() {
   R.items = R.items.filter(o => o === R.player.carry || o.away || o.left || o.pin);
   ZONES.forEach((_, i) => refill(i, 0.5));
@@ -172,7 +177,7 @@ function liveSpawn(id) {
   if (id === '!clear') return clearLiveSpawns();
   if (typeof id === 'string' && id[0] === '@') { const [key, n] = id.slice(1).split(':'); return spawnBlocks(key, Number(n) || 1); }
   if (!Object.hasOwn(ITEM_BY_ID, id) || !R.player) return null;
-  const pz = zoneAt(R.player.y, R.player.x), it = spawnItem(isVil(pz) ? pz : Math.max(0, pz), id, 0.9, true);
+  const pz = zoneAt(R.player.y, R.player.x), it = spawnItem(isVil(pz) || isTB(pz) ? pz : Math.max(0, pz), id, 0.9, true);
   it.life = 120; it.live = true;
   burst(it.x, it.y - 80, '#ffe14a', 24); burst(it.x, it.y - 80, rarOf(it).color, 18);
   feed(`Forge가 ${josa(defOf(it).name)} 스폰했다!`); toast(`라이브 스폰! ${iga(defOf(it).name)} ${ZONES[it.zone].name}에 떨어졌어요`); sfx('trait');
@@ -196,7 +201,7 @@ const SPAWN_BLOCK_COUNTS = [1, 5, 7];
 function spawnBlocks(key, n = 1) {
   if (!Object.hasOwn(LUCKY_BLOCKS, key) || !R.player) return null;
   n = Math.max(1, Math.min(10, Math.floor(n)));
-  const p = R.player, z = zoneAt(p.y, p.x), vil = isVil(z), out = [];
+  const p = R.player, z = zoneAt(p.y, p.x), vil = isVil(z) || isTB(z), out = [];
   const x0 = vil ? zoneLeft(z) : 0, y0 = vil ? zoneTop(z) + 60 : worldTop() + 60, y1 = vil ? zoneBottom(z) - 40 : WORLD.h - 40;
   for (let i = 0; i < n; i++) {
     let pos = null;
@@ -261,7 +266,7 @@ function openHoly(announce) {
 const villageOpen = () => eventOn('village');
 const BASE_PORTAL = { x: 476, y: WORLD.baseTop + 196 };
 const VILLAGE_PORTAL = { x: WORLD.w / 2, y: zoneTop(VZ) + 480 };
-const inVillage = () => !!R.player && R.player.y >= VILLAGE_TOP;
+const inVillage = () => !!R.player && R.player.y >= VILLAGE_TOP && R.player.y < TB_TOP - 400;
 // 화면 왼쪽 끝 x (산타 마을에서만 카메라가 좌우로 움직임)
 const camLeft = () => (typeof view !== 'undefined' && view.camX) || 0;
 function goVillage(into) {
@@ -271,10 +276,72 @@ function goVillage(into) {
   burst(p.x, p.y, '#ff5a6a', 24); burst(p.x, p.y, '#7dff9a', 18); sfx('trait');
   if (into) toast('산타 마을! 위·아래·양옆 지형도 돌아보고, 훔친 캐릭터는 광장 포탈로 가져가세요'); else if (!villageOpen()) toast('산타 마을이 닫혔어요. 기지로 돌아왔어요');
 }
+// ---------- 트리버스터 콜라보 (나무 포탈) ----------
+const tbOpen = () => eventOn('treebuster');
+const BASE_TB_PORTAL = { x: 124, y: WORLD.baseTop + 196 };
+const TB_PORTAL = { x: WORLD.w / 2, y: zoneTop(TB_HUB) + 540 };
+const AXE_SHOP = { x: 470, y: zoneTop(TB_HUB) + 330, w: 140, h: 150 };
+BUILDINGS.axe = AXE_SHOP;
+const inTB = () => !!R.player && R.player.y >= TB_TOP - 400;
+function goTB(into) {
+  const p = R.player;
+  R.tbShake = null;
+  if (into) { p.x = TB_PORTAL.x; p.y = TB_PORTAL.y - 100; } else { p.x = BASE_TB_PORTAL.x + 70; p.y = BASE_TB_PORTAL.y + 40; }
+  p.vx = p.vy = 0; R.portalCd = 1; R.camY = null; R.camX = null;
+  burst(p.x, p.y, '#7dff6a', 26); burst(p.x, p.y, '#c98a4c', 18); sfx('trait');
+  if (into) toast('트리버스터 콜라보! 도끼를 사서 나무를 흔들고, 떨어진 캐릭터는 나무 포탈로 가져가세요'); else if (!tbOpen()) toast('트리버스터 지역이 닫혔어요. 기지로 돌아왔어요');
+}
+// 나무: 지형마다 3그루. 쉬는 중이면 R.tbCd[key] > R.time
+const tbTrees = () => TB_FORESTS.flatMap(k => TB_TREE_POS.map(([x, y], n) => ({ k, n, x, y: zoneTop(k) + y, key: k + ':' + n, lv: TB_AREAS[k].lv })));
+function nearTree() {
+  if (!inTB()) return null;
+  const p = R.player;
+  return tbTrees().find(tr => Math.abs(p.x - tr.x) < 70 && p.y - tr.y > -40 && p.y - tr.y < 90) || null;
+}
+const treeRest = tr => Math.max(0, ((R.tbCd || {})[tr.key] || 0) - R.time);
+function startShake(tr) {
+  if (S.axeLv < tr.lv) { toast(`${AXE_NAMES[tr.lv - 1]}(도끼 ${tr.lv}단계)가 필요해요. 트리버스터 마을 도끼 상점에서 강화하세요`); sfx('bad'); return false; }
+  if (treeRest(tr) > 0) { toast(`나무가 쉬는 중이에요 (${Math.ceil(treeRest(tr))}초)`); return false; }
+  R.tbShake = { tr, t: 0, need: shakeTime(S.axeLv, tr.lv), x: R.player.x, y: R.player.y };
+  sfx('grab');
+  return true;
+}
+function updateShake(dt) {
+  const q = R.tbShake, p = R.player;
+  if (!q) return;
+  if (dist(p, q) > 30 || p.carry || R.snap) { R.tbShake = null; toast('흔들기를 멈췄어요'); return; }
+  q.t += dt;
+  if (Math.random() < dt * 10) burst(q.tr.x + (Math.random() - 0.5) * 80, q.tr.y - 90 - Math.random() * 40, ['#4fae4a', '#ff8a3a', '#9a6ac8', '#ffe14a', '#bfe6f5'][q.tr.lv - 1], 2);
+  if (q.t < q.need) return;
+  R.tbShake = null;
+  const tr = q.tr, id = weighted(TB_AREAS[tr.k].drops), it = spawnItem(tr.k, id, 0.6);
+  const spot = { x: clamp(tr.x + (Math.random() < 0.5 ? -1 : 1) * (44 + Math.random() * 30), 40, WORLD.w - 40), y: tr.y + 50 + Math.random() * 40 };
+  Object.assign(it, { x: spot.x, y: spot.y, home: spot });
+  R.tbCd[tr.key] = R.time + TB_COOLDOWN;
+  R.shake = 0.25; burst(tr.x, tr.y - 80, rarOf(it).color, 26); sfx('win');
+  toast(`${TB_AREAS[tr.k].tree}에서 ${iga(defOf(it).name)} 떨어졌어요! 들고 나무 포탈로 가져가세요`);
+  return it;
+}
+// 도끼 강화 (하나를 단계별로)
+const axeCost = () => (S.axeLv < AXE_COSTS.length ? AXE_COSTS[S.axeLv] : null);
+function buyAxe() {
+  const c = axeCost();
+  if (c === null) return '이미 최고 단계예요';
+  if (S.coins < c) return '코인이 부족해요';
+  S.coins -= c; S.axeLv++;
+  burst(R.player.x, R.player.y - 10, '#c98a4c', 28); sfx('buy'); writeSave();
+  return '';
+}
 function updatePortals(dt) {
   if (!R.player || R.snap) return;
   R.portalCd = Math.max(0, (R.portalCd || 0) - dt);
   const p = R.player;
+  if (inTB()) {
+    if (!tbOpen()) { goTB(false); return; }
+    if (!R.portalCd && dist(p, TB_PORTAL) < 40) goTB(false);
+    return;
+  }
+  if (tbOpen() && !R.portalCd && dist(p, BASE_TB_PORTAL) < 40) { goTB(true); return; }
   if (inVillage()) {
     if (!villageOpen()) { goVillage(false); return; }
     if (!R.portalCd && dist(p, VILLAGE_PORTAL) < 40) { goVillage(false); }
@@ -328,7 +395,7 @@ function tryGrab() {
   if (p.block) { openBlock(); return; }
   if (p.carry) { dropCarry(); return; }
   const it = nearestItem();
-  if (!it) { if (R.nearBuild) openBuilding(R.nearBuild); return; }
+  if (!it) { const tr = nearTree(); if (tr) { startShake(tr); return; } if (R.nearBuild) openBuilding(R.nearBuild); return; }
   if (S.inv.length >= BALANCE.invSlots) { toast('인벤토리가 꽉 찼어요. 물건을 팔아 주세요'); return; }
   p.carry = it;
   sfx('grab');
@@ -576,11 +643,11 @@ function redeem(text) {
   // 관리자가 패널에서 만든 코드 (live/codes)
   const lc = typeof LIVE !== 'undefined' && LIVE.raw && LIVE.raw.codes && Object.hasOwn(LIVE.raw.codes, key) ? LIVE.raw.codes[key] : null;
   if (lc && !Object.hasOwn(CODES, key)) {
-    if (S.codes.includes(key)) return '이미 사용한 코드예요';
-    const coins = num(Number(lc.coins), 1e15), ap = Math.floor(num(Number(lc.ap), 1e6));
-    S.codes.push(key); S.coins += coins; S.ap += ap;
+    if (lc.gone || S.codes.includes(key)) return 'sold out!';   // 지운 코드, 이미 쓴 코드
+    const coins = num(Number(lc.coins), 1e15);
+    S.codes.push(key); S.coins += coins;
     sfx('win'); writeSave();
-    return `보상 획득! ${[coins && `${fmt(coins)} 코인`, ap && `${ap} AP`].filter(Boolean).join(', ') || '없음'}`;
+    return `보상 획득! ${fmt(coins)} 코인`;
   }
   if (!Object.hasOwn(CODES, key)) return '없는 코드예요';
   if (S.codes.includes(key)) return '이미 사용한 코드예요';
@@ -627,6 +694,7 @@ function update(dt) {
   updatePlayer(dt);
   if (!R.snap) { for (const o of R.owners) updateOwner(o, dt); updateOwner(R.owners[VZ], dt); }
   updatePortals(dt);
+  updateShake(dt);
   for (const it of R.items) if (it.fall > 0 && (it.fall -= dt) <= 0) burst(it.x, it.y + 20, '#ffffff', 5);
   updateGifts(dt);
   for (const f of R.floaters) { f.life -= dt; f.y -= 40 * dt; }
@@ -659,6 +727,7 @@ function updatePlayer(dt) {
   p.vx += (ix * sp - p.vx) * k; p.vy += (iy * sp - p.vy) * k;
   if (stuck) p.vx = p.vy = 0;
   if (inVillage()) villageMove(p, p.vx * dt, p.vy * dt);
+  else if (inTB()) { p.x = clamp(p.x + p.vx * dt, 22, WORLD.w - 22); p.y = clamp(p.y + p.vy * dt, TB_TOP + 40, TB_BOTTOM - 30); }
   else {
     p.x = clamp(p.x + p.vx * dt, 22, WORLD.w - 22);
     p.y = clamp(p.y + p.vy * dt, worldTop() + 40, WORLD.h - 30);
@@ -695,7 +764,7 @@ function updatePlayer(dt) {
     it.x = p.x; it.y = p.y;
     // 자기 지형 밖으로 나간 순간 빈자리를 바로 채움
     if (!it.left && !it.away && zoneAt(p.y, p.x) !== it.zone) { it.left = true; if (!it.rain) refill(it.zone); }
-    if (p.y >= WORLD.baseTop && !inVillage()) deposit();   // 산타 마을(기지 아래)은 기지가 아님
+    if (p.y >= WORLD.baseTop && !inVillage() && !inTB()) deposit();   // 트리버스터 영역도 기지가 아님   // 산타 마을(기지 아래)은 기지가 아님
   }
   R.nearest = p.carry ? null : nearestItem();
   R.nearBuild = liveBuildings().find(k => Math.abs(p.x - BUILDINGS[k].x) < 95 && Math.abs(p.y - BUILDINGS[k].y) < 70) || null;

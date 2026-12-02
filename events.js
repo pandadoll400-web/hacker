@@ -7,6 +7,7 @@ function eventLeft(id) {
   const now = Date.now();
   let left = SNAP_EVENTS.includes(id) && S.snapEnd > now ? S.snapEnd - now : 0;
   if (SNAP2_EVENTS.includes(id) && S.snap2End > now) left = Math.max(left, S.snap2End - now);
+  if (SNAP3_EVENTS.includes(id) && S.snap3End > now) left = Math.max(left, S.snap3End - now);
   const live = typeof LIVE !== 'undefined' && LIVE.events[id];
   if (live) left = Math.max(left, live - NET.now());
   for (const e of EVENT_SCHEDULE) {
@@ -256,7 +257,16 @@ const snapTo = () => ({ x: WORLD.w / 2, y: zoneTop(0) + WORLD.zoneH * 0.5 });
 // 스냅2(포위 스냅): 0~1.8초 지형 주인들이 뛰어와 플레이어를 둘러쌈 / 2.1~3.3초 하늘에서 대장장이가 떨어짐
 // 3.3초 망치를 찍음(괴물들이 튕겨 나감) / 3.5~4.6초 해골 + TITAN FORGE SNAP 2 / 5초 이벤트 6개 5분
 const SNAP2_T = { gather: 1.8, fall: 2.1, hit: 3.3, show: 3.5, end: 5 };
+// 스냅3(트리버스터 스냅): 0~0.7초 나무꾼이 하늘에서 플레이어 옆으로 떨어짐 / 0.7~1.6초 도끼를 높이 듦
+// 1.75초 도끼로 땅을 찍음(나무 조각, 흔들림) / 1.9~3초 TREE BUSTER SNAP / 3.3초 이벤트 5개 5분
+const SNAP3_T = { fall: 0.7, lift: 1.6, hit: 1.75, show: 1.9, end: 3.3 };
 function startSnap(kind = 1) {
+  if (kind === 3) {
+    const p = R.player, side = p.x > WORLD.w / 2 ? -1 : 1;
+    R.snap = { kind: 3, t: 0, x: p.x + side * 70, y: p.y + 4, side, hit: false, shown: false };
+    R.hammer = null; sfx('abuse');
+    return;
+  }
   if (kind === 2) {
     const p = R.player, side = p.x > WORLD.w / 2 ? -1 : 1;
     R.snap = { kind: 2, t: 0, x: p.x, y: p.y, side, lx: p.x + side * 74, ly: p.y + 4, hit: false, shown: false, walk: 0 };
@@ -272,6 +282,7 @@ function updateSnap(dt) {
   if (!q) return;
   q.t += dt;
   if (q.kind === 2) { updateSnap2(q); return; }
+  if (q.kind === 3) { updateSnap3(q); return; }
   const a = snapFrom(), b = snapTo(), k = Math.min(1, q.t / SNAP_T.walk);
   q.x = a.x + (b.x - a.x) * k; q.y = a.y + (b.y - a.y) * k;
   if (k < 1) { q.walk += dt * 9; if (Math.random() < dt * 8) dust(q.x + (Math.random() - 0.5) * 30, q.y, 'none'); }
@@ -307,6 +318,47 @@ function updateSnap2(q) {
     for (const id of SNAP2_EVENTS) if (R.live[id]) feed(forgeLine(id));
     writeSave();
   }
+}
+function updateSnap3(q) {
+  if (!q.hit && q.t >= SNAP3_T.hit) {
+    q.hit = true;
+    const x = q.x - q.side * 40, y = q.y + 6;
+    burst(x, y, '#c98a4c', 34); burst(x, y, '#7dff6a', 22); burst(x, y, '#8a5a30', 20); burst(x, y, '#4a9aff', 14);
+    R.shake = 1.1; sfx('caught'); sfx('abuse');
+  }
+  if (!q.shown && q.t >= SNAP3_T.show) { q.shown = true; showSnapTitle('TREE BUSTER SNAP'); }
+  if (q.t >= SNAP3_T.end) {
+    R.snap = null; R.effects.snap = 0;
+    $('snap').hidden = true; $('snap').classList.remove('show');
+    burst(q.x, q.y - 50, '#7dff6a', 30);
+    S.snap3End = Date.now() + BALANCE.snapMinutes * 60000;
+    for (const id of SNAP3_EVENTS) if (R.live[id]) feed(forgeLine(id));
+    writeSave();
+  }
+}
+// 나무꾼: 떨어짐 -> 도끼 듦 -> 찍음. 찍은 자리에 금 + 도끼가 박힘
+function drawSnap3(c, p, t, q) {
+  const f = Math.min(1, q.t / SNAP3_T.fall), y = q.y - 760 * (1 - f * f), landed = f >= 1;
+  shadow(c, q.x, q.y + 4, 10 + f * 30, 0.2 + f * 0.45);
+  if (!landed) { glow(c, q.x, y - 60, 70, '#7dff6a', 0.35); if (!calmMotion) for (let k = 1; k < 5; k++) { c.globalAlpha = 0.16; c.fillStyle = '#e8ffd8'; c.fillRect(q.x - 18 + k * 7, y - 150 - k * 30, 5, 70); } c.globalAlpha = 1; }
+  let ang = -0.4, hx = 18, hy = -58;
+  if (landed && !q.hit) { const u = Math.min(1, (q.t - SNAP3_T.fall) / (SNAP3_T.lift - SNAP3_T.fall)); ang = -0.4 - u * 2.4; hy = -58 - u * 46; hx = 18 - u * 22; if (q.t > SNAP3_T.lift) { const v = Math.min(1, (q.t - SNAP3_T.lift) / (SNAP3_T.hit - SNAP3_T.lift)); ang = -2.8 + v * 4.6; hy = -104 + v * 70; hx = -4 + v * 34; } }
+  if (q.hit) {
+    const gx = q.x - q.side * 40, gy = q.y + 6;
+    if (q.t < SNAP3_T.hit + 0.8 && !calmMotion) { const k = (q.t - SNAP3_T.hit) / 0.8; c.save(); c.translate(gx, gy); c.scale(1, 0.4); c.globalAlpha = 1 - k; c.lineWidth = 10 * (1 - k) + 2; c.strokeStyle = '#7dff6a'; c.beginPath(); c.arc(0, 0, 30 + k * 300, 0, TAU); c.stroke(); c.restore(); c.globalAlpha = 1; }
+    c.save(); c.translate(gx, gy); c.scale(1, 0.38); c.lineWidth = 3; c.strokeStyle = '#3a2410';
+    for (let n = 0; n < 6; n++) { const a = n * 1.05 + 0.3; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a) * 30, Math.sin(a) * 30); c.lineTo(Math.cos(a + 0.25) * 52, Math.sin(a + 0.25) * 52); c.stroke(); }
+    c.restore();
+    p.move(gx, gy + 2, () => blueAxeArt(p), Math.PI * 0.85 * -q.side, 1.1);
+  }
+  c.save(); c.translate(q.x, landed ? q.y : y); if (q.side > 0) c.scale(-1, 1);
+  p.move(0, 0, () => {
+    lumberjackArt(p, landed ? 0 : t * 5);
+    if (!q.hit) p.move(hx, hy, () => blueAxeArt(p), ang, 1);
+    p.move(hx, hy, () => p.circ(0, 0, 6, '#f5c8a0', 2.2), 0, 1);
+  }, 0, 1.2);
+  c.restore();
+  label('나무꾼 (트리버스터)', q.x, (landed ? q.y : y) + 28, 14, '#eaffd8', '#1f4a1ce6');
 }
 // 둘러싼 괴물 위치: 멀리서 뛰어와 원을 만들고, 망치가 찍히면 빙글빙글 튕겨 나감
 function snapMob(q, i) {
@@ -363,6 +415,7 @@ function drawSnap(c, p, t) {
   }
   if (!q) return;
   if (q.kind === 2) { drawSnap2(c, p, t, q); return; }
+  if (q.kind === 3) { drawSnap3(c, p, t, q); return; }
   let ang = -0.55, hx = 22, hy = -60;
   if (q.t >= SNAP_T.walk) {
     const u = Math.min(1, (q.t - SNAP_T.walk) / (SNAP_T.hit - SNAP_T.walk));

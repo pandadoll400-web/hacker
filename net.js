@@ -72,11 +72,16 @@ async function firebaseBackend() {
 }
 
 // 관리자 페이지에서 보내는 실시간 서버 메시지와 이벤트 (로그인 안 해도 받음)
-const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'luck4', 'santa', 'village', 'snowball'];
+const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'luck4', 'santa', 'village', 'snowball', 'treebuster'];
 const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, trio: 0, holy: 0, fuseAdd: [], poll: null, votes: {} };
 // 투표 표 세기: 사람들이 누른 것(votes/{투표id}) + 관리자가 조종한 수(live/poll의 w, l)
 const pollCount = side => { const p = LIVE.poll; if (!p) return 0; return Math.max(0, Object.values(LIVE.votes || {}).filter(v => v === side).length + (Number(p[side]) || 0)); };
 let pollOff = null, pollWatch = '';
+// 관리자가 고른 장소: 'main'(일반 게임) 또는 'tb'(트리버스터 콜라보 지형). 메시지/투표/스폰/스냅은 그 장소에 있는 사람에게만
+const LIVE_WHERE = ['main', 'tb'];
+const hereWhere = () => (typeof inTB === 'function' && inTB() ? 'tb' : 'main');
+const forHere = o => (o && o.where === 'tb' ? 'tb' : 'main') === hereWhere();
+const adminWhereNow = () => (typeof adminWhere !== 'undefined' && adminWhere === 'tb' ? 'tb' : 'main');
 function watchPoll(p) {
   const id = p && typeof p.id === 'string' ? p.id : '';
   LIVE.poll = id && typeof p.topic === 'string' ? p : null;
@@ -136,7 +141,7 @@ function onLive(v) {
   const trySnap = sn => {
     if (!sn || !sn.id || LIVE.said.has('s' + sn.id)) return;
     LIVE.said.add('s' + sn.id);
-    if (NET.now() - (Number(sn.at) || 0) < 10000 && typeof startSnap === 'function' && typeof R !== 'undefined' && !R.snap) startSnap(Number(sn.kind) === 2 ? 2 : 1);
+    if (forHere(sn) && NET.now() - (Number(sn.at) || 0) < 10000 && typeof startSnap === 'function' && typeof R !== 'undefined' && !R.snap) startSnap(Number(sn.kind) === 3 ? 3 : Number(sn.kind) === 2 ? 2 : 1);
   };
   trySnap(v.snap);
   if (v.msg && v.msg.snap) trySnap(v.msg);
@@ -144,7 +149,7 @@ function onLive(v) {
   const trySpawn = sp => {
     if (!sp || !sp.id || typeof sp.item !== 'string' || LIVE.said.has('p' + sp.id)) return;
     LIVE.said.add('p' + sp.id);
-    if (NET.now() - (Number(sp.at) || 0) < 10000 && typeof liveSpawn === 'function') liveSpawn(sp.item);
+    if (forHere(sp) && NET.now() - (Number(sp.at) || 0) < 10000 && typeof liveSpawn === 'function') liveSpawn(sp.item);
   };
   trySpawn(v.spawn);
   // 퓨즈 스킵: 누른 순간 퓨즈 중인 사람만 (10초 안, 한 번만)
@@ -155,10 +160,11 @@ function onLive(v) {
   };
   trySkip(v.skip);
   if (v.msg && v.msg.skip) trySkip(v.msg);
-  if (v.msg && typeof v.msg.spawn === 'string') trySpawn({ id: v.msg.id, item: v.msg.spawn, at: v.msg.at });
+  if (v.msg && typeof v.msg.spawn === 'string') trySpawn({ id: v.msg.id, item: v.msg.spawn, at: v.msg.at, where: v.msg.where });
   const m = v.msg;
   if (!m || typeof m.text !== 'string' || !m.text.trim() || !m.id || LIVE.said.has(String(m.id))) return;
   LIVE.said.add(String(m.id));
+  if (!forHere(m)) return;
   const wait = (Number(m.at) || 0) - NET.now();
   if (wait < -30000) return;                          // 늦게 들어온 사람에게 지난 메시지는 안 띄움
   setTimeout(() => { if (typeof serverMessage === 'function') serverMessage(m.text.trim().slice(0, 200)); }, Math.max(0, wait));
@@ -265,15 +271,15 @@ const NET = {
     text = String(text || '').trim().slice(0, 200);
     if (!text) return '메시지를 입력해 주세요';
     if (!this.admin) return '관리자만 보낼 수 있어요';
-    try { await this.writeMsg({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, at: this.b.TS }); return ''; } catch (e) { return writeFail(e); }
+    try { await this.writeMsg({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, at: this.b.TS, where: adminWhereNow() }); return ''; } catch (e) { return writeFail(e); }
   },
   async sendSnap(kind = 1) {
     if (!this.admin) return '관리자만 쓸 수 있어요';
-    kind = kind === 2 ? 2 : 1;
+    kind = kind === 3 ? 3 : kind === 2 ? 2 : 1;
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    try { await this.b.set('live/snap', { id, at: this.b.TS, kind }); return ''; } catch {
+    try { await this.b.set('live/snap', { id, at: this.b.TS, kind, where: adminWhereNow() }); return ''; } catch {
       // 콘솔 규칙이 예전 것이면 live/snap이 막힘 -> 이미 허용된 메시지 경로로 보냄
-      try { await this.writeMsg({ id: 'snap' + id, text: '', at: this.b.TS, snap: true, kind }); return ''; } catch (e) { return writeFail(e); }
+      try { await this.writeMsg({ id: 'snap' + id, text: '', at: this.b.TS, snap: true, kind, where: adminWhereNow() }); return ''; } catch (e) { return writeFail(e); }
     }
   },
   // 라이브 스폰: 고른 캐릭터를 모든 플레이어 맵에
@@ -283,8 +289,8 @@ const NET = {
     const blk = /^@(\w+):(\d+)$/.exec(String(item));
     if (item !== '!clear' && !Object.hasOwn(ITEM_BY_ID, item) && !(blk && Object.hasOwn(LUCKY_BLOCKS, blk[1]) && blk[2] >= 1 && blk[2] <= 10)) return '없는 캐릭터예요';
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    try { await this.b.set('live/spawn', { id, item, at: this.b.TS }); return ''; } catch {
-      try { await this.writeMsg({ id: 'spawn' + id, text: '', at: this.b.TS, spawn: item }); return ''; } catch (e) { return writeFail(e); }
+    try { await this.b.set('live/spawn', { id, item, at: this.b.TS, where: adminWhereNow() }); return ''; } catch {
+      try { await this.writeMsg({ id: 'spawn' + id, text: '', at: this.b.TS, spawn: item, where: adminWhereNow() }); return ''; } catch (e) { return writeFail(e); }
     }
   },
   async sendSkipFuse() {
@@ -300,7 +306,7 @@ const NET = {
     topic = String(topic || '').trim().slice(0, 80);
     if (!topic) return '투표 주제를 입력해 주세요';
     if (!this.admin) return '관리자만 쓸 수 있어요';
-    try { await this.b.set('live/poll', { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), topic, at: this.b.TS, w: 0, l: 0 }); return ''; } catch (e) { return writeFail(e); }
+    try { await this.b.set('live/poll', { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), topic, at: this.b.TS, w: 0, l: 0, where: adminWhereNow() }); return ''; } catch (e) { return writeFail(e); }
   },
   async adjPoll(side, d) {
     if (!this.admin) return '관리자만 쓸 수 있어요';
@@ -324,19 +330,19 @@ const NET = {
     if (!Object.hasOwn(ITEM_BY_ID, id)) return '없는 캐릭터예요';
     try { if (on) await this.b.set('live/fuseadd/' + id, true); else await this.b.remove('live/fuseadd/' + id); return ''; } catch (e) { return writeFail(e); }
   },
-  // 코드 만들기: 영문 대문자/숫자 2~20자, 보상 코인/AP. 계정마다 한 번씩
-  async makeCode(code, coins, ap) {
+  // 코드 만들기: 영문 대문자/숫자 2~20자, 보상 코인. 계정마다 한 번씩 (지우거나 이미 쓰면 sold out!)
+  async makeCode(code, coins) {
     if (!this.admin) return '관리자만 쓸 수 있어요';
     code = String(code || '').replace(/s+/g, '').toUpperCase();
     if (!/^[A-Z0-9]{2,20}$/.test(code)) return '코드는 영문/숫자 2~20자로 적어 주세요';
     if (Object.hasOwn(CODES, code) || Object.hasOwn(USER_CODES, code) || SOLD_OUT_CODES.includes(code)) return '이미 있는 코드예요';
-    coins = Math.floor(num(Number(coins), 1e15)); ap = Math.floor(num(Number(ap), 1e6));
-    if (!coins && !ap) return '보상(코인 또는 AP)을 적어 주세요';
-    try { await this.b.set('live/codes/' + code, { coins, ap, at: this.b.TS }); return ''; } catch (e) { return writeFail(e); }
+    coins = Math.floor(num(Number(coins), 1e15));
+    if (!coins) return '보상 코인을 적어 주세요';
+    try { await this.b.set('live/codes/' + code, { coins, at: this.b.TS }); return ''; } catch (e) { return writeFail(e); }
   },
   async delCode(code) {
     if (!this.admin) return '관리자만 쓸 수 있어요';
-    try { await this.b.remove('live/codes/' + code); return ''; } catch (e) { return writeFail(e); }
+    try { await this.b.set('live/codes/' + code, { gone: true, at: this.b.TS }); return ''; } catch (e) { return writeFail(e); }   // 지운 코드는 sold out!으로 남김
   },
   // live/msg에 쓸 때 그 안에 담아 둔 이벤트(ev)가 지워지지 않게 붙여서 씀
   msgEv() { const m = LIVE.raw && LIVE.raw.msg; return m && m.ev && typeof m.ev === 'object' ? { ...m.ev } : {}; },

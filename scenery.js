@@ -236,3 +236,10 @@ GROUND.v_aurora = (c, p, rnd, w, h) => villageAurora(c, p, rnd, w, h);
 GROUND.v_lake = (c, p, rnd, w, h) => villageLake(c, p, rnd, w, h);
 GROUND.v_toys = (c, p, rnd, w, h) => villageToys(c, p, rnd, w, h);
 GROUND.v_forest = (c, p, rnd, w, h) => villageForest(c, p, rnd, w, h);
+// 트리버스터 콜라보 바닥 (그림은 art-treebuster.js)
+GROUND.tb_hub = (c, p, rnd, w, h) => tbHubGround(c, p, rnd, w, h);
+GROUND.tb_normal = (c, p, rnd, w, h) => tbGround(c, p, rnd, w, h, 1);
+GROUND.tb_fire = (c, p, rnd, w, h) => tbGround(c, p, rnd, w, h, 2);
+GROUND.tb_rotten = (c, p, rnd, w, h) => tbGround(c, p, rnd, w, h, 3);
+GROUND.tb_electric = (c, p, rnd, w, h) => tbGround(c, p, rnd, w, h, 4);
+GROUND.tb_ice = (c, p, rnd, w, h) => tbGround(c, p, rnd, w, h, 5);

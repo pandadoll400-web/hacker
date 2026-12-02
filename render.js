@@ -33,7 +33,8 @@ function render(dt = 0.016) {
   const p = R.player, t = R.time;
   ctx.imageSmoothingQuality = 'high';
   const vil = !R.snap && inVillage();
-  const target = vil ? clamp(p.y - view.h * 0.54, VILLAGE_TOP - 60, Math.max(VILLAGE_TOP - 60, VILLAGE_BOTTOM + 60 - view.h)) : clamp((R.snap ? (R.snap.kind === 2 ? R.snap.y : R.snap.y - 60) : p.y) - view.h * (!R.snap && p.y >= WORLD.baseTop ? 0.44 : 0.54), worldTop() - 80, Math.max(worldTop() - 80, WORLD.h + BASE_PAD - view.h));
+  const tb = !R.snap && inTB();
+  const target = tb ? clamp(p.y - view.h * 0.54, TB_TOP - 60, Math.max(TB_TOP - 60, TB_BOTTOM + 60 - view.h)) : vil ? clamp(p.y - view.h * 0.54, VILLAGE_TOP - 60, Math.max(VILLAGE_TOP - 60, VILLAGE_BOTTOM + 60 - view.h)) : clamp((R.snap ? (R.snap.kind >= 2 ? R.snap.y : R.snap.y - 60) : p.y) - view.h * (!R.snap && p.y >= WORLD.baseTop ? 0.44 : 0.54), worldTop() - 80, Math.max(worldTop() - 80, WORLD.h + BASE_PAD - view.h));
   R.camY = R.camY === null || Math.abs(target - R.camY) > 900 ? target : R.camY + (target - R.camY) * (1 - Math.exp(-dt * 9));
   // 산타 마을에서만 카메라가 좌우로도 따라감 (마을 밖은 항상 0)
   const targetX = vil ? clamp(p.x - view.w / 2, -WORLD.w, WORLD.w * 2 - view.w) : 0;
@@ -59,6 +60,7 @@ function render(dt = 0.016) {
   });
   ZONES.forEach((z, i) => { if (vis(zoneBottom(i))) drawBorder(z, i, t); });
   if (VILLAGE_BOTTOM + 200 > camY && VILLAGE_TOP - 200 < camY + view.h) drawVillage(camX, camY, t);
+  if (TB_BOTTOM + 200 > camY && TB_TOP - 200 < camY + view.h) drawTBGround(camY, t);
   ctx.lineJoin = ctx.lineCap = 'round';
 
   // y좌표 순서로 그려 앞뒤가 자연스럽게 겹침
@@ -68,6 +70,11 @@ function render(dt = 0.016) {
   { const b = bedOf(VZ), vo = R.owners[VZ]; if (vo && vis(b.y, 150)) list.push([b.y - 30, () => drawBedCached(b, VZ, true)]); if (vo && vis(vo.y, 150)) list.push([vo.y + 10, () => drawOwner(vo, t)]); }
   if (villageOpen() && vis(BASE_PORTAL.y, 120)) list.push([BASE_PORTAL.y, () => drawPortal(ctx, BASE_PORTAL.x, BASE_PORTAL.y, t, '산타 마을')]);
   if (vis(VILLAGE_PORTAL.y, 120)) list.push([VILLAGE_PORTAL.y, () => drawPortal(ctx, VILLAGE_PORTAL.x, VILLAGE_PORTAL.y, t, '기지로')]);
+  // 트리버스터: 기지의 나무 포탈(열렸을 때), 마을의 기지로 포탈, 도끼 상점, 나무
+  if (tbOpen() && vis(BASE_TB_PORTAL.y, 200)) list.push([BASE_TB_PORTAL.y, () => drawTreePortal(ctx, BASE_TB_PORTAL.x, BASE_TB_PORTAL.y, t, '트리버스터')]);
+  if (vis(TB_PORTAL.y, 200)) list.push([TB_PORTAL.y, () => drawTreePortal(ctx, TB_PORTAL.x, TB_PORTAL.y, t, '기지로')]);
+  if (vis(AXE_SHOP.y, 200)) list.push([AXE_SHOP.y, () => drawAxeShop(t)]);
+  for (const tr of tbTrees()) if (vis(tr.y, 220)) list.push([tr.y, () => drawTBTree(tr, t)]);
   for (const o of R.owners) if (vis(o.y, 150)) list.push([o.state === 'sleep' ? o.y + 10 : o.y + 30, () => drawOwner(o, t)]);
   ZONES.forEach((z, i) => { if (z.terrain === 'trees') FEATURES[i].forEach((f, n) => { if (vis(f.y, 170)) list.push([f.y + f.r * 0.5, () => drawTree(f, n, t)]); }); });
   if (vis(SHOP.y, 180)) list.push([SHOP.y, () => drawShop(t)], [FUSE.y, () => { if (fuseVisible()) drawFuse(t); else drawHolyShadow(); }], [TRIO_AT.y, () => drawTraitShadow(t)]);
@@ -98,6 +105,39 @@ function render(dt = 0.016) {
     ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.globalAlpha = 0.85;
     const kx = sx + stick.dx * 46, ky = sy + stick.dy * 46, g = ctx.createRadialGradient(kx - 8, ky - 8, 2, kx, ky, 26); g.addColorStop(0, '#fff'); g.addColorStop(1, '#9fb0ff'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(kx, ky, 24, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
   }
+}
+// 트리버스터 영역: 숲 5칸 + 마을 바닥, 지형 이름표 (아래 줄부터)
+function drawTBGround(camY, t) {
+  ctx.fillStyle = '#12301a'; ctx.fillRect(-40, Math.max(camY - 40, TB_TOP - 400), view.w + 80, view.h + 80);
+  for (const k of [...TB_IDS].sort((a, b) => TB_AREAS[b].row - TB_AREAS[a].row)) {
+    const y = zoneTop(k);
+    if (y > camY + view.h + 40 || y + WORLD.zoneH + EDGE < camY - 40) continue;
+    ctx.drawImage(ground(k), 0, y, WORLD.w, WORLD.zoneH + EDGE);
+  }
+  for (const k of TB_IDS) if (zoneTop(k) + 26 > camY - 30 && zoneTop(k) < camY + view.h) label(k === TB_HUB ? 'TREE BUSTER × 서버 터뜨리기' : `${ZONES[k].name} · 도끼 ${TB_AREAS[k].lv}단계`, WORLD.w / 2, zoneTop(k) + 26, 16, '#ffffff', k === TB_HUB ? '#2f6a2ae6' : shade(TB_COLORS[TB_AREAS[k].lv].dark, -0.2) + 'e6');
+}
+// 나무: 흔드는 중이면 흔들림 + 진행 막대, 쉬는 중이면 남은 초, 도끼가 모자라면 자물쇠
+function drawTBTree(tr, t) {
+  const q = R.tbShake, mine = q && q.tr.key === tr.key, rest = treeRest(tr), locked = S.axeLv < tr.lv;
+  const sway = mine && !calmMotion ? Math.sin(t * 30) * 0.12 : calmMotion ? 0 : Math.sin(t * 1.2 + tr.n) * 0.025;
+  if (!locked && !rest && dist(R.player, tr) < 140) glow(ctx, tr.x, tr.y - 80, 90, TB_COLORS[tr.lv].glow, 0.25);
+  if (rest || locked) ctx.globalAlpha = 0.75;
+  pen.move(tr.x, tr.y, () => tbTreeArt(pen, tr.lv, sway, t));
+  ctx.globalAlpha = 1;
+  if (mine) {
+    const k = Math.min(1, q.t / q.need);
+    ctx.fillStyle = '#140d2cdd'; ctx.beginPath(); ctx.roundRect(tr.x - 40, tr.y + 14, 80, 10, 5); ctx.fill();
+    ctx.fillStyle = '#9cff7a'; ctx.beginPath(); ctx.roundRect(tr.x - 39, tr.y + 15, 78 * Math.max(0.04, k), 8, 4); ctx.fill();
+    label('흔드는 중!', tr.x, tr.y - 190, 13, '#08251f', '#9cff7a');
+  } else if (locked) label(`🔒 도끼 ${tr.lv}단계`, tr.x, tr.y + 20, 12, '#ffffff', '#3a0d2cdd');
+  else if (rest) label(`쉬는 중 ${Math.ceil(rest)}초`, tr.x, tr.y + 20, 12, '#ffe9c0', '#3a240ddd');
+  else if (dist(R.player, tr) < 120) label('눌러서 흔들기', tr.x, tr.y + 20, 12, '#08251f', '#9cff7a');
+}
+function drawAxeShop(t) {
+  const hot = isHot('axe');
+  if (hot) glow(ctx, AXE_SHOP.x, AXE_SHOP.y - 70, 110, '#ffd23f', 0.35);
+  drawBuilding('axeshop', AXE_SHOP.x, AXE_SHOP.y, 0.85);
+  label(hot ? '눌러서 도끼 강화' : `도끼 상점 · ${S.axeLv ? AXE_NAMES[S.axeLv - 1] : '도끼 없음'}`, AXE_SHOP.x, AXE_SHOP.y + 18, 13, hot ? '#3a1c08' : '#ffffff', hot ? '#ffd23f' : '#140d2ce6');
 }
 // 산타 마을: 십자 밖은 밤하늘 + 눈발, 아래 줄부터 그려서 위 지형 경계가 덮음. 지형마다 이름표
 function drawVillage(camX, camY, t) {

@@ -111,7 +111,7 @@ const picked = new Set();
 let fusePick = [];                                   // 퓨즈 머신에 올려 둔 보관함 번호
 let bulkGot = [];                                    // 한 번에 까기 결과 [{it, first}]
 const GIFT = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9C9 9 7 2 11 2s5 4 5 7c0-3 1-7 5-7s2 7-5 7z" fill="#ff5fae" stroke="#4a1404" stroke-width="2" stroke-linejoin="round"/><rect x="3" y="9" width="26" height="7" rx="2" fill="#fff0c0" stroke="#4a1404" stroke-width="2"/><rect x="5" y="16" width="22" height="13" rx="2" fill="#ffd05a" stroke="#4a1404" stroke-width="2"/><path d="M13 9h6v20h-6z" fill="#ff5fae" stroke="#4a1404" stroke-width="1.800"/></svg>';
-const TITLES = { live: '관리자 패널', spawnpick: '라이브 스폰 (관리자)', fusepick: '퓨즈에 추가 (관리자)', login: '계정', savepick: '저장 고르기', shop: '상점', inv: '인벤토리', trade: '거래', code: '코드 입력', speed: '스피드 상점', fuse: '로얄 퓨즈', bulk: '럭키블럭 결과', admin: '어드민 명령', dex: '버그 도감', set: '설정' };
+const TITLES = { live: '관리자 패널', spawnpick: '라이브 스폰 (관리자)', fusepick: '퓨즈에 추가 (관리자)', login: '계정', savepick: '저장 고르기', shop: '상점', inv: '인벤토리', trade: '거래', code: '코드 입력', speed: '스피드 상점', axe: '도끼 상점', fuse: '로얄 퓨즈', bulk: '럭키블럭 결과', admin: '어드민 명령', dex: '버그 도감', set: '설정' };
 function openPanel(name) {
   panel = panel === name ? null : name;
   panelSig = ''; selecting = false; picked.clear(); fusePick = []; codeMsg = null;
@@ -124,6 +124,7 @@ function openPanel(name) {
 function openBuilding(name) { if (panel !== name) openPanel(name); }
 // 내용이 달라질 때만 패널을 다시 그림
 function signature() {
+  if (panel === 'axe') return JSON.stringify([S.axeLv, axeCost() !== null && S.coins >= axeCost()]);
   if (panel === 'speed') return [S.speedLv, on('speed'), ...[1, 5, 10].map(n => { const c = speedPackCost(n); return c !== null && S.coins >= c; })].join();
   if (panel === 'fuse') return JSON.stringify([fuseKind(), S.inv, fusePick, S.fuse && S.fuse.id, !!S.fuse && fuseLeft() <= 0, eventOn('fuseluck')]);
   if (panel === 'admin') return S.ap + COMMANDS.map(c => [S.steals >= c.unlock, S.ap >= c.cost, on(c.id)].join()).join();
@@ -133,7 +134,7 @@ function signature() {
   if (panel === 'dex') return JSON.stringify([S.dex, on('luck')]);
   if (panel === 'code') return JSON.stringify(codeMsg);
   if (panel === 'set') return JSON.stringify([S.sound, NET.state, NET.user, NET.synced, NET.kicked, NET.admin, NET.hasAdmin]);
-  if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, !!R.snap, zoneOpened(), zone9Opened(), zoneArm, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()]), adminTab, LIVE.poll && [LIVE.poll.id, pollCount('w'), pollCount('l')], LIVE.fuseAdd, Object.keys((LIVE.raw && LIVE.raw.codes) || {})]);
+  if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, !!R.snap, zoneOpened(), zone9Opened(), zoneArm, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()]), adminTab, LIVE.poll && [LIVE.poll.id, pollCount('w'), pollCount('l')], LIVE.fuseAdd, (LIVE.raw && LIVE.raw.codes) || {}, tbOpen(), adminWhere]);
   if (panel === 'login') return JSON.stringify([NET.state, NET.busy, NET.user, loginMsg]);
   if (panel === 'spawnpick') return String(NET.admin);
   if (panel === 'fusepick') return JSON.stringify([NET.admin, LIVE.fuseAdd]);
@@ -208,8 +209,9 @@ function oddsList(mats, luck) {
 // 결과표에서 이 캐릭터가 나올 확률
 const chanceOf = (list, id) => { const e = list.find(q => q[0] === id); return e ? pct(e[1] / list.reduce((a, q) => a + q[1], 0) * 100) : '-'; };
 function whereText(d) {
+  const tbw = TB_FORESTS.filter(k => TB_AREAS[k].drops.some(e => e[0] === d.id)).map(k => `트리버스터 ${TB_AREAS[k].tree} ${pct(TB_AREAS[k].drops.find(e => e[0] === d.id)[1])}`);
   if (isVil(d.zone)) return `산타 마을 ${ZONES[d.zone].name}에서 훔치기 (${pct(spawnChance(d))}) · 관리자가 열었을 때 우리 위 포탈로`;
-  if (d.zone >= 0) return `${d.zone + 1}. ${ZONES[d.zone].name}에서 훔치기 (${pct(spawnChance(d))})`;
+  if (d.zone >= 0) return `${d.zone + 1}. ${ZONES[d.zone].name}에서 훔치기 (${pct(spawnChance(d))})${tbw.length ? " · " + tbw.join(", ") : ""}`;   // 트리버스터 나무에서도 나오면 붙임
   if (d.kind === 'lucky') { const b = LUCKY_BLOCKS[blockOfItem(d.id)]; return b ? `${b.name}에서 (${chanceOf(b.drops, d.id)})` : '럭키블럭에서'; }
   if (d.kind === 'trio') return '트리오 머신에서 (머신은 사라졌어요)';
   if (d.kind === 'shop') return `상점에서 ${fmt(CLOVER_COST)}로 소환`;
@@ -285,18 +287,36 @@ function zoneRows() {
     const e = await NET.createZone(eight ? 8 : 9);
     toast(e || `${Z.name} 생성! 모든 플레이어에게 영구로 생겼어요`); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel();
   }, false, zoneArm ? 'sell wide' : 'snap2 wide'), el('small', '', `${Z.name} · 스피드 ${Z.owner.req} · 캐릭터 10종 (비밀 3${eight ? '' : ', 최대 250K'}). 누르면 모두에게 영구로 생기고 지울 수 없어요`));
-  return [el('h3', '', '신규 지형 스폰'), d];
+  d.prepend(el('b', 'lv-sub', '신규 지형 스폰'));
+  return [d];
 }
 // 트리오 머신 관리자 칸: 트리오 피닉스 / 녹차 트리오 5분 한정 열기
 // 산타 마을 열기(30일) / 닫기
 function villageRows() {
   const open = villageOpen(), d = el('div', 'lv-trio');
   d.append(btn(open ? '산타 마을 닫기' : '산타 마을 열기 (모두에게)', async () => { const e = await NET.setEvent('village', open ? 0 : 43200); toast(e || (open ? '산타 마을을 닫았어요' : '산타 마을 열림! 모두의 우리 위에 포탈이 생겼어요')); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel(); }, false, open ? 'on wide' : 'go wide holy-btn'), el('small', '', open ? '열려 있어요. 닫으면 포탈이 사라지고 마을에 있던 사람은 기지로 돌아와요 (훔친 캐릭터는 남아요)' : '우리 위에 포탈이 생기고 산타 마을(캐릭터 10종, 비밀 3)에서 훔칠 수 있어요'));
-  return [el('h3', '', '신규 장소 스폰 · 산타 마을'), d];
+  d.prepend(el('b', 'lv-sub', '신규 장소 스폰 · 산타 마을'));
+  return [d];
 }
 let holyArm = false;
 // ---------- 업데이트 3 관리자 패널 ----------
-const ADMIN_TABS = [['events', '특성 럭', 'luck2'], ['snap', '스냅', 'smith'], ['spawn', '라이브 스폰', 'block'], ['blocks', '럭키블럭', 'santablock']];
+let adminWhere = 'main';   // 관리자 패널 맨 위에서 고른 장소: main(일반 게임) | tb(트리버스터 콜라보 지형)
+const ADMIN_TABS = [['events', '특성 럭', 'luck2'], ['snap', '스냅', 'smith'], ['spawn', '라이브 스폰', 'block'], ['blocks', '럭키블럭', 'santablock'], ['tb', '트리버스터 콜라보!', 'treebuster']];
+// 트리버스터 콜라보 탭 아이콘 / 스냅3 나무꾼
+Object.assign(ICON_ART, {
+  treebuster: p => { p.move(0, 30, () => tbTreeArt(p, 1, 0, 0), 0, 0.3); p.move(14, 18, () => axeIconArt(p, 5), 0.4, 0.55); },
+  lumberjack: p => { p.move(-4, 30, () => lumberjackArt(p, 0), 0, 0.5); p.move(14, 14, () => blueAxeArt(p), 0.5, 0.42); },
+});
+// 트리버스터 콜라보 탭: 지형 생성(열기)/닫기 + 스냅3
+function tbAdminRows() {
+  const open = tbOpen(), d = el('div', 'lv-card');
+  d.append(el('b', 'lv-sub', '트리버스터 지형 (일반 · 불꽃 · 썩은 · 전기 · 얼음)'),
+    btn(open ? '트리버스터 지형 닫기' : '트리버스터 지형 생성! (모두에게)', async () => { const e = await NET.setEvent('treebuster', open ? 0 : 43200); toast(e || (open ? '트리버스터 지형을 닫았어요' : '트리버스터 지형 생성! 모두의 기지에 나무 포탈이 생겼어요')); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel(); }, false, open ? 'on wide' : 'go wide tb-btn'),
+    el('small', '', open ? '열려 있어요. 닫으면 나무 포탈이 사라지고 안에 있던 사람은 기지로 돌아와요' : '기지 왼쪽에 나무 포탈이 생겨요. 도끼 상점에서 도끼를 강화해 나무를 흔들고, 떨어진 캐릭터를 가져와요'));
+  const s3 = el('div', 'lv-card');
+  s3.append(el('b', 'lv-sub', '스냅3 · 트리버스터 스냅'), btn(R.snap ? '스냅 진행 중...' : '스냅3 · 나무꾼이 도끼로 찍기 (모두에게)', () => sendSnapUI(3), !!R.snap, 'tb-btn wide'), el('small', '', `나무꾼이 하늘에서 내려와 도끼로 땅을 찍어요. ${SNAP3_EVENTS.map(id => EVENTS[id].short).join(', ')} 5분`));
+  return [d, s3];
+}
 let adminTab = 'events';
 // "1m", "5b", "2500" -> 숫자
 const parseAmount = v => { const m = /^\s*([\d.]+)\s*([kmbt]?)\s*$/i.exec(String(v || '')); return m ? Math.floor(Number(m[1]) * { '': 1, k: 1e3, m: 1e6, b: 1e9, t: 1e12 }[m[2].toLowerCase()]) : 0; };
@@ -338,26 +358,25 @@ function fuseAddRows() {
 }
 // Code [ ] 생성하기 (보상 코인 / AP)
 function codeAdminRows() {
-  const out = [el('h3', '', '코드 만들기')], f = el('form', 'lv-code'), c = el('input'), co = el('input'), ap = el('input');
+  const out = [el('h3', '', '코드 만들기')], f = el('form', 'lv-code'), c = el('input'), co = el('input');
   c.id = 'lcode'; c.placeholder = 'CODE'; c.maxLength = 20; c.autocomplete = 'off'; c.setAttribute('aria-label', '코드');
   co.id = 'lcoin'; co.placeholder = '코인 (예: 5m)'; co.autocomplete = 'off'; co.setAttribute('aria-label', '보상 코인');
-  ap.id = 'lap'; ap.placeholder = 'AP'; ap.inputMode = 'numeric'; ap.autocomplete = 'off'; ap.setAttribute('aria-label', '보상 AP');
-  f.append(el('b', '', 'Code :'), c, co, ap, el('button', 'go', '생성하기'));
+  f.append(el('b', '', 'Code :'), c, co, el('button', 'go', '생성하기'));
   f.onsubmit = async e => {
     e.preventDefault();
-    const code = c.value.replace(/\s+/g, '').toUpperCase(), err = await NET.makeCode(code, parseAmount(co.value), parseAmount(ap.value));
+    const code = c.value.replace(/\s+/g, '').toUpperCase(), err = await NET.makeCode(code, parseAmount(co.value));
     toast(err || `코드 ${code} 생성! 코드 칸에 쓰면 계정마다 한 번씩 받아요`); sfx(err ? 'bad' : 'win');
-    if (!err) for (const id of ['lcode', 'lcoin', 'lap']) if ($(id)) $(id).value = '';
+    if (!err) for (const id of ['lcode', 'lcoin']) if ($(id)) $(id).value = '';
     panelSig = ''; refreshPanel();
   };
   out.push(f);
   const codes = (LIVE.raw && LIVE.raw.codes) || {};
-  for (const k of Object.keys(codes)) out.push(row(k, [codes[k].coins && `${fmt(codes[k].coins)} 코인`, codes[k].ap && `${codes[k].ap} AP`].filter(Boolean).join(', '), btn('삭제', async () => { const e = await NET.delCode(k); toast(e || `${k} 삭제`); panelSig = ''; refreshPanel(); }, false, 'ghost')));
+  for (const k of Object.keys(codes).filter(k => !codes[k].gone)) out.push(row(k, `${fmt(codes[k].coins || 0)} 코인 · 지우면 sold out!`, btn('삭제', async () => { const e = await NET.delCode(k); toast(e || `${k} 삭제! 이제 sold out!으로 떠요`); panelSig = ''; refreshPanel(); }, false, 'ghost')));
   return out;
 }
 // 트리오 머신은 업데이트 3에서 삭제. 홀리 퓨즈 공개 줄만 남음
 function trioAdminRows() {
-  const out = [el('h3', '', '홀리 퓨즈')], rel = trioReleased();
+  const out = [], rel = trioReleased();
   { const hrel = holyReleased(), hrow = el('div', 'lv-trio');
     hrow.append(btn(hrel ? '홀리 퓨즈 공개됨' : holyArm ? '정말 공개? 되돌릴 수 없어요 (한 번 더 누르기)' : '홀리 퓨즈 공개 (모두에게)', async () => {
       if (!holyArm) { holyArm = true; panelSig = ''; refreshPanel(); return; }
@@ -378,7 +397,7 @@ function blockSpawnRows() {
     return d;
   });
 }
-async function sendSnapUI(kind) { const e = await NET.sendSnap(kind); toast(e || (kind === 2 ? 'TITAN FORGE SNAP 2! 모두에게 보냈어요' : 'TITAN FORGE SNAP! 모두에게 보냈어요')); if (e) sfx('bad'); refreshPanel(); }
+async function sendSnapUI(kind) { const e = await NET.sendSnap(kind); toast(e || (kind === 3 ? 'TREE BUSTER SNAP! 모두에게 보냈어요' : kind === 2 ? 'TITAN FORGE SNAP 2! 모두에게 보냈어요' : 'TITAN FORGE SNAP! 모두에게 보냈어요')); if (e) sfx('bad'); refreshPanel(); }
 async function setLive(id, minutes, label) {
   const err = await NET.setEvent(id, minutes);
   if (err) { toast(err); sfx('bad'); return; }
@@ -554,6 +573,10 @@ const BUILD = {
   },
   live() {
     if (!NET.admin) return [el('p', 'center no', '관리자만 쓸 수 있어요')];
+    // 맨 위: 어디에 보낼지 (메시지, 투표, 라이브 스폰, 럭키블럭 스폰, 스냅)
+    const where = el('div', 'lv-where');
+    for (const [k, label] of [['main', '일반 게임'], ['tb', '트리버스터 콜라보']]) { const b = btn(label, () => { adminWhere = k; sfx('click'); panelSig = ''; refreshPanel(); }, false, 'lv-wh' + (adminWhere === k ? ' on' : '') + (k === 'tb' ? ' tb' : '')); b.setAttribute('aria-pressed', String(adminWhere === k)); where.append(b); }
+    const whereNote = el('small', 'muted', adminWhere === 'tb' ? '메시지 · 투표 · 라이브 스폰 · 스냅이 트리버스터 콜라보 지형에 있는 사람에게만 가요' : '메시지 · 투표 · 라이브 스폰 · 스냅이 일반 게임(트리버스터 지형 밖)에 있는 사람에게만 가요');
     const h1 = el('h3', '', '서버 메시지'); h1.append(el('span', 'ok', `접속 중 ${NET.online}명`));
     const f = el('form', 'lv-form'), i = el('input'), pv = el('div', 'lv-prev'), img = el('img'), txt = el('span', '', ': ...');
     i.id = 'lmsg'; i.maxLength = 200; i.autocomplete = 'off'; i.placeholder = '모두에게 보낼 메시지'; i.setAttribute('aria-label', '서버 메시지');
@@ -570,14 +593,15 @@ const BUILD = {
       if ($('lmsg')) $('lmsg').value = '';
       liveSent = t; refreshPanel();
     };
-    const out = [h1, f, pv, el('p', 'muted', '전송을 누르면 바로 접속한 모든 플레이어 화면 위에 "대장장이 : 메시지"로 떠요.')];
+    const out = [where, whereNote, h1, f, pv, el('p', 'muted', '전송을 누르면 바로 고른 장소에 있는 플레이어 화면 위에 "대장장이 : 메시지"로 떠요.')];
     if (liveSent) out.push(el('p', 'lv-sent', `보냄: ${liveSent}`));
     const spawn = el('div', 'lv-spawn');
     spawn.append(btn('도감에서 골라 스폰하기', () => openPanel('spawnpick'), false, 'go wide'), el('small', '', '고른 캐릭터가 접속한 모든 플레이어 맵(그 사람이 있는 지형)에 하늘에서 떨어져요'));
     const snap = el('div', 'lv-snap');
     snap.append(
       btn(R.snap ? '스냅 진행 중...' : '스냅1 · 타이탄 포지 (모두에게)', () => sendSnapUI(1), !!R.snap, 'sell wide'), el('small', '', '대장장이가 걸어와 망치를 꽂아요. 퓨즈럭, 불, 외계인, 2배럭 5분'),
-      btn(R.snap ? '스냅 진행 중...' : '스냅2 · 포위 스냅 (모두에게)', () => sendSnapUI(2), !!R.snap, 'snap2 wide'), el('small', '', '괴물들이 플레이어를 둘러싸고 하늘에서 대장장이가 망치를 찍어요. 이벤트 6개 전부 5분'));
+      btn(R.snap ? '스냅 진행 중...' : '스냅2 · 포위 스냅 (모두에게)', () => sendSnapUI(2), !!R.snap, 'snap2 wide'), el('small', '', `괴물들이 플레이어를 둘러싸고 하늘에서 대장장이가 망치를 찍어요. ${SNAP2_EVENTS.map(id => EVENTS[id].short).join(', ')} 5분`),
+      btn(R.snap ? '스냅 진행 중...' : '스냅3 · 트리버스터 스냅 (모두에게)', () => sendSnapUI(3), !!R.snap, 'tb-btn wide'), el('small', '', `나무꾼이 도끼로 땅을 찍어요. ${SNAP3_EVENTS.map(id => EVENTS[id].short).join(', ')} 5분`));
     const fuse = el('div', 'lv-spawn lv-fuse');
     fuse.append(btn('퓨즈 스킵 (진행 중인 사람 모두)', async () => { const e = await NET.sendSkipFuse(); toast(e || '퓨즈 스킵! 퓨즈 중인 사람들은 바로 획득할 수 있어요'); sfx(e ? 'bad' : 'win'); }, false, 'go wide'), el('small', '', '누른 순간 퓨즈 중인 접속자 모두 바로 획득. 다음 퓨즈는 다시 1시간 30분'));
     // 업데이트 3 그림대로: 메시지 -> 투표 -> 네모 4개(특성 럭 / 스냅 / 라이브 스폰 / 럭키블럭) -> 퓨즈에 추가 -> 코드 -> 신규 지형 / 장소 -> 퓨즈
@@ -604,8 +628,13 @@ const BUILD = {
         out.push(...ev);
     } else if (adminTab === 'snap') out.push(snap);
     else if (adminTab === 'spawn') out.push(spawn);
+    else if (adminTab === 'tb') out.push(...tbAdminRows());
     else out.push(...blockSpawnRows());
-    out.push(...fuseAddRows(), ...codeAdminRows(), ...zoneRows(), ...villageRows(), el('h3', '', '퓨즈'), fuse, ...trioAdminRows());
+    // 아래쪽: 퓨즈에 추가, 코드, 지형 · 장소 카드, 퓨즈 카드
+    const place = el('div', 'lv-card'), fz = el('div', 'lv-card');
+    place.append(...zoneRows(), ...villageRows());
+    fz.append(fuse, ...trioAdminRows());
+    out.push(...fuseAddRows(), ...codeAdminRows(), el('h3', '', '지형 · 장소'), place, el('h3', '', '퓨즈'), fz);
     return out;
   },
   spawnpick() {
@@ -728,6 +757,21 @@ const BUILD = {
     }
     for (const b of g.querySelectorAll('.sell')) b.title = b.ariaLabel = `${b.textContent} 코인에 팔기`;
     return [h1, slots, h2, bar, g];
+  },
+  // 트리버스터 도끼 상점: 도끼 하나를 단계별로 강화. n단계면 n번째 숲까지 흔들 수 있음
+  axe() {
+    const lv = S.axeLv, c = axeCost(), head = el('div', 'axe-head'), ic = el('img');
+    ic.src = iconURL('treebuster'); ic.alt = '';
+    head.append(ic, el('b', '', lv ? `${AXE_NAMES[lv - 1]} (${lv}단계)` : '도끼 없음'), el('small', 'muted', lv >= AXE_COSTS.length ? '모든 숲의 나무를 흔들 수 있어요!' : `다음: ${AXE_NAMES[lv]} → ${ZONES[TB_FORESTS[lv]].name} 나무`));
+    const out = [head, c === null ? el('p', 'ok center', '최고 단계예요') : btn(`${AXE_NAMES[lv]}로 강화 · ${fmt(c)}`, () => { const e = buyAxe(); toast(e || `${AXE_NAMES[S.axeLv - 1]}! 이제 ${ZONES[TB_FORESTS[S.axeLv - 1]].name} 나무를 흔들 수 있어요`); if (e) sfx('bad'); panelSig = ''; refreshPanel(); }, S.coins < c, 'go wide')];
+    out.push(el('p', 'muted', '나무 옆에서 들기(E)를 누르고 가만히 있으면 흔들려요. 떨어진 캐릭터는 들고 나무 포탈로 기지에 가져가세요. 흔든 나무는 20초 쉬어요.'));
+    for (const k of TB_FORESTS) {
+      const A = TB_AREAS[k], ok = lv >= A.lv, r = el('div', 'axe-row' + (ok ? ' ok' : '')), g = el('div', 'axe-drops');
+      for (const [id, w] of A.drops) { const d = ITEM_BY_ID[id], t = el('div', 'lb-drop' + (d.rarity === 'secret' ? ' sec' : '')); t.style.setProperty('--r', RARITY[d.rarity].color); t.title = `${d.name} · ${RARITY[d.rarity].name} · 초당 ${fmt(d.income)}`; t.append(pic({ id }, 'main'), el('em', '', pct(w))); g.append(t); }
+      const h = el('b', '', `${A.tree} · ${AXE_NAMES[A.lv - 1]} 필요`); h.append(el('span', ok ? 'ok' : 'no', ok ? ' 흔들 수 있음' : ' 잠김'));
+      r.append(h, g); out.push(r);
+    }
+    return out;
   },
   speed() {
     const now = BALANCE.baseSpeed + S.speedLv, big = el('div', 'big'), packs = el('div', 'packs'), next = ZONES.find(z => z.owner.req > now);
@@ -928,7 +972,7 @@ function refreshPoll() {
   const p = LIVE.poll, box = $('poll');
   if (!box) return;
   if (p && p.id !== pollSeen) { pollSeen = p.id; pollUntil = Date.now() + POLL_SHOW_MS; }
-  const show = !!p && Date.now() < pollUntil, left = show ? Math.ceil((pollUntil - Date.now()) / 1000) : 0, mine = NET.myVote();
+  const show = !!p && Date.now() < pollUntil && forHere(p), left = show ? Math.ceil((pollUntil - Date.now()) / 1000) : 0, mine = NET.myVote();
   const key = show ? [p.id, p.topic, pollCount('w'), pollCount('l'), mine, !!NET.user, left].join('|') : '';
   if (key === pollKey) return;
   pollKey = key; box.hidden = !show;
@@ -946,7 +990,7 @@ function refreshHud() {
   refreshPoll();
   setText('h-income', `초당 ${fmt(totalIncome())}`);
   refreshAcct(); setText('h-speed', String(Math.floor(speedStat())));
-  setText('grab-t', R.player.block ? '까기' : R.player.carry ? '놓기' : !R.nearest && R.nearBuild ? { speed: '상점', fuse: '퓨즈' }[R.nearBuild] : '들기');
+  setText('grab-t', R.player.block ? '까기' : R.player.carry ? '놓기' : !R.nearest && typeof nearTree === 'function' && nearTree() ? (R.tbShake ? '흔드는 중' : '흔들기') : !R.nearest && R.nearBuild ? { speed: '상점', fuse: '퓨즈', axe: '도끼' }[R.nearBuild] : '들기');
   $('holdtip').hidden = !R.player.block;
   setText('inv-n', String(S.inv.length)); $('inv-n').hidden = !S.inv.length;
   const list = COMMANDS.filter(c => on(c.id)), key = list.map(c => c.id + Math.ceil(R.effects[c.id])).join();

@@ -50,6 +50,31 @@ const isVil = z => VIL_IDS.includes(z);
 for (const k of VIL_IDS) ZONES[k] = VAREAS[k].zone;
 const VILLAGE_TOP = WORLD.h + 400;
 const VILLAGE_BOTTOM = VILLAGE_TOP + WORLD.zoneH * 3;
+// 트리버스터 콜라보: 산타 마을 아래 별도 영역. 기지의 나무 포탈로만 감. 관리자가 열고 닫음 (live/events/treebuster)
+// 세로 일자: 맨 아래 트리버스터 마을(도끼 상점, 기지로 포탈) -> 위로 일반 -> 불꽃 -> 썩은 -> 전기 -> 얼음. 주인 없음, 나무를 흔들면 캐릭터가 떨어짐
+const TB_OWNER = { name: '없음', ai: 'walk', req: 0, calm: true };
+const TB_HUB = -10;
+const TB_AREAS = {
+  [-10]: { row: 5, zone: { name: '트리버스터 마을', terrain: 'tb_hub', color: '#6fbf5a', owner: TB_OWNER } },
+  [-11]: { row: 4, lv: 1, zone: { name: '일반 숲', terrain: 'tb_normal', color: '#4fae4a', owner: TB_OWNER }, tree: '일반 나무', drops: [['gridtree', 40], ['acorn', 30], ['owl', 18], ['fox', 10], ['spirit', 2]] },
+  [-12]: { row: 3, lv: 2, zone: { name: '불꽃 숲', terrain: 'tb_fire', color: '#7a2a1c', owner: TB_OWNER }, tree: '불꽃 나무', drops: [['popcorn', 40], ['firefolder', 30], ['toaster', 18], ['cablesnake', 10], ['bsdevil', 2]] },
+  [-13]: { row: 2, lv: 3, zone: { name: '썩은 숲', terrain: 'tb_rotten', color: '#4a3a52', owner: TB_OWNER }, tree: '썩은 나무', drops: [['crackeye', 40], ['nullstar', 30], ['holedonut', 18], ['loopwhale', 10], ['jelly', 2]] },
+  [-14]: { row: 1, lv: 4, zone: { name: '전기 숲', terrain: 'tb_electric', color: '#24305a', owner: TB_OWNER }, tree: '전기 나무', drops: [['battery', 40], ['router', 30], ['cpu', 18], ['rootkey', 10], ['exadmin', 2]] },
+  [-15]: { row: 0, lv: 5, zone: { name: '얼음 숲', terrain: 'tb_ice', color: '#bfe6f5', owner: TB_OWNER }, tree: '얼음 나무', drops: [['icecursor', 40], ['dupduck', 30], ['mammoth', 18], ['mirrorpeng', 10], ['yeti', 2]] },
+};
+const TB_IDS = [-10, -11, -12, -13, -14, -15];
+const TB_FORESTS = [-11, -12, -13, -14, -15];
+const isTB = z => TB_IDS.includes(z);
+for (const k of TB_IDS) ZONES[k] = TB_AREAS[k].zone;
+const TB_TOP = VILLAGE_BOTTOM + 800;
+const TB_BOTTOM = TB_TOP + WORLD.zoneH * 6;
+// 나무 자리 (지형 왼쪽 위 기준): 지형마다 3그루
+const TB_TREE_POS = [[130, 250], [470, 250], [300, 470]];
+const TB_COOLDOWN = 20;                // 흔든 나무가 쉬는 시간(초)
+// 도끼: 하나를 강화. n단계면 n번째 숲(일반=1 ... 얼음=5)까지 흔들 수 있고, 위 단계일수록 빨리 흔듦
+const AXE_COSTS = [100000, 2000000, 20000000, 200000000, 2000000000];
+const AXE_NAMES = ['나무 도끼', '불꽃 도끼', '썩은 도끼', '전기 도끼', '얼음 도끼'];
+const shakeTime = (axeLv, treeLv) => Math.max(1.2, 3 - (axeLv - treeLv) * 0.45);
 try {
   const z9 = localStorage.getItem(ZONE_KEY2);
   if (localStorage.getItem(ZONE_KEY) || z9) ZONES.push(NEW_ZONE);
@@ -290,8 +315,9 @@ const EVENTS = {
 };
 // 타이탄 포지 스냅을 하면 켜지는 이벤트
 const SNAP_EVENTS = ['fuseluck', 'fire', 'ufo', 'luck2'];
-// 스냅2(포위 스냅)를 하면 켜지는 이벤트
-const SNAP2_EVENTS = [...SNAP_EVENTS, 'storm', 'rainbow'];
+// 스냅2(포위 스냅) / 스냅3(트리버스터 스냅)에 특성 이벤트를 나눠 둠
+const SNAP2_EVENTS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm'];
+const SNAP3_EVENTS = ['luck2', 'rainbow', 'blizzard', 'blackhole', 'triobeam'];
 const LUCK2_RARITIES = ['rare', 'epic', 'secret'];
 // 이벤트 예약. 적어 둔 시각(한국 시간 +09:00)에 저절로 켜지고 minutes분 뒤에 꺼짐. 같은 시각에 여러 개도 가능
 // 예: { id: 'fire', start: '2026-12-01T20:00+09:00', minutes: 30 },
