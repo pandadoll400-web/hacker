@@ -54,6 +54,8 @@ const rollTrait = (it, id) => Math.random() * 100 < TRAITS[id].chance && addTrai
 // 들고 있거나 떨어지는 중인 것은 제외
 const reachable = i => R.items.filter(o => o !== R.player.carry && o.fall <= 0 && zoneAt(o.y, o.x) === i);
 // 지나다니며 특성을 붙이는 이벤트: 이벤트 id -> 지나가는 것
+// 지나가는 이벤트가 생기는 지형: 일반 지형 + (트리버스터 안이면) 숲 5칸
+const passZones = () => [...ZONES.keys(), ...(typeof inTB === 'function' && inTB() ? TB_FORESTS : [])];
 const PASS_IDS = ['fire', 'ufo', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'santa', 'snowball'];
 const pickTargets = (i, trait, n) => reachable(i).filter(o => !traitsOf(o).includes(trait)).sort(() => Math.random() - 0.5).slice(0, n);
 function newPass(id, i) {
@@ -82,13 +84,13 @@ function updateEvents(dt) {
   updateMessages();
   for (const id of PASS_IDS) {
     if (!R.live[id]) { R.passTimers[id] = null; continue; }
-    const here = zoneAt(R.player.y, R.player.x);
-    const list = R.passTimers[id] || (R.passTimers[id] = ZONES.map((_, i) => (i === here ? 0.6 : 1 + Math.random() * 6)));
-    list.forEach((v, i) => {
-      if ((list[i] = v - dt) > 0) return;
+    const here = zoneAt(R.player.y, R.player.x), list = R.passTimers[id] || (R.passTimers[id] = {});
+    for (const i of passZones()) {
+      if (list[i] === undefined) list[i] = i === here ? 0.6 : 1 + Math.random() * 6;   // 처음 보는 지형: 지금 있는 곳은 바로
+      if ((list[i] -= dt) > 0) continue;
       list[i] = BALANCE.passEvery * (0.8 + Math.random() * 0.4);
       if (!R.passes.some(q => q.id === id && q.zone === i)) R.passes.push(newPass(id, i));
-    });
+    }
   }
   for (const q of R.passes) PASS_STEP[q.id](q, dt);
   R.passes = R.passes.filter(q => !q.done);

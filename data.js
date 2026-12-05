@@ -82,6 +82,7 @@ const shakeTime = (axeLv, treeLv) => shakeBase(axeLv, treeLv) * (typeof eventOn 
 const TB_TRAIT_EVENTS = { fire: 'fire', ufo: 'alien', storm: 'bolt', rainbow: 'rainbow', blizzard: 'frost', blackhole: 'hole', triobeam: 'trio' };
 // 비밀!(마법사 스냅)이 끝나면 켜지는 것
 const WIZ_EVENTS = ['tbspeed', 'luck2'];
+const TB_ONLY_EVENTS = ['tbspeed', 'concert'];
 try {
   const z9 = localStorage.getItem(ZONE_KEY2);
   if (localStorage.getItem(ZONE_KEY) || z9) ZONES.push(NEW_ZONE);
@@ -321,6 +322,9 @@ const EVENTS = {
   santa:    { name: '산타 썰매',     short: '산타' },    // 산타 썰매가 지형 위를 날며 크리스마스 특성 + 선물 럭키블럭
   snowball: { name: '눈싸움',        short: '눈싸움' },  // 눈덩이가 지형을 가로질러 날아감 -> 눈싸움 특성
   traitluck:{ name: '특성 확률 UP',  short: '특성럭' },  // 트레이트 머신에서 좋은 특성이 더 잘 나옴
+  // 트리버스터 전용 (관리자 트리버스터 탭): 오른쪽 아래 HUD에는 트리버스터 안에서만 보임
+  tbspeed:  { name: '나무 캐기 40% 단축', short: '나무 캐기 40% 단축' },
+  concert:  { name: '콘서트',        short: '콘서트' },
 };
 // 타이탄 포지 스냅을 하면 켜지는 이벤트
 const SNAP_EVENTS = ['fuseluck', 'fire', 'ufo', 'luck2'];

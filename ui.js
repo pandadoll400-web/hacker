@@ -277,7 +277,7 @@ function bestPenUI() {
 }
 // ---------- 관리자 이벤트 탭 ----------
 let liveSent = '';
-const LIVE_NAMES = { traitluck: '특성 확률 UP (트레이트 머신)', fuseluck: '퓨즈 확률 UP', fire: '불 레이저 (불 특성)', ufo: 'UFO 습격 (외계인 특성)', luck2: '서버 행운 2배', storm: '번개 폭풍 (번개 특성 x3)', rainbow: '무지개 유성 (무지개 특성 x4)', blizzard: '눈보라 (얼음 특성 x4)', blackhole: '블랙홀 (블랙홀 특성 x4)', triobeam: '트리오 빔 (트리오 특성 x3)', luck4: '서버 행운 4배 (크리스마스)', santa: '산타 썰매 (크리스마스 특성 x3 + 선물)', snowball: '눈싸움 (눈싸움 특성 x2)' };
+const LIVE_NAMES = { tbspeed: '나무 캐기 40% 단축 (트리버스터)', concert: '콘서트 (트리버스터)', traitluck: '특성 확률 UP (트레이트 머신)', fuseluck: '퓨즈 확률 UP', fire: '불 레이저 (불 특성)', ufo: 'UFO 습격 (외계인 특성)', luck2: '서버 행운 2배', storm: '번개 폭풍 (번개 특성 x3)', rainbow: '무지개 유성 (무지개 특성 x4)', blizzard: '눈보라 (얼음 특성 x4)', blackhole: '블랙홀 (블랙홀 특성 x4)', triobeam: '트리오 빔 (트리오 특성 x3)', luck4: '서버 행운 4배 (크리스마스)', santa: '산타 썰매 (크리스마스 특성 x3 + 선물)', snowball: '눈싸움 (눈싸움 특성 x2)' };
 // 신규 지형 [생성!]: 한 번 누르면 확인, 한 번 더 누르면 영구 생성
 let zoneArm = false;
 function zoneRows() {
@@ -307,6 +307,8 @@ let adminWhere = 'main';   // 관리자 패널 맨 위에서 고른 장소: main
 const ADMIN_TABS = [['events', '특성 럭', 'luck2'], ['snap', '스냅', 'smith'], ['spawn', '라이브 스폰', 'block'], ['blocks', '럭키블럭', 'santablock'], ['tb', '트리버스터 콜라보!', 'treebuster']];
 // 트리버스터 콜라보 탭 아이콘 / 스냅3 나무꾼
 Object.assign(ICON_ART, {
+  tbspeed: p => { glow(p.c, 0, 0, 30, '#9cff7a', 0.5); p.move(-6, 4, () => axeIconArt(p, 1), -0.5, 0.9); p.poly([10, -26, 0, -2, 8, -2, 2, 24, 22, -6, 13, -6, 20, -26], '#ffe14a', 2.2); p.text('40%', 0, 26, 11, '#eaffd8'); },
+  concert: p => { glow(p.c, 0, 0, 30, '#ffd23f', 0.5); p.move(0, 26, () => concertStageArt(p, 0), 0, 0.22); p.text('♪', -14, -10, 20, '#ff9ad0'); p.text('♫', 14, -16, 18, '#7ad8ff'); },
   t_santa: p => { glow(p.c, 0, 0, 30, '#ff4a5a', 0.5); p.path(q => { q.moveTo(-20, 8); q.quadraticCurveTo(-14, -20, 8, -26); q.quadraticCurveTo(24, -26, 26, -6); q.quadraticCurveTo(18, -14, 12, -10); q.quadraticCurveTo(14, -2, 18, 8); q.closePath(); }, '#e8283a', 2.4, [-20, -26, 46, 34]); p.rect(-24, 4, 48, 12, '#ffffff', 6, 2.4); p.circ(27, -4, 6, '#ffffff', 2.2); p.eyes(-2, -6, 6, 2.2); },
   traitluck: p => { glow(p.c, 0, 0, 32, '#ff7ad9', 0.45); p.move(-6, 26, () => traitMachineArt(p), 0, 0.2); p.move(14, 8, () => cloverArt(p, '#3fd46a'), 0.2, 0.55); p.text('UP', 14, 26, 11, '#fff6c0'); },
   treebuster: p => { p.move(0, 30, () => tbTreeArt(p, 1, 0, 0), 0, 0.3); p.move(14, 18, () => axeIconArt(p, 5), 0.4, 0.55); },
@@ -662,7 +664,7 @@ const BUILD = {
     out.push(tabs);
     if (adminTab === 'events') {
       const ev = [el('p', 'muted', '시간을 누르면 모든 플레이어에게 바로 켜져요.')];
-      for (const id of LIVE_IDS.filter(k => EVENTS[k])) {
+      for (const id of LIVE_IDS.filter(k => EVENTS[k] && !TB_ONLY_EVENTS.includes(k))) {
         const on = LIVE.events[id] > NET.now(), d = el('div', 'lv-ev' + (on ? ' on' : '')), ic = el('img'), info = el('div', '', LIVE_NAMES[id]), st = el('small', '', '');
         ic.src = iconURL(id); ic.alt = ''; st.id = 'lv-' + id; info.append(st);
         const times = el('div', 'lv-times');
@@ -1058,7 +1060,7 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) joy.add
 let shownCoins = S.coins, effectKey = '', eventKey = '';
 // 오른쪽 아래: 켜진 이벤트 아이콘과 남은 시간
 function refreshEvents() {
-  const live = Object.keys(EVENTS).filter(eventOn), key = live.join();
+  const tbIn = typeof inTB === 'function' && inTB(), live = Object.keys(EVENTS).filter(id => eventOn(id) && (tbIn || !TB_ONLY_EVENTS.includes(id))), key = live.join();
   if (key !== eventKey) {
     eventKey = key;
     $('events').replaceChildren(...live.map(id => { const d = el('div', 'ev'), i = el('img'), s = el('span'); i.src = iconURL(id); i.alt = d.title = EVENTS[id].name; s.id = 'ev-' + id; d.append(i, s); return d; }));
@@ -1085,23 +1087,6 @@ function updateSong() {
   }
   return true;
 }
-// 트리버스터 전용 HUD: 트리버스터 안에서만, 켜진 트리버스터 효과와 남은 시간
-let tbHudKey = '';
-function refreshTBHud() {
-  const box = $('tbhud');
-  if (!box) return;
-  const inside = typeof inTB === 'function' && inTB(), now = Date.now(), chips = [];
-  if (inside) {
-    if (eventOn('tbspeed')) chips.push(['axe', `캐기 40% 빨라짐 ${clockText(eventLeft('tbspeed'))}`]);
-    if (eventOn('concert')) chips.push(['concert', `콘서트 ${clockText(eventLeft('concert'))} · 캐기 빨라짐`]);
-    if (S.wizEnd > now) chips.push(['magic', `비밀! 2배럭 ${clockText(S.wizEnd - now)}`]);
-    if (S.tbSnapEnd > now && S.tbSnapEvents.length) chips.push(['snap', `스냅 특성 ${S.tbSnapEvents.map(id => TRAITS[TB_TRAIT_EVENTS[id]].name).join(' · ')} ${clockText(S.tbSnapEnd - now)}`]);
-  }
-  const key = chips.map(c => c.join(':')).join('|');
-  if (key === tbHudKey) return;
-  tbHudKey = key; box.hidden = !chips.length;
-  box.replaceChildren(...chips.map(([k, text]) => { const d = el('div', 'tbh ' + k); d.append(el('i', '', { axe: '🪓', concert: '🎵', magic: '✨', snap: '🔨' }[k]), el('span', '', text)); return d; }));
-}
 // 투표창: 새 투표가 오면 화면에 15초 동안 W / L 버튼
 const POLL_SHOW_MS = 15000;
 let pollKey = '', pollSeen = '', pollUntil = 0;
@@ -1124,7 +1109,7 @@ function refreshPoll() {
   box.replaceChildren(head, el('p', 'pl-q', p.topic), bs, el('small', '', NET.user ? (mine ? '다시 누르면 바꿀 수 있어요' : 'W 또는 L을 눌러 투표하세요') : '로그인하면 투표할 수 있어요'));
 }
 function refreshHud() {
-  refreshPoll(); refreshTBHud(); updateSong();
+  refreshPoll(); updateSong();
   if ($('tm-time') && S.trait) { setText('tm-time', fuseTime(traitLeft())); $('tm-fill').style.width = `${(1 - traitLeft() / TRAIT_MS) * 100}%`; }   // 트레이트 남은 시간: 글자와 막대만
   setText('h-income', `초당 ${fmt(totalIncome())}`);
   refreshAcct(); setText('h-speed', String(Math.floor(speedStat())));
