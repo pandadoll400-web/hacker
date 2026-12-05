@@ -125,7 +125,7 @@ function openPanel(name) {
 function openBuilding(name) { if (panel !== name) openPanel(name); }
 // 내용이 달라질 때만 패널을 다시 그림
 function signature() {
-  if (panel === 'trait') return JSON.stringify([traitOpen(), LIVE.traitAdd, S.inv, traitPick, traitSel, S.trait && S.trait.end, Math.ceil(traitLeft() / 1000), eventOn('traitluck'), LIVE.traitAdd]);
+  if (panel === 'trait') return JSON.stringify([traitOpen(), LIVE.traitAdd, S.inv, traitPick, traitSel, S.trait && S.trait.end, traitLeft() <= 0, eventOn('traitluck'), LIVE.traitAdd]);
   if (panel === 'traitpick') return JSON.stringify([NET.admin, LIVE.traitAdd]);
   if (panel === 'axe') return JSON.stringify([S.axeLv, axeCost() !== null && S.coins >= axeCost()]);
   if (panel === 'speed') return [S.speedLv, on('speed'), ...[1, 5, 10].map(n => { const c = speedPackCost(n); return c !== null && S.coins >= c; })].join();
@@ -137,7 +137,7 @@ function signature() {
   if (panel === 'dex') return JSON.stringify([S.dex, on('luck')]);
   if (panel === 'code') return JSON.stringify(codeMsg);
   if (panel === 'set') return JSON.stringify([S.sound, NET.state, NET.user, NET.synced, NET.kicked, NET.admin, NET.hasAdmin]);
-  if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, !!R.snap, zoneOpened(), zone9Opened(), zoneArm, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()]), adminTab, LIVE.poll && [LIVE.poll.id, pollCount('w'), pollCount('l')], LIVE.fuseAdd, (LIVE.raw && LIVE.raw.codes) || {}, tbOpen(), adminWhere, Math.ceil(((LIVE.events.tbspeed || 0) - NET.now()) / 1000), LIVE.events.concert > NET.now()]);
+  if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, !!R.snap, zoneOpened(), zone9Opened(), zoneArm, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()]), adminTab, LIVE.poll && [LIVE.poll.id, pollCount('w'), pollCount('l')], LIVE.fuseAdd, (LIVE.raw && LIVE.raw.codes) || {}, tbOpen(), adminWhere, eventOn('tbspeed'), eventOn('concert')]);
   if (panel === 'login') return JSON.stringify([NET.state, NET.busy, NET.user, loginMsg]);
   if (panel === 'spawnpick') return String(NET.admin);
   if (panel === 'fusepick') return JSON.stringify([NET.admin, LIVE.fuseAdd]);
@@ -335,7 +335,8 @@ function tbAdminRows() {
   const sp = el('div', 'lv-card'), spOn = LIVE.events.tbspeed > NET.now(), times = el('div', 'lv-times');
   for (const [m, label] of [[10, '10분'], [30, '30분'], [60, '1시간'], [120, '2시간']]) times.append(btn(label, () => setLive('tbspeed', m, label), false, 'go'));
   if (spOn) times.append(btn('끄기', () => setLive('tbspeed', 0), false, 'on'));
-  sp.append(el('b', 'lv-sub', `나무 캐기 40% 단축 ${spOn ? '· 켜짐 ' + clockText(LIVE.events.tbspeed - NET.now()) : ''}`), times, el('small', '', '트리버스터 지형에서 나무를 40% 빨리 흔들어요. 트리버스터 안에서만 전용 HUD가 보여요'));
+  const spt = el('small', '', ''); spt.id = 'lv-tbspeed';   // 남은 시간은 refreshLiveTimes가 글자만 바꿈 (패널을 다시 그리지 않음)
+  sp.append(el('b', 'lv-sub', '나무 캐기 40% 단축'), spt, times, el('small', '', '트리버스터 지형에서 나무를 40% 빨리 흔들어요. 트리버스터 안에서만 전용 HUD가 보여요'));
   // 콘서트
   const cc = el('div', 'lv-card'), ccOn = LIVE.events.concert > NET.now();
   cc.append(el('b', 'lv-sub', '콘서트'), btn(ccOn ? '콘서트 끝내기' : '콘서트 열기! (10분)', async () => { const e = await NET.setEvent('concert', ccOn ? 0 : CONCERT_MIN); toast(e || (ccOn ? '콘서트를 끝냈어요' : '콘서트 시작! 트리버스터 일반 숲에 무대가 열렸어요')); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel(); }, false, ccOn ? 'on wide' : 'go wide concert-btn'), el('small', '', '트리버스터 일반 숲에 무대가 생기고 농부와 대장장이가 노래에 맞춰 춤춰요. 콘서트 중에는 캐기가 25% 빨라져요'));
@@ -444,9 +445,11 @@ async function sendSnapUI(kind) { const e = await NET.sendSnap(kind); toast(e ||
 async function setLive(id, minutes, label) {
   const err = await NET.setEvent(id, minutes);
   if (err) { toast(err); sfx('bad'); return; }
-  toast(!id ? '이벤트를 전부 껐어요' : minutes ? `${EVENTS[id].name} ${label} 켰어요` : `${EVENTS[id].name} 껐어요`); sfx('click');
+  const nm = id && ((EVENTS[id] && EVENTS[id].name) || TB_EVENT_NAMES[id] || LIVE_NAMES[id] || id);
+  toast(!id ? '이벤트를 전부 껐어요' : minutes ? `${nm} ${label} 켰어요` : `${nm} 껐어요`); sfx('click');
   refreshPanel();
 }
+const TB_EVENT_NAMES = { tbspeed: '나무 캐기 40% 단축', concert: '콘서트', treebuster: '트리버스터 지형' };
 function refreshLiveTimes() {
   for (const id of LIVE_IDS) {
     const n = $('lv-' + id);
@@ -701,8 +704,8 @@ const BUILD = {
       const left = traitLeft(), box = el('div', 'tm-run'), it = S.trait.left;
       box.append(card(it, [itemName(it), left > 0 ? '특성을 붙이는 중...' : '완성!']));
       if (left > 0) {
-        const bar = el('div', 'fuse-bar'), fill = el('i'); fill.style.width = `${(1 - left / TRAIT_MS) * 100}%`; bar.append(fill);
-        return [box, el('b', 'fuse-time', fuseTime(left)), bar, el('p', 'muted center', '게임을 꺼도 시간이 흘러요. 끝나면 여기서 받을 수 있어요.')];
+        const bar = el('div', 'fuse-bar'), fill = el('i'), tm = el('b', 'fuse-time', fuseTime(left)); fill.id = 'tm-fill'; tm.id = 'tm-time'; fill.style.width = `${(1 - left / TRAIT_MS) * 100}%`; bar.append(fill);
+        return [box, tm, bar, el('p', 'muted center', '게임을 꺼도 시간이 흘러요. 끝나면 여기서 받을 수 있어요.')];
       }
       return [box, btn('받기', () => { const got = collectTrait(); if (got) { toast(`${TRAITS[got.trait].name} 특성(x${TRAITS[got.trait].mul})이 붙었어요! 인벤토리로 들어왔어요`); openPanel('trait'); } else refreshPanel(); }, false, 'go wide')];
     }
@@ -1122,6 +1125,7 @@ function refreshPoll() {
 }
 function refreshHud() {
   refreshPoll(); refreshTBHud(); updateSong();
+  if ($('tm-time') && S.trait) { setText('tm-time', fuseTime(traitLeft())); $('tm-fill').style.width = `${(1 - traitLeft() / TRAIT_MS) * 100}%`; }   // 트레이트 남은 시간: 글자와 막대만
   setText('h-income', `초당 ${fmt(totalIncome())}`);
   refreshAcct(); setText('h-speed', String(Math.floor(speedStat())));
   setText('grab-t', R.player.block ? '까기' : R.player.carry ? '놓기' : !R.nearest && typeof nearTree === 'function' && nearTree() ? (R.tbShake ? '흔드는 중' : '흔들기') : !R.nearest && R.nearBuild ? { speed: '상점', fuse: '퓨즈', axe: '도끼', trait: '트레이트' }[R.nearBuild] : '들기');
