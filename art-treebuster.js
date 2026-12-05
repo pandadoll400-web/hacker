@@ -107,3 +107,43 @@ function blueAxeArt(p) {
   p.line([12, -62, 30, -60], '#cfe6ff', 2.2);
   p.gloss(20, -58, 5, 2);
 }
+// 콘서트 무대 (바닥 가운데 0,0): 나무 단상 + 스피커 2개 + 조명 틀 + 음표 간판
+function concertStageArt(p, t = 0) {
+  p.rect(-96, -22, 192, 26, '#8a5a30', 6, 3);
+  for (let x = -88; x < 92; x += 24) p.line([x, -20, x, 2], '#6a4220', 1.6);
+  p.rect(-96, -30, 192, 10, '#c98a4c', 4, 2.4);
+  for (const s of [-1, 1]) { p.rect(s * 108 - 16, -70, 32, 64, '#2a2440', 6, 2.6); p.circ(s * 108, -54, 9, '#4a4470', 2); p.circ(s * 108, -26, 12, '#4a4470', 2); p.circ(s * 108, -26, 5, '#1a1630', 0); }
+  p.rect(-84, -132, 6, 104, '#4a4470', 2, 2); p.rect(78, -132, 6, 104, '#4a4470', 2, 2); p.rect(-84, -138, 168, 10, '#4a4470', 3, 2.2);
+  for (let k = 0; k < 4; k++) p.circ(-66 + k * 44, -124, 6, ['#ff5a6a', '#ffe14a', '#7ad8ff', '#9cff7a'][k], 1.8);
+  p.rect(-50, -168, 100, 26, '#ffd23f', 8, 2.6);
+  p.text('♪ CONCERT ♪', 0, -154.5, 13, '#3a1c08', '"Arial Black", Arial, sans-serif');
+}
+// 농부 (발이 0,0): 밀짚모자, 멜빵바지, 쇠스랑
+function farmerArt(p, beat = 0) {
+  const s = Math.sin(beat * Math.PI * 2);
+  for (const k of [-1, 1]) { const lift = Math.max(0, s * k) * 8; p.rect(k * 9 - 6, -30 - lift, 12, 26, '#3a5ab8', 4, 2.2); p.oval(k * 9, -4 - lift, 9, 5, '#5a3418', 2); }
+  p.path(c => c.roundRect(-20, -68, 40, 42, 12), '#e8f0ff', 2.6, [-20, -68, 40, 42]);
+  p.path(c => c.roundRect(-16, -58, 32, 34, 8), '#3a5ab8', 2.2, [-16, -58, 32, 34]);
+  p.line([-12, -58, -8, -68], '#3a5ab8', 4); p.line([12, -58, 8, -68], '#3a5ab8', 4);
+  p.tube([-18, -62, -30, -78 - s * 8], '#f5c8a0', 8); p.circ(-30, -80 - s * 8, 5, '#f5c8a0', 2);
+  p.tube([18, -62, 30, -48 + s * 6], '#f5c8a0', 8);
+  p.move(32, -46 + s * 6, () => { p.rect(-2.5, -60, 5, 76, '#a8703a', 2, 2); for (const x of [-9, 0, 9]) p.rect(x - 1.5, -78, 3, 18, '#b8bccc', 1, 1.4); p.rect(-11, -62, 22, 4, '#b8bccc', 1, 1.4); }, 0.2);
+  p.circ(0, -86, 18, '#f5c8a0', 2.6);
+  p.circ(-6, -86, 2.4, INK, 0); p.circ(6, -86, 2.4, INK, 0); p.smile(0, -79, 3.4); p.blush(0, -80, 10, 1.8);
+  p.oval(0, -100, 32, 8, '#f0c860', 2.4);
+  p.path(c => { c.moveTo(-16, -100); c.quadraticCurveTo(-14, -118, 0, -118); c.quadraticCurveTo(14, -118, 16, -100); c.closePath(); }, '#f0c860', 2.4, [-16, -118, 32, 18]);
+  p.rect(-16, -106, 32, 5, '#c84a3a', 1, 0);
+}
+// 마법사 (발 근처가 0,0): 보라 로브, 별 모자, 흰 수염, 별 지팡이
+function wizardArt(p, t = 0) {
+  p.path(c => { c.moveTo(-30, 0); c.quadraticCurveTo(-24, -50, -18, -70); c.lineTo(18, -70); c.quadraticCurveTo(24, -50, 30, 0); c.closePath(); }, '#6a3ad0', 2.8, [-30, -70, 60, 70]);
+  for (const [x, y] of [[-12, -30], [10, -18], [4, -50]]) star(p.c, x, y, 4, '#ffe14a');
+  p.circ(0, -84, 17, '#f5c8a0', 2.6);
+  p.path(c => { c.moveTo(-14, -80); c.quadraticCurveTo(0, -40, 14, -80); c.closePath(); }, '#ffffff', 2.2, [-14, -80, 28, 40]);
+  p.circ(-6, -88, 2.4, INK, 0); p.circ(6, -88, 2.4, INK, 0);
+  p.oval(0, -98, 30, 7, '#4a2aa0', 2.4);
+  p.path(c => { c.moveTo(-18, -98); c.quadraticCurveTo(-6, -120, 4, -150); c.quadraticCurveTo(10, -122, 18, -98); c.closePath(); }, '#5a32c0', 2.6, [-18, -150, 36, 52]);
+  star(p.c, 4, -124, 6, '#ffe14a');
+  p.tube([22, -60, 30, -40], '#6a3ad0', 10);
+  p.move(30, -36, () => { p.rect(-2.5, -76, 5, 80, '#8a5a30', 2, 2); glow(p.c, 0, -80, 18, '#ffe14a', 0.7); star(p.c, 0, -80, 10, '#ffe14a'); }, 0);
+}

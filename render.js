@@ -33,8 +33,8 @@ function render(dt = 0.016) {
   const p = R.player, t = R.time;
   ctx.imageSmoothingQuality = 'high';
   const vil = !R.snap && inVillage();
-  const tb = !R.snap && inTB();
-  const target = tb ? clamp(p.y - view.h * 0.54, TB_TOP - 60, Math.max(TB_TOP - 60, TB_BOTTOM + 60 - view.h)) : vil ? clamp(p.y - view.h * 0.54, VILLAGE_TOP - 60, Math.max(VILLAGE_TOP - 60, VILLAGE_BOTTOM + 60 - view.h)) : clamp((R.snap ? (R.snap.kind >= 2 ? R.snap.y : R.snap.y - 60) : p.y) - view.h * (!R.snap && p.y >= WORLD.baseTop ? 0.44 : 0.54), worldTop() - 80, Math.max(worldTop() - 80, WORLD.h + BASE_PAD - view.h));
+  const tb = inTB();   // 트리버스터 안이면 스냅 중에도 트리버스터 범위 안에서 스냅을 따라감
+  const target = tb ? clamp((R.snap ? R.snap.y - 40 : p.y) - view.h * 0.54, TB_TOP - 60, Math.max(TB_TOP - 60, TB_BOTTOM + 60 - view.h)) : vil ? clamp(p.y - view.h * 0.54, VILLAGE_TOP - 60, Math.max(VILLAGE_TOP - 60, VILLAGE_BOTTOM + 60 - view.h)) : clamp((R.snap ? (R.snap.kind >= 2 ? R.snap.y : R.snap.y - 60) : p.y) - view.h * (!R.snap && p.y >= WORLD.baseTop ? 0.44 : 0.54), worldTop() - 80, Math.max(worldTop() - 80, WORLD.h + BASE_PAD - view.h));
   R.camY = R.camY === null || Math.abs(target - R.camY) > 900 ? target : R.camY + (target - R.camY) * (1 - Math.exp(-dt * 9));
   // 산타 마을에서만 카메라가 좌우로도 따라감 (마을 밖은 항상 0)
   const targetX = vil ? clamp(p.x - view.w / 2, -WORLD.w, WORLD.w * 2 - view.w) : 0;
@@ -75,6 +75,7 @@ function render(dt = 0.016) {
   if (vis(TB_PORTAL.y, 200)) list.push([TB_PORTAL.y, () => drawTreePortal(ctx, TB_PORTAL.x, TB_PORTAL.y, t, '기지로')]);
   if (vis(AXE_SHOP.y, 200)) list.push([AXE_SHOP.y, () => drawAxeShop(t)]);
   for (const tr of tbTrees()) if (vis(tr.y, 220)) list.push([tr.y, () => drawTBTree(tr, t)]);
+  if (eventOn('concert') && vis(CONCERT_AT.y, 260)) list.push([CONCERT_AT.y, () => drawConcert(t)]);
   for (const o of R.owners) if (vis(o.y, 150)) list.push([o.state === 'sleep' ? o.y + 10 : o.y + 30, () => drawOwner(o, t)]);
   ZONES.forEach((z, i) => { if (z.terrain === 'trees') FEATURES[i].forEach((f, n) => { if (vis(f.y, 170)) list.push([f.y + f.r * 0.5, () => drawTree(f, n, t)]); }); });
   if (vis(SHOP.y, 180)) list.push([SHOP.y, () => drawShop(t)], [FUSE.y, () => { if (fuseVisible()) drawFuse(t); else drawHolyShadow(); }], [TRIO_AT.y, () => drawTraitShadow(t)]);
@@ -132,6 +133,21 @@ function drawTBTree(tr, t) {
   } else if (locked) label(`🔒 도끼 ${tr.lv}단계`, tr.x, tr.y + 20, 12, '#ffffff', '#3a0d2cdd');
   else if (rest) label(`쉬는 중 ${Math.ceil(rest)}초`, tr.x, tr.y + 20, 12, '#ffe9c0', '#3a240ddd');
   else if (dist(R.player, tr) < 120) label('눌러서 흔들기', tr.x, tr.y + 20, 12, '#08251f', '#9cff7a');
+}
+// 콘서트: 일반 숲 가운데 무대에서 농부와 대장장이가 박자에 맞춰 춤
+const CONCERT_AT = { x: WORLD.w / 2, y: zoneTop(-11) + 230 };
+const CONCERT_BPS = 2.1;
+function drawConcert(t) {
+  const { x, y } = CONCERT_AT, beat = calmMotion ? 0 : t * CONCERT_BPS, b = Math.abs(Math.sin(beat * Math.PI));
+  pen.move(x, y, () => concertStageArt(pen, t));
+  const lights = ['#ff5a6a', '#ffe14a', '#7ad8ff', '#9cff7a'];
+  if (!calmMotion) for (let k = 0; k < 4; k++) { const on = Math.floor(beat * 2 + k) % 2; ctx.globalAlpha = on ? 0.32 : 0.1; ctx.fillStyle = lights[k]; ctx.beginPath(); ctx.moveTo(x - 66 + k * 44, y - 118); ctx.lineTo(x - 96 + k * 50, y - 6); ctx.lineTo(x - 50 + k * 50, y - 6); ctx.closePath(); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  pen.move(x - 34, y - 26 - b * 12, () => farmerArt(pen, beat), Math.sin(beat * Math.PI) * 0.12, 0.62);
+  pen.move(x + 36, y - 26 - (1 - b) * 12, () => smithBodyArt(pen, beat * 3), -Math.sin(beat * Math.PI) * 0.12, 0.55);
+  if (!calmMotion) for (let k = 0; k < 5; k++) { const f = (t * 0.45 + k / 5) % 1; ctx.globalAlpha = 1 - f; label(k % 2 ? '♪' : '♫', x - 80 + k * 40 + Math.sin(t * 2 + k) * 10, y - 120 - f * 90, 18, lights[k % 4]); }
+  ctx.globalAlpha = 1;
+  label(`콘서트! ${clockText(eventLeft('concert'))} · 캐기 빨라짐`, x, y + 22, 12, '#3a0d2c', '#ffd23fee');
 }
 function drawAxeShop(t) {
   const hot = isHot('axe');

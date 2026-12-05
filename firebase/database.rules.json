@@ -121,14 +121,14 @@
       ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
       "events": {
         "$e": {
-          ".validate": "($e === 'fuseluck' || $e === 'fire' || $e === 'ufo' || $e === 'luck2' || $e === 'storm' || $e === 'rainbow' || $e === 'blizzard' || $e === 'blackhole' || $e === 'triobeam' || $e === 'luck4' || $e === 'santa' || $e === 'village' || $e === 'snowball' || $e === 'treebuster' || $e === 'traitluck' || $e === 'greentea' || $e === 'phoenix' || $e === 'bestbro') && newData.isNumber()"
+          ".validate": "($e === 'fuseluck' || $e === 'fire' || $e === 'ufo' || $e === 'luck2' || $e === 'storm' || $e === 'rainbow' || $e === 'blizzard' || $e === 'blackhole' || $e === 'triobeam' || $e === 'luck4' || $e === 'santa' || $e === 'village' || $e === 'snowball' || $e === 'treebuster' || $e === 'traitluck' || $e === 'tbspeed' || $e === 'concert' || $e === 'greentea' || $e === 'phoenix' || $e === 'bestbro') && newData.isNumber()"
         }
       },
       "msg": {
         ".validate": "newData.hasChildren(['id', 'text', 'at']) && newData.child('id').isString() && newData.child('text').isString() && newData.child('text').val().length <= 200 && newData.child('at').isNumber()"
       },
       "snap": {
-        ".validate": "newData.hasChildren(['id', 'at']) && newData.child('id').isString() && newData.child('at').isNumber() && (!newData.child('kind').exists() || newData.child('kind').val() === 1 || newData.child('kind').val() === 2 || newData.child('kind').val() === 3)"
+        ".validate": "newData.hasChildren(['id', 'at']) && newData.child('id').isString() && newData.child('at').isNumber() && (!newData.child('kind').exists() || newData.child('kind').val() === 1 || newData.child('kind').val() === 2 || newData.child('kind').val() === 3 || newData.child('kind').val() === 4 || newData.child('kind').val() === 5)"
       },
       "spawn": {
         ".validate": "newData.hasChildren(['id', 'item', 'at']) && newData.child('id').isString() && newData.child('item').isString() && newData.child('item').val().length <= 30 && newData.child('at').isNumber()"

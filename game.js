@@ -317,6 +317,7 @@ function updateShake(dt) {
   const tr = q.tr, id = weighted(TB_AREAS[tr.k].drops), it = spawnItem(tr.k, id, 0.6);
   const spot = { x: clamp(tr.x + (Math.random() < 0.5 ? -1 : 1) * (44 + Math.random() * 30), 40, WORLD.w - 40), y: tr.y + 50 + Math.random() * 40 };
   Object.assign(it, { x: spot.x, y: spot.y, home: spot });
+  for (const [ev, trait] of Object.entries(TB_TRAIT_EVENTS)) if (eventOn(ev)) rollTrait(it, trait);   // 트리버스터 스냅 특성
   R.tbCd[tr.key] = R.time + TB_COOLDOWN;
   R.shake = 0.25; burst(tr.x, tr.y - 80, rarOf(it).color, 26); sfx('win');
   toast(`${TB_AREAS[tr.k].tree}에서 ${iga(defOf(it).name)} 떨어졌어요! 들고 나무 포탈로 가져가세요`);

@@ -74,7 +74,14 @@ const TB_COOLDOWN = 20;                // 흔든 나무가 쉬는 시간(초)
 // 도끼: 하나를 강화. n단계면 n번째 숲(일반=1 ... 얼음=5)까지 흔들 수 있고, 위 단계일수록 빨리 흔듦
 const AXE_COSTS = [100000, 2000000, 20000000, 200000000, 2000000000];
 const AXE_NAMES = ['나무 도끼', '불꽃 도끼', '썩은 도끼', '전기 도끼', '얼음 도끼'];
-const shakeTime = (axeLv, treeLv) => Math.max(1.2, 3 - (axeLv - treeLv) * 0.45);
+// 트리버스터 전용 이벤트 (관리자 트리버스터 탭): tbspeed = 나무 캐기 40% 단축, concert = 일반 숲 콘서트(캐기 25% 더 빠름)
+const TB_SPEED_MUL = 0.6, CONCERT_MUL = 0.75, CONCERT_MIN = 10;
+const shakeBase = (axeLv, treeLv) => Math.max(1.2, 3 - (axeLv - treeLv) * 0.45);
+const shakeTime = (axeLv, treeLv) => shakeBase(axeLv, treeLv) * (typeof eventOn === 'function' && eventOn('tbspeed') ? TB_SPEED_MUL : 1) * (typeof eventOn === 'function' && eventOn('concert') ? CONCERT_MUL : 1);
+// 트리버스터 스냅(대장장이): 이 중 3개를 무작위로 켜고, 그동안 나무에서 떨어지는 캐릭터에 그 특성이 붙을 수 있음
+const TB_TRAIT_EVENTS = { fire: 'fire', ufo: 'alien', storm: 'bolt', rainbow: 'rainbow', blizzard: 'frost', blackhole: 'hole', triobeam: 'trio' };
+// 비밀!(마법사 스냅)이 끝나면 켜지는 것
+const WIZ_EVENTS = ['tbspeed', 'luck2'];
 try {
   const z9 = localStorage.getItem(ZONE_KEY2);
   if (localStorage.getItem(ZONE_KEY) || z9) ZONES.push(NEW_ZONE);

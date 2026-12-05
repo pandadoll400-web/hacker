@@ -8,6 +8,8 @@ function eventLeft(id) {
   let left = SNAP_EVENTS.includes(id) && S.snapEnd > now ? S.snapEnd - now : 0;
   if (SNAP2_EVENTS.includes(id) && S.snap2End > now) left = Math.max(left, S.snap2End - now);
   if (SNAP3_EVENTS.includes(id) && S.snap3End > now) left = Math.max(left, S.snap3End - now);
+  if (WIZ_EVENTS.includes(id) && S.wizEnd > now) left = Math.max(left, S.wizEnd - now);
+  if (S.tbSnapEvents && S.tbSnapEvents.includes(id) && S.tbSnapEnd > now) left = Math.max(left, S.tbSnapEnd - now);
   const live = typeof LIVE !== 'undefined' && LIVE.events[id];
   if (live) left = Math.max(left, live - NET.now());
   for (const e of EVENT_SCHEDULE) {
@@ -260,7 +262,25 @@ const SNAP2_T = { gather: 1.8, fall: 2.1, hit: 3.3, show: 3.5, end: 5 };
 // 스냅3(트리버스터 스냅): 0~0.7초 나무꾼이 하늘에서 플레이어 옆으로 떨어짐 / 0.7~1.6초 도끼를 높이 듦
 // 1.75초 도끼로 땅을 찍음(나무 조각, 흔들림) / 1.9~3초 TREE BUSTER SNAP / 3.3초 이벤트 5개 5분
 const SNAP3_T = { fall: 0.7, lift: 1.6, hit: 1.75, show: 1.9, end: 3.3 };
-function startSnap(kind = 1) {
+// 트리버스터 스냅(kind 5): 대장장이가 불꽃 숲에서 일반 숲으로 걸어 내려와 찍음 (스냅1 타임라인). ev: 켤 특성 이벤트 3개
+const tbSnapFrom = () => ({ x: WORLD.w / 2, y: zoneTop(-12) + WORLD.zoneH * 0.45 });
+const tbSnapTo = () => ({ x: WORLD.w / 2, y: zoneTop(-11) + WORLD.zoneH * 0.5 });
+// 비밀!(kind 4): 마법사가 일반 숲 위에 나타나 0.9~2.7초 빔을 쏨, 2.2초 MAGIC SNAP, 3.6초 끝 (40% 단축 + 2배럭 5분)
+const WIZ_T = { appear: 0.9, beam: 2.7, show: 2.2, end: 3.6 };
+const pickTBSnapEvents = () => Object.keys(TB_TRAIT_EVENTS).sort(() => Math.random() - 0.5).slice(0, 3);
+function startSnap(kind = 1, ev) {
+  if (kind === 4) {
+    const p = R.player;
+    R.snap = { kind: 4, t: 0, x: WORLD.w / 2, y: zoneTop(-11) + 300, tx: p.x, ty: p.y, shown: false, zaps: 0 };
+    R.hammer = null; sfx('abuse');
+    return;
+  }
+  if (kind === 5) {
+    const a = tbSnapFrom(), raw = Array.isArray(ev) ? ev : ev && typeof ev === 'object' ? Object.values(ev) : [], list = raw.filter(k => typeof k === 'string' && Object.hasOwn(TB_TRAIT_EVENTS, k)).slice(0, 3);   // Firebase는 배열을 객체로 줄 수 있음
+    R.snap = { kind: 5, t: 0, x: a.x, y: a.y, walk: 0, hit: false, shown: false, ev: list.length ? list : pickTBSnapEvents() };
+    R.hammer = null; sfx('abuse');
+    return;
+  }
   if (kind === 3) {
     const p = R.player, side = p.x > WORLD.w / 2 ? -1 : 1;
     R.snap = { kind: 3, t: 0, x: p.x + side * 70, y: p.y + 4, side, hit: false, shown: false };
@@ -283,7 +303,8 @@ function updateSnap(dt) {
   q.t += dt;
   if (q.kind === 2) { updateSnap2(q); return; }
   if (q.kind === 3) { updateSnap3(q); return; }
-  const a = snapFrom(), b = snapTo(), k = Math.min(1, q.t / SNAP_T.walk);
+  if (q.kind === 4) { updateWizard(q, dt); return; }
+  const tb = q.kind === 5, a = tb ? tbSnapFrom() : snapFrom(), b = tb ? tbSnapTo() : snapTo(), k = Math.min(1, q.t / SNAP_T.walk);
   q.x = a.x + (b.x - a.x) * k; q.y = a.y + (b.y - a.y) * k;
   if (k < 1) { q.walk += dt * 9; if (Math.random() < dt * 8) dust(q.x + (Math.random() - 0.5) * 30, q.y, 'none'); }
   if (!q.hit && q.t >= SNAP_T.hit) {
@@ -291,11 +312,12 @@ function updateSnap(dt) {
     burst(R.hammer.x, R.hammer.y, '#ffb84a', 30); burst(R.hammer.x, R.hammer.y, '#fff1c9', 20); burst(R.hammer.x, R.hammer.y, '#8a6a4a', 16);
     R.shake = 0.9; sfx('caught'); sfx('abuse');
   }
-  if (!q.shown && q.t >= SNAP_T.show) { q.shown = true; showSnapTitle(); }
+  if (!q.shown && q.t >= SNAP_T.show) { q.shown = true; showSnapTitle(tb ? 'FORGE TREE SNAP' : undefined); }
   if (q.t >= SNAP_T.end) {
     R.snap = null; R.effects.snap = 0;
     $('snap').hidden = true; $('snap').classList.remove('show');
     burst(q.x, q.y - 50, '#ffd23f', 26);
+    if (tb) { S.tbSnapEnd = Date.now() + BALANCE.snapMinutes * 60000; S.tbSnapEvents = q.ev; for (const id of q.ev) if (R.live[id]) feed(forgeLine(id)); writeSave(); return; }
     S.snapEnd = Date.now() + BALANCE.snapMinutes * 60000;
     // 이미 켜져 있던 것도 알림은 다시 보여 줌 (새로 켜진 것은 updateEvents가 알림)
     for (const id of SNAP_EVENTS) if (R.live[id]) feed(forgeLine(id));
@@ -318,6 +340,44 @@ function updateSnap2(q) {
     for (const id of SNAP2_EVENTS) if (R.live[id]) feed(forgeLine(id));
     writeSave();
   }
+}
+function updateWizard(q, dt) {
+  const p = R.player;
+  q.tx = p.x; q.ty = p.y;
+  if (q.t >= WIZ_T.appear && q.t < WIZ_T.beam && (q.zaps += dt * 10) >= 1) {
+    q.zaps = 0;
+    const a = Math.random() * TAU, x = clamp(q.x + Math.cos(a) * 240, 30, WORLD.w - 30), y = q.y + 40 + Math.sin(a) * 200;
+    burst(x, y, ['#ff7ad9', '#7ad8ff', '#ffe14a', '#9cff7a'][Math.floor(Math.random() * 4)], 8);
+  }
+  if (q.t >= WIZ_T.appear && !q.boom) { q.boom = true; R.shake = 0.6; sfx('abuse'); }
+  if (!q.shown && q.t >= WIZ_T.show) { q.shown = true; showSnapTitle('MAGIC SNAP'); burst(p.x, p.y - 20, '#ff7ad9', 30); R.shake = 0.8; sfx('caught'); }
+  if (q.t >= WIZ_T.end) {
+    R.snap = null; R.effects.snap = 0;
+    $('snap').hidden = true; $('snap').classList.remove('show');
+    burst(q.x, q.y - 60, '#b07aff', 30);
+    S.wizEnd = Date.now() + BALANCE.snapMinutes * 60000;
+    toast('비밀! 마법사의 빔으로 나무 캐기 40% 단축 + 2배럭 5분!');
+    writeSave();
+  }
+}
+// 마법사: 떠서 빙글, 지팡이 끝에서 무지개 빔
+function drawWizardSnap(c, p, t, q) {
+  const u = Math.min(1, q.t / WIZ_T.appear), y = q.y - 40 + Math.sin(t * 3) * 8, a = u;
+  c.globalAlpha = a;
+  glow(c, q.x, y - 60, 120, '#b07aff', 0.45);
+  shadow(c, q.x, q.y + 70, 40 * u, 0.4);
+  if (q.t >= WIZ_T.appear && q.t < WIZ_T.beam) {
+    const sx = q.x + 34, sy = y - 112, cols = ['#ff5a6a', '#ffb04a', '#ffe14a', '#7dff6a', '#7ad8ff', '#b07aff'];
+    for (let k = 0; k < 6; k++) {
+      const ang = t * 2.4 + k * TAU / 6, ex = k === 0 ? q.tx : sx + Math.cos(ang) * 340, ey = k === 0 ? q.ty - 20 : sy + 120 + Math.sin(ang) * 260;
+      c.save(); c.globalAlpha = 0.85; c.lineCap = 'round'; c.strokeStyle = cols[k]; c.lineWidth = k === 0 ? 12 : 7; c.beginPath(); c.moveTo(sx, sy); c.lineTo(ex, ey); c.stroke();
+      c.strokeStyle = '#ffffff'; c.lineWidth = k === 0 ? 4 : 2; c.stroke(); c.restore();
+      star(c, ex, ey, 7, '#ffffff');
+    }
+  }
+  p.move(q.x, y, () => wizardArt(p, t), 0, 1.15);
+  c.globalAlpha = 1;
+  label('마법사 (비밀!)', q.x, y + 34, 14, '#f0e0ff', '#3a1c6ae6');
 }
 function updateSnap3(q) {
   if (!q.hit && q.t >= SNAP3_T.hit) {
@@ -401,7 +461,7 @@ function drawSnap2(c, p, t, q) {
 // 바닥 충격파 + 대장장이 + 망치
 function drawSnap(c, p, t) {
   const h = R.hammer, q = R.snap, hitT = q && q.kind === 2 ? SNAP2_T.hit : SNAP_T.hit, big = q && q.kind === 2 ? 1.6 : 1;
-  if (h && (q || S.snapEnd > Date.now() || S.snap2End > Date.now())) {
+  if (h && (q || S.snapEnd > Date.now() || S.snap2End > Date.now() || S.tbSnapEnd > Date.now())) {
     if (q && q.t < hitT + 0.8 && !calmMotion) {
       const f = (q.t - hitT) / 0.8;
       c.save(); c.translate(h.x, h.y); c.scale(1, 0.4); c.globalAlpha = 1 - f; c.lineWidth = 10 * (1 - f) + 2; c.strokeStyle = '#ffd23f';
@@ -416,6 +476,7 @@ function drawSnap(c, p, t) {
   if (!q) return;
   if (q.kind === 2) { drawSnap2(c, p, t, q); return; }
   if (q.kind === 3) { drawSnap3(c, p, t, q); return; }
+  if (q.kind === 4) { drawWizardSnap(c, p, t, q); return; }
   let ang = -0.55, hx = 22, hy = -60;
   if (q.t >= SNAP_T.walk) {
     const u = Math.min(1, (q.t - SNAP_T.walk) / (SNAP_T.hit - SNAP_T.walk));

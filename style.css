@@ -417,8 +417,15 @@ button.trait-btn{background:linear-gradient(#ff9ad0,#b03ad0);color:#fff}
 .tp{display:flex;flex-direction:column;align-items:center;padding:8px 4px;border-radius:12px;border:2px solid var(--r);background:#0c0820}
 .tp img{width:56px;height:56px}.tp small{font-size:11px;color:var(--dim)}
 .tp.on{background:#2a2208;box-shadow:0 0 12px #ffe14a55}.tp.on small{color:var(--yl)}
+#tbhud{position:absolute;left:10px;top:max(160px,calc(env(safe-area-inset-top) + 150px));display:grid;gap:5px;z-index:3;pointer-events:none}
+#tbhud[hidden]{display:none}
+.tbh{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 6px;border-radius:999px;background:#12301ae6;border:2px solid #9cff7a;color:#eaffd8;font-weight:800;font-size:13px;width:max-content;max-width:calc(100vw - 30px)}
+.tbh i{font-style:normal}.tbh.concert{border-color:#ffd23f;background:#3a2a08e6}.tbh.magic{border-color:#b07aff;background:#2a1650e6}.tbh.snap{border-color:#ffb04a;background:#3a1c08e6}
+button.concert-btn{background:linear-gradient(#ffe14a,#ff9a2e);color:#3a1c08}
+button.secret-btn{background:linear-gradient(#c89aff,#6a3ad0);color:#fff}
 .lv-card{display:grid;gap:6px;padding:10px;margin:6px 0 10px;border:2px solid #3d3270;border-radius:14px;background:#0c0820aa}
 .lv-card>div{display:grid;gap:6px}
+.lv-card>.lv-times{display:flex;flex-wrap:wrap;gap:6px}
 .lv-sub{display:block;font-size:14px;color:var(--yl)}
 .lv-tabs{grid-template-columns:repeat(5,1fr)}
 .lv-tab{font-size:11px}.lv-tab img{width:36px;height:36px}

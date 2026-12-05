@@ -4,7 +4,7 @@ const SAVE_KEY = 'bug-thief-admin';
 const SAVE_VERSION = 2;
 
 function freshSave() {
-  return { v: SAVE_VERSION, coins: 0, ap: BALANCE.startAp, steals: 0, speedLv: 0, pen: [], inv: [], dex: {}, codes: [], fuse: null, sound: true, snapEnd: 0, snap2End: 0, blocks: {}, at: 0, trade: null, field: [], weapons: false, weapon: null, axeLv: 0, snap3End: 0, clover: false, trait: null };
+  return { v: SAVE_VERSION, coins: 0, ap: BALANCE.startAp, steals: 0, speedLv: 0, pen: [], inv: [], dex: {}, codes: [], fuse: null, sound: true, snapEnd: 0, snap2End: 0, blocks: {}, at: 0, trade: null, field: [], weapons: false, weapon: null, axeLv: 0, snap3End: 0, clover: false, trait: null, wizEnd: 0, tbSnapEnd: 0, tbSnapEvents: [] };
 }
 const num = (v, max = 1e15) => (Number.isFinite(v) && v > 0 ? Math.min(v, max) : 0);
 const cleanItem = it => {
@@ -63,6 +63,9 @@ function parseSave(raw) {
   s.snapEnd = Math.min(num(d.snapEnd), Date.now() + BALANCE.snapMinutes * 60000);
   s.snap2End = Math.min(num(d.snap2End), Date.now() + BALANCE.snapMinutes * 60000);
   s.snap3End = Math.min(num(d.snap3End), Date.now() + BALANCE.snapMinutes * 60000);
+  s.wizEnd = Math.min(num(d.wizEnd), Date.now() + BALANCE.snapMinutes * 60000);
+  s.tbSnapEnd = Math.min(num(d.tbSnapEnd), Date.now() + BALANCE.snapMinutes * 60000);
+  s.tbSnapEvents = Array.isArray(d.tbSnapEvents) ? [...new Set(d.tbSnapEvents.filter(k => Object.hasOwn(TB_TRAIT_EVENTS, k)))].slice(0, 3) : [];
   return s;
 }
 function loadSave() {

@@ -137,7 +137,7 @@ function signature() {
   if (panel === 'dex') return JSON.stringify([S.dex, on('luck')]);
   if (panel === 'code') return JSON.stringify(codeMsg);
   if (panel === 'set') return JSON.stringify([S.sound, NET.state, NET.user, NET.synced, NET.kicked, NET.admin, NET.hasAdmin]);
-  if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, !!R.snap, zoneOpened(), zone9Opened(), zoneArm, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()]), adminTab, LIVE.poll && [LIVE.poll.id, pollCount('w'), pollCount('l')], LIVE.fuseAdd, (LIVE.raw && LIVE.raw.codes) || {}, tbOpen(), adminWhere]);
+  if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, !!R.snap, zoneOpened(), zone9Opened(), zoneArm, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()]), adminTab, LIVE.poll && [LIVE.poll.id, pollCount('w'), pollCount('l')], LIVE.fuseAdd, (LIVE.raw && LIVE.raw.codes) || {}, tbOpen(), adminWhere, Math.ceil(((LIVE.events.tbspeed || 0) - NET.now()) / 1000), LIVE.events.concert > NET.now()]);
   if (panel === 'login') return JSON.stringify([NET.state, NET.busy, NET.user, loginMsg]);
   if (panel === 'spawnpick') return String(NET.admin);
   if (panel === 'fusepick') return JSON.stringify([NET.admin, LIVE.fuseAdd]);
@@ -331,9 +331,24 @@ function tbAdminRows() {
   d.append(el('b', 'lv-sub', '트리버스터 지형 (일반 · 불꽃 · 썩은 · 전기 · 얼음)'),
     btn(open ? '트리버스터 지형 닫기' : '트리버스터 지형 생성! (모두에게)', async () => { const e = await NET.setEvent('treebuster', open ? 0 : 43200); toast(e || (open ? '트리버스터 지형을 닫았어요' : '트리버스터 지형 생성! 모두의 기지에 나무 포탈이 생겼어요')); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel(); }, false, open ? 'on wide' : 'go wide tb-btn'),
     el('small', '', open ? '열려 있어요. 닫으면 나무 포탈이 사라지고 안에 있던 사람은 기지로 돌아와요' : '기지 왼쪽에 나무 포탈이 생겨요. 도끼 상점에서 도끼를 강화해 나무를 흔들고, 떨어진 캐릭터를 가져와요'));
+  // 나무 캐기 40% 단축 (트리버스터 전용 이벤트)
+  const sp = el('div', 'lv-card'), spOn = LIVE.events.tbspeed > NET.now(), times = el('div', 'lv-times');
+  for (const [m, label] of [[10, '10분'], [30, '30분'], [60, '1시간'], [120, '2시간']]) times.append(btn(label, () => setLive('tbspeed', m, label), false, 'go'));
+  if (spOn) times.append(btn('끄기', () => setLive('tbspeed', 0), false, 'on'));
+  sp.append(el('b', 'lv-sub', `나무 캐기 40% 단축 ${spOn ? '· 켜짐 ' + clockText(LIVE.events.tbspeed - NET.now()) : ''}`), times, el('small', '', '트리버스터 지형에서 나무를 40% 빨리 흔들어요. 트리버스터 안에서만 전용 HUD가 보여요'));
+  // 콘서트
+  const cc = el('div', 'lv-card'), ccOn = LIVE.events.concert > NET.now();
+  cc.append(el('b', 'lv-sub', '콘서트'), btn(ccOn ? '콘서트 끝내기' : '콘서트 열기! (10분)', async () => { const e = await NET.setEvent('concert', ccOn ? 0 : CONCERT_MIN); toast(e || (ccOn ? '콘서트를 끝냈어요' : '콘서트 시작! 트리버스터 일반 숲에 무대가 열렸어요')); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel(); }, false, ccOn ? 'on wide' : 'go wide concert-btn'), el('small', '', '트리버스터 일반 숲에 무대가 생기고 농부와 대장장이가 노래에 맞춰 춤춰요. 콘서트 중에는 캐기가 25% 빨라져요'));
+  // 트리버스터 스냅 / 비밀!
+  const ts = el('div', 'lv-card');
+  ts.append(el('b', 'lv-sub', '트리버스터 스냅 · 비밀!'),
+    btn(R.snap ? '스냅 진행 중...' : '트리버스터 스냅 (대장장이)', async () => { const e = await NET.sendSnap(5, { where: 'tb' }); toast(e || 'FORGE TREE SNAP! 트리버스터에 있는 사람에게 보냈어요'); if (e) sfx('bad'); refreshPanel(); }, !!R.snap, 'sell wide'),
+    el('small', '', '대장장이가 불꽃 숲에서 일반 숲으로 내려와 망치를 찍어요. 특성 이벤트 3개(무작위) 5분, 그동안 나무에서 떨어지는 캐릭터에 그 특성이 붙을 수 있어요'),
+    btn(R.snap ? '스냅 진행 중...' : '비밀!', async () => { const e = await NET.sendSnap(4, { where: 'tb' }); toast(e || 'MAGIC SNAP! 트리버스터에 있는 사람에게 보냈어요'); if (e) sfx('bad'); refreshPanel(); }, !!R.snap, 'secret-btn wide'),
+    el('small', '', '마법사가 일반 숲에 나타나 빔을 쏘는 스냅이에요. 나무 캐기 40% 단축 + 2배럭 5분'));
   const s3 = el('div', 'lv-card');
   s3.append(el('b', 'lv-sub', '스냅3 · 트리버스터 스냅'), btn(R.snap ? '스냅 진행 중...' : '스냅3 · 나무꾼이 도끼로 찍기 (모두에게)', () => sendSnapUI(3), !!R.snap, 'tb-btn wide'), el('small', '', `나무꾼이 하늘에서 내려와 도끼로 땅을 찍어요. ${SNAP3_EVENTS.map(id => EVENTS[id].short).join(', ')} 5분`));
-  return [d, s3];
+  return [d, sp, cc, ts, s3];
 }
 let adminTab = 'events';
 // "1m", "5b", "2500" -> 숫자
@@ -1048,6 +1063,42 @@ function refreshEvents() {
   for (const id of live) setText('ev-' + id, clockText(eventLeft(id)));
 }
 function setText(id, v) { const n = $(id); if (n.textContent !== v) n.textContent = v; }
+// 콘서트 노래: 직접 만든 8마디 신나는 루프 (베이스 + 멜로디 + 드럼). 소리 켜짐 + 트리버스터 안 + 콘서트 중일 때만
+const SONG = { bpm: 126, bass: [48, 48, 55, 55, 53, 53, 55, 50], mel: [72, 74, 76, 79, 76, 74, 72, 69, 71, 72, 74, 76, 74, 72, 71, 67] };
+let songNext = 0, songStep = 0, songOn = false;
+const midiHz = n => 440 * Math.pow(2, (n - 69) / 12);
+function songNote(f, t, len, type, vol) { const o = audio.createOscillator(), g = audio.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0005, t + len); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len + 0.02); }
+function updateSong() {
+  const want = !!(S.sound && audio && audio.state === 'running' && typeof inTB === 'function' && inTB() && eventOn('concert'));
+  if (!want) { songOn = false; return false; }
+  if (!songOn) { songOn = true; songNext = audio.currentTime + 0.05; songStep = 0; }
+  const step = 60 / SONG.bpm / 2;   // 8분음표
+  while (songNext < audio.currentTime + 0.25) {
+    const s = songStep % 64, t = songNext;
+    if (s % 8 === 0) songNote(midiHz(SONG.bass[(s / 8) % 8]), t, step * 3.5, 'triangle', 0.16);
+    if (s % 2 === 0) songNote(midiHz(SONG.mel[(s / 2) % 16]), t, step * 1.6, 'square', 0.035);
+    if (s % 4 === 0) songNote(110, t, 0.12, 'sine', 0.2); else if (s % 4 === 2) songNote(1800, t, 0.05, 'square', 0.02);
+    songNext += step; songStep++;
+  }
+  return true;
+}
+// 트리버스터 전용 HUD: 트리버스터 안에서만, 켜진 트리버스터 효과와 남은 시간
+let tbHudKey = '';
+function refreshTBHud() {
+  const box = $('tbhud');
+  if (!box) return;
+  const inside = typeof inTB === 'function' && inTB(), now = Date.now(), chips = [];
+  if (inside) {
+    if (eventOn('tbspeed')) chips.push(['axe', `캐기 40% 빨라짐 ${clockText(eventLeft('tbspeed'))}`]);
+    if (eventOn('concert')) chips.push(['concert', `콘서트 ${clockText(eventLeft('concert'))} · 캐기 빨라짐`]);
+    if (S.wizEnd > now) chips.push(['magic', `비밀! 2배럭 ${clockText(S.wizEnd - now)}`]);
+    if (S.tbSnapEnd > now && S.tbSnapEvents.length) chips.push(['snap', `스냅 특성 ${S.tbSnapEvents.map(id => TRAITS[TB_TRAIT_EVENTS[id]].name).join(' · ')} ${clockText(S.tbSnapEnd - now)}`]);
+  }
+  const key = chips.map(c => c.join(':')).join('|');
+  if (key === tbHudKey) return;
+  tbHudKey = key; box.hidden = !chips.length;
+  box.replaceChildren(...chips.map(([k, text]) => { const d = el('div', 'tbh ' + k); d.append(el('i', '', { axe: '🪓', concert: '🎵', magic: '✨', snap: '🔨' }[k]), el('span', '', text)); return d; }));
+}
 // 투표창: 새 투표가 오면 화면에 15초 동안 W / L 버튼
 const POLL_SHOW_MS = 15000;
 let pollKey = '', pollSeen = '', pollUntil = 0;
@@ -1070,7 +1121,7 @@ function refreshPoll() {
   box.replaceChildren(head, el('p', 'pl-q', p.topic), bs, el('small', '', NET.user ? (mine ? '다시 누르면 바꿀 수 있어요' : 'W 또는 L을 눌러 투표하세요') : '로그인하면 투표할 수 있어요'));
 }
 function refreshHud() {
-  refreshPoll();
+  refreshPoll(); refreshTBHud(); updateSong();
   setText('h-income', `초당 ${fmt(totalIncome())}`);
   refreshAcct(); setText('h-speed', String(Math.floor(speedStat())));
   setText('grab-t', R.player.block ? '까기' : R.player.carry ? '놓기' : !R.nearest && typeof nearTree === 'function' && nearTree() ? (R.tbShake ? '흔드는 중' : '흔들기') : !R.nearest && R.nearBuild ? { speed: '상점', fuse: '퓨즈', axe: '도끼', trait: '트레이트' }[R.nearBuild] : '들기');

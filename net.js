@@ -72,7 +72,7 @@ async function firebaseBackend() {
 }
 
 // 관리자 페이지에서 보내는 실시간 서버 메시지와 이벤트 (로그인 안 해도 받음)
-const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'luck4', 'santa', 'village', 'snowball', 'treebuster', 'traitluck'];
+const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'luck4', 'santa', 'village', 'snowball', 'treebuster', 'traitluck', 'tbspeed', 'concert'];
 const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, trio: 0, holy: 0, traitm: 0, traitAdd: [], fuseAdd: [], poll: null, votes: {} };
 // 투표 표 세기: 사람들이 누른 것(votes/{투표id}) + 관리자가 조종한 수(live/poll의 w, l)
 const pollCount = side => { const p = LIVE.poll; if (!p) return 0; return Math.max(0, Object.values(LIVE.votes || {}).filter(v => v === side).length + (Number(p[side]) || 0)); };
@@ -151,7 +151,7 @@ function onLive(v) {
   const trySnap = sn => {
     if (!sn || !sn.id || LIVE.said.has('s' + sn.id)) return;
     LIVE.said.add('s' + sn.id);
-    if (forHere(sn) && NET.now() - (Number(sn.at) || 0) < 10000 && typeof startSnap === 'function' && typeof R !== 'undefined' && !R.snap) startSnap(Number(sn.kind) === 3 ? 3 : Number(sn.kind) === 2 ? 2 : 1);
+    if (forHere(sn) && NET.now() - (Number(sn.at) || 0) < 10000 && typeof startSnap === 'function' && typeof R !== 'undefined' && !R.snap) startSnap([1, 2, 3, 4, 5].includes(Number(sn.kind)) ? Number(sn.kind) : 1, sn.ev);
   };
   trySnap(v.snap);
   if (v.msg && v.msg.snap) trySnap(v.msg);
@@ -283,13 +283,14 @@ const NET = {
     if (!this.admin) return '관리자만 보낼 수 있어요';
     try { await this.writeMsg({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, at: this.b.TS, where: adminWhereNow() }); return ''; } catch (e) { return writeFail(e); }
   },
-  async sendSnap(kind = 1) {
+  // kind 1~3 일반 스냅, 4 비밀!(마법사), 5 트리버스터 스냅(ev: 켤 특성 이벤트 3개). opt.where로 장소를 정할 수 있음
+  async sendSnap(kind = 1, opt = {}) {
     if (!this.admin) return '관리자만 쓸 수 있어요';
-    kind = kind === 3 ? 3 : kind === 2 ? 2 : 1;
-    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    try { await this.b.set('live/snap', { id, at: this.b.TS, kind, where: adminWhereNow() }); return ''; } catch {
+    kind = [1, 2, 3, 4, 5].includes(kind) ? kind : 1;
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), where = opt.where || adminWhereNow(), extra = kind === 5 ? { ev: opt.ev || pickTBSnapEvents() } : {};
+    try { await this.b.set('live/snap', { id, at: this.b.TS, kind, where, ...extra }); return ''; } catch {
       // 콘솔 규칙이 예전 것이면 live/snap이 막힘 -> 이미 허용된 메시지 경로로 보냄
-      try { await this.writeMsg({ id: 'snap' + id, text: '', at: this.b.TS, snap: true, kind, where: adminWhereNow() }); return ''; } catch (e) { return writeFail(e); }
+      try { await this.writeMsg({ id: 'snap' + id, text: '', at: this.b.TS, snap: true, kind, where, ...extra }); return ''; } catch (e) { return writeFail(e); }
     }
   },
   // 라이브 스폰: 고른 캐릭터를 모든 플레이어 맵에
