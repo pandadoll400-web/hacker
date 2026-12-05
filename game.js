@@ -24,7 +24,7 @@ const zoneLeft = i => (VAREAS[i] ? WORLD.w * VAREAS[i].col : 0);
 const villageCell = (x, y) => { const col = Math.floor(x / WORLD.w), row = Math.floor((y - VILLAGE_TOP) / WORLD.zoneH); return VIL_IDS.find(k => VAREAS[k].col === col && VAREAS[k].row === row) ?? null; };
 // x를 안 주면 가운데 줄(광장, 위, 아래)로 봄. 십자 밖이면 광장
 // 트리버스터 영역: 세로 6칸 (row 0 = 얼음 ... 5 = 트리버스터 마을)
-const tbCell = y => { const row = clamp(Math.floor((y - TB_TOP) / WORLD.zoneH), 0, 5); return TB_IDS.find(k => TB_AREAS[k].row === row); };
+const tbCell = y => { const row = clamp(Math.floor((y - TB_TOP) / WORLD.zoneH), 0, 6); return TB_IDS.find(k => TB_AREAS[k].row === row); };
 const zoneAt = (y, x = WORLD.w / 2) => (y >= TB_TOP - 400 ? tbCell(y) : y >= VILLAGE_TOP ? villageCell(x, y) ?? villageCell(WORLD.w / 2, clamp(y, VILLAGE_TOP, VILLAGE_BOTTOM - 1)) ?? VZ : y >= WORLD.baseTop ? -1 : Math.min(ZONES.length - 1, Math.floor((WORLD.baseTop - y) / WORLD.zoneH)));
 const bedOf = i => ({ x: zoneLeft(i) + WORLD.w / 2, y: zoneTop(i) + 220 });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -311,7 +311,7 @@ function updateShake(dt) {
   if (!q) return;
   if (dist(p, q) > 30 || p.carry || R.snap) { R.tbShake = null; toast('흔들기를 멈췄어요'); return; }
   q.t += dt;
-  if (Math.random() < dt * 10) burst(q.tr.x + (Math.random() - 0.5) * 80, q.tr.y - 90 - Math.random() * 40, ['#4fae4a', '#ff8a3a', '#9a6ac8', '#ffe14a', '#bfe6f5'][q.tr.lv - 1], 2);
+  if (Math.random() < dt * 10) burst(q.tr.x + (Math.random() - 0.5) * 80, q.tr.y - 90 - Math.random() * 40, ['#4fae4a', '#ff8a3a', '#9a6ac8', '#ffe14a', '#bfe6f5', '#9cff3a'][q.tr.lv - 1], 2);
   if (q.t < q.need) return;
   R.tbShake = null;
   const tr = q.tr, id = weighted(TB_AREAS[tr.k].drops), it = spawnItem(tr.k, id, 0.6);

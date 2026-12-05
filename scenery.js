@@ -243,3 +243,4 @@ GROUND.tb_fire = (c, p, rnd, w, h) => tbGround(c, p, rnd, w, h, 2);
 GROUND.tb_rotten = (c, p, rnd, w, h) => tbGround(c, p, rnd, w, h, 3);
 GROUND.tb_electric = (c, p, rnd, w, h) => tbGround(c, p, rnd, w, h, 4);
 GROUND.tb_ice = (c, p, rnd, w, h) => tbGround(c, p, rnd, w, h, 5);
+GROUND.tb_radio = (c, p, rnd, w, h) => tbGround(c, p, rnd, w, h, 6);

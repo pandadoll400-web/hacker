@@ -8,6 +8,7 @@ const TB_COLORS = {
   3: { leaf: '#8a6aa0', dark: '#4a3a52', trunk: '#5a4632', glow: '#b07aff' },
   4: { leaf: '#ffe14a', dark: '#3a5ab8', trunk: '#3a3a52', glow: '#7ad8ff' },
   5: { leaf: '#cfefff', dark: '#6ab8e0', trunk: '#7a6a8a', glow: '#e8f8ff' },
+  6: { leaf: '#9cff3a', dark: '#2f6a14', trunk: '#3a3a2a', glow: '#b8ff4a' },
 };
 // 나무 한 그루 (바닥 가운데가 0,0). lv 1~5 = 일반, 불꽃, 썩은, 전기, 얼음. sway: 흔들림(라디안)
 function tbTreeArt(p, lv, sway = 0, t = 0) {
@@ -24,12 +25,19 @@ function tbTreeArt(p, lv, sway = 0, t = 0) {
     if (lv === 3) for (const [x, y] of [[-26, -30], [20, -46], [30, 6], [-12, 10]]) p.circ(x, y, 5, '#6a8a3a', 1.4);
     if (lv === 4) for (const [x, y] of [[-24, -44], [26, -30], [-4, 4]]) p.poly([x, y - 12, x - 6, y, x - 1, y, x - 5, y + 12, x + 7, y - 3, x + 1, y - 3, x + 5, y - 12], '#ffffff', 1.4);
     if (lv === 5) for (const [x, y] of [[-30, -32], [14, -60], [34, -8], [-10, 8]]) { p.line([x - 7, y, x + 7, y], '#ffffff', 2); p.line([x, y - 7, x, y + 7], '#ffffff', 2); }
+    if (lv === 6) {   // 방사능: 노란 원판 위 ☢ 무늬 + 형광 방울
+      glow(p.c, 0, -20, 50, '#b8ff4a', 0.35);
+      p.circ(0, -24, 16, '#ffe14a', 2.4);
+      for (let k = 0; k < 3; k++) { const a = -Math.PI / 2 + k * TAU / 3; p.path(q => { q.moveTo(0, -24); q.arc(0, -24, 13, a - 0.5, a + 0.5); q.closePath(); }, '#1a1a10', 0, [-13, -37, 26, 26]); }
+      p.circ(0, -24, 3.5, '#1a1a10', 0);
+      for (const [x, y] of [[-32, -40], [30, -50], [34, 8], [-26, 10]]) { p.circ(x, y, 5, '#d8ff8a', 1.4); }
+    }
     p.gloss(-18, -58, 14, 5, -0.4, 0.4);
   }, sway);
 }
 // 숲 바닥
 function tbGround(c, p, rnd, w, h, lv) {
-  const base = { 1: ['#7ad65e', '#5fbf4e'], 2: ['#5a2418', '#3a140e'], 3: ['#5a4a5e', '#3a2e40'], 4: ['#2a3466', '#182048'], 5: ['#dff4ff', '#b8e0f2'] }[lv];
+  const base = { 1: ['#7ad65e', '#5fbf4e'], 2: ['#5a2418', '#3a140e'], 3: ['#5a4a5e', '#3a2e40'], 4: ['#2a3466', '#182048'], 5: ['#dff4ff', '#b8e0f2'], 6: ['#2a3a1c', '#16220e'] }[lv];
   c.fillStyle = vgrad(c, h, base[0], base[1]); c.fillRect(0, 0, w, h);
   for (let i = 0; i < 30; i++) blot(c, rnd() * w, rnd() * h, 40 + rnd() * 70, i % 2 ? shade(base[0], 0.25) : shade(base[1], -0.2), 0.25);
   const path = []; for (let y = -30; y <= h + 60; y += 70) path.push(w / 2 + Math.sin(y / 120) * 40, y);
@@ -39,6 +47,10 @@ function tbGround(c, p, rnd, w, h, lv) {
   if (lv === 3) for (let i = 0; i < 18; i++) { const x = rnd() * w, y = rnd() * h; p.oval(x, y, 12 + rnd() * 10, 6, '#6a8a3a88', 0); }
   if (lv === 4) { c.strokeStyle = '#7ad8ff66'; c.lineWidth = 2; for (let i = 0; i < 10; i++) { let x = rnd() * w, y = rnd() * h; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (rnd() - 0.5) * 30; y += 14; c.lineTo(x, y); } c.stroke(); } }
   if (lv === 5) for (let i = 0; i < 60; i++) { c.globalAlpha = 0.6; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(rnd() * w, rnd() * h, 1.3 + rnd() * 2, 0, TAU); c.fill(); c.globalAlpha = 1; }
+  if (lv === 6) {   // 형광 웅덩이(그림만) + 노랑/검정 경고 줄무늬 드럼통
+    for (let i = 0; i < 9; i++) { const x = 40 + rnd() * (w - 80), y = 40 + rnd() * (h - 80), r = 18 + rnd() * 22; glow(c, x, y, r * 1.6, '#9cff3a', 0.35, r * 0.8); p.oval(x, y, r, r * 0.45, '#7aff2a', 2, 0); p.oval(x - r * 0.3, y - r * 0.12, r * 0.3, r * 0.1, '#e8ffb8', 0); }
+    for (const [x, y] of [[60, h * 0.3], [w - 60, h * 0.62], [w * 0.7, h * 0.15]]) { p.rect(x - 14, y - 34, 28, 36, '#ffe14a', 5, 2.2); for (let k = 0; k < 3; k++) p.rect(x - 14, y - 30 + k * 11, 28, 5, '#1a1a10', 0, 0); }
+  }
   for (let i = 0; i < 6; i++) rock(p, i % 2 ? 24 + rnd() * 30 : w - 24 - rnd() * 30, rnd() * h, 8 + rnd() * 8, lv === 5 ? '#a8c8d8' : '#8a8478', rnd);
 }
 // 트리버스터 마을 바닥: 잔디 광장 + 통나무 길 + 콜라보 간판 자리
@@ -64,7 +76,7 @@ function axeShopArt(p) {
 BUILD_ART.axeshop = { draw: axeShopArt, box: [-80, -170, 160, 178] };
 // 도끼 아이콘 (단계별 날 색)
 function axeIconArt(p, lv) {
-  const head = ['#c8ccd8', '#ff8a3a', '#9a6ac8', '#ffe14a', '#8fd8ff'][lv - 1];
+  const head = ['#c8ccd8', '#ff8a3a', '#9a6ac8', '#ffe14a', '#8fd8ff', '#9cff3a'][lv - 1];
   p.rect(-4, -30, 8, 62, '#8a5a30', 3, 2.2);
   p.path(q => { q.moveTo(2, -28); q.quadraticCurveTo(30, -32, 28, -4); q.quadraticCurveTo(16, -10, 2, -6); q.closePath(); }, head, 2.4, [2, -32, 28, 28]);
   p.gloss(14, -22, 4, 1.6);

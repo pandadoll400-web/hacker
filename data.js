@@ -55,25 +55,27 @@ const VILLAGE_BOTTOM = VILLAGE_TOP + WORLD.zoneH * 3;
 const TB_OWNER = { name: '없음', ai: 'walk', req: 0, calm: true };
 const TB_HUB = -10;
 const TB_AREAS = {
-  [-10]: { row: 5, zone: { name: '트리버스터 마을', terrain: 'tb_hub', color: '#6fbf5a', owner: TB_OWNER } },
-  [-11]: { row: 4, lv: 1, zone: { name: '일반 숲', terrain: 'tb_normal', color: '#4fae4a', owner: TB_OWNER }, tree: '일반 나무', drops: [['gridtree', 40], ['acorn', 30], ['owl', 18], ['fox', 10], ['spirit', 2]] },
-  [-12]: { row: 3, lv: 2, zone: { name: '불꽃 숲', terrain: 'tb_fire', color: '#7a2a1c', owner: TB_OWNER }, tree: '불꽃 나무', drops: [['popcorn', 40], ['firefolder', 30], ['toaster', 18], ['cablesnake', 10], ['bsdevil', 2]] },
-  [-13]: { row: 2, lv: 3, zone: { name: '썩은 숲', terrain: 'tb_rotten', color: '#4a3a52', owner: TB_OWNER }, tree: '썩은 나무', drops: [['crackeye', 40], ['nullstar', 30], ['holedonut', 18], ['loopwhale', 10], ['jelly', 2]] },
-  [-14]: { row: 1, lv: 4, zone: { name: '전기 숲', terrain: 'tb_electric', color: '#24305a', owner: TB_OWNER }, tree: '전기 나무', drops: [['battery', 40], ['router', 30], ['cpu', 18], ['rootkey', 10], ['exadmin', 2]] },
-  [-15]: { row: 0, lv: 5, zone: { name: '얼음 숲', terrain: 'tb_ice', color: '#bfe6f5', owner: TB_OWNER }, tree: '얼음 나무', drops: [['icecursor', 40], ['dupduck', 30], ['mammoth', 18], ['mirrorpeng', 10], ['yeti', 2]] },
+  [-10]: { row: 6, zone: { name: '트리버스터 마을', terrain: 'tb_hub', color: '#6fbf5a', owner: TB_OWNER } },
+  [-11]: { row: 5, lv: 1, zone: { name: '일반 숲', terrain: 'tb_normal', color: '#4fae4a', owner: TB_OWNER }, tree: '일반 나무', drops: [['gridtree', 40], ['acorn', 30], ['owl', 18], ['fox', 10], ['spirit', 2]] },
+  [-12]: { row: 4, lv: 2, zone: { name: '불꽃 숲', terrain: 'tb_fire', color: '#7a2a1c', owner: TB_OWNER }, tree: '불꽃 나무', drops: [['popcorn', 40], ['firefolder', 30], ['toaster', 18], ['cablesnake', 10], ['bsdevil', 2]] },
+  [-13]: { row: 3, lv: 3, zone: { name: '썩은 숲', terrain: 'tb_rotten', color: '#4a3a52', owner: TB_OWNER }, tree: '썩은 나무', drops: [['crackeye', 40], ['nullstar', 30], ['holedonut', 18], ['loopwhale', 10], ['jelly', 2]] },
+  [-14]: { row: 2, lv: 4, zone: { name: '전기 숲', terrain: 'tb_electric', color: '#24305a', owner: TB_OWNER }, tree: '전기 나무', drops: [['battery', 40], ['router', 30], ['cpu', 18], ['rootkey', 10], ['exadmin', 2]] },
+  [-15]: { row: 1, lv: 5, zone: { name: '얼음 숲', terrain: 'tb_ice', color: '#bfe6f5', owner: TB_OWNER }, tree: '얼음 나무', drops: [['icecursor', 40], ['dupduck', 30], ['mammoth', 18], ['mirrorpeng', 10], ['yeti', 2]] },
+  // 맨 위 방사능 숲 (도끼 6단계). 보기만 다르고 효과는 없음
+  [-16]: { row: 0, lv: 6, zone: { name: '방사능 숲', terrain: 'tb_radio', color: '#1f3a14', owner: TB_OWNER }, tree: '방사능 나무', drops: [['thermal', 40], ['hdd', 30], ['fwbrick', 18], ['wiredeer', 10], ['f_shuttle', 2]] },
 };
-const TB_IDS = [-10, -11, -12, -13, -14, -15];
-const TB_FORESTS = [-11, -12, -13, -14, -15];
+const TB_IDS = [-10, -11, -12, -13, -14, -15, -16];
+const TB_FORESTS = [-11, -12, -13, -14, -15, -16];
 const isTB = z => TB_IDS.includes(z);
 for (const k of TB_IDS) ZONES[k] = TB_AREAS[k].zone;
 const TB_TOP = VILLAGE_BOTTOM + 800;
-const TB_BOTTOM = TB_TOP + WORLD.zoneH * 6;
+const TB_BOTTOM = TB_TOP + WORLD.zoneH * 7;
 // 나무 자리 (지형 왼쪽 위 기준): 지형마다 3그루
 const TB_TREE_POS = [[130, 250], [470, 250], [300, 470]];
 const TB_COOLDOWN = 20;                // 흔든 나무가 쉬는 시간(초)
 // 도끼: 하나를 강화. n단계면 n번째 숲(일반=1 ... 얼음=5)까지 흔들 수 있고, 위 단계일수록 빨리 흔듦
-const AXE_COSTS = [100000, 2000000, 20000000, 200000000, 2000000000];
-const AXE_NAMES = ['나무 도끼', '불꽃 도끼', '썩은 도끼', '전기 도끼', '얼음 도끼'];
+const AXE_COSTS = [100000, 2000000, 20000000, 200000000, 2000000000, 20000000000];
+const AXE_NAMES = ['나무 도끼', '불꽃 도끼', '썩은 도끼', '전기 도끼', '얼음 도끼', '방사능 도끼'];
 // 트리버스터 전용 이벤트 (관리자 트리버스터 탭): tbspeed = 나무 캐기 40% 단축, concert = 일반 숲 콘서트(캐기 25% 더 빠름)
 const TB_SPEED_MUL = 0.6, CONCERT_MUL = 0.75, CONCERT_MIN = 10;
 const shakeBase = (axeLv, treeLv) => Math.max(1.2, 3 - (axeLv - treeLv) * 0.45);
