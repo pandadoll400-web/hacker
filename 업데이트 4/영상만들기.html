@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>업데이트 4 오프닝 영상 만들기</title>
+<style>
+  :root{--bg:#07060f;--txt:#f5f2ff;--dim:#b5acdc;--line:#3d3270}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:500 15px/1.5 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+  main{max-width:1280px;margin:auto;padding:12px 16px 40px}
+  h1{font-size:20px;margin:6px 0 10px}
+  #out{display:block;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;border:1px solid var(--line)}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  button{font:inherit;font-weight:800;padding:8px 14px;border-radius:10px;border:2px solid var(--line);background:#1b1538;color:var(--txt);cursor:pointer}
+  button:hover{border-color:#48ffd2}
+  input[type=range]{flex:1;min-width:200px}
+  #st{color:var(--dim);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <h1>업데이트 4 오프닝 (3D) · 영상 만들기</h1>
+  <canvas id="out" width="1280" height="720"></canvas>
+  <div class="bar">
+    <button id="play" type="button">▶ 재생</button>
+    <button id="rec" type="button">● webm으로 녹화해 저장</button>
+    <input id="seek" type="range" min="0" max="40" step="0.05" value="0" aria-label="시간">
+    <span id="st">0.0초</span>
+  </div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>if (!window.THREE) document.write('<script src="lib/three-r128.txt"><\/script>');</script>
+<script>
+'use strict';
+// ============================================================
+//  업데이트 4 오프닝: 트리버스터 숲 -> 검은 퓨즈 실루엣 -> 큰 로봇 구출 -> 마법사와 10초 결투 -> 둘 다 쓰러짐
+//  three.js r128 로우폴리 3D. 화면 = 3D 렌더 + 2D(말풍선, 자막, 레터박스) 합성
+// ============================================================
+const W = 1280, H = 720, LEN = 40, FPS = 30;
+const out = document.getElementById('out'), g2 = out.getContext('2d');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(W, H);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, W / H, 0.1, 400);
+const SKY_DAY = new THREE.Color('#9fdcf0'), SKY_RED = new THREE.Color('#5a1420'), SKY_DUSK = new THREE.Color('#241030');
+scene.background = SKY_DAY.clone();
+scene.fog = new THREE.Fog(SKY_DAY.clone(), 40, 150);
+
+// ---------- 도우미 ----------
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = k => k * k * (3 - 2 * k);
+const easeOut = k => 1 - (1 - k) * (1 - k);
+const easeIn = k => k * k;
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const vlerp = (a, b, k) => a.clone().lerp(b, k);
+const mat = (color, o = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...o });
+const glowMat = (color, op = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false });
+function mesh(geo, m, x = 0, y = 0, z = 0, parent) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; if (parent) parent.add(o); return o; }
+function texCanvas(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t; }
+const glowTex = texCanvas(128, 128, (c, w) => { const gr = c.createRadialGradient(64, 64, 2, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, w); });
+function glowSprite(color, size, parent, op = 0.9) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false })); s.scale.set(size, size, 1); if (parent) parent.add(s); return s; }
+
+// ---------- 조명 ----------
+const hemi = new THREE.HemisphereLight('#dff6ff', '#3a5a2a', 0.85); scene.add(hemi);
+const sun = new THREE.DirectionalLight('#fff2d8', 1.1); sun.position.set(30, 50, 20); sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 140 });
+sun.target.position.set(0, 0, -40); scene.add(sun, sun.target);
+
+// ---------- 땅 / 길 / 숲 ----------
+const ground = mesh(new THREE.PlaneGeometry(420, 420), mat('#6cc356'), 0, 0, -60, scene); ground.rotation.x = -Math.PI / 2; ground.castShadow = false;
+const path = mesh(new THREE.PlaneGeometry(6, 200), mat('#c79a5e'), 0, 0.02, -40, scene); path.rotation.x = -Math.PI / 2; path.castShadow = false;
+for (let z = 50; z > -140; z -= 2.4) { const s = mesh(new THREE.CircleGeometry(0.5, 6), mat('#b38450'), (Math.sin(z * 1.7) * 1.8), 0.03, z, scene); s.rotation.x = -Math.PI / 2; s.castShadow = false; }
+// 방사능 지대 (z < -60)
+const radGround = mesh(new THREE.PlaneGeometry(420, 120), mat('#24351a'), 0, 0.01, -122, scene); radGround.rotation.x = -Math.PI / 2; radGround.castShadow = false;
+const radPath = mesh(new THREE.PlaneGeometry(6, 90), mat('#4a4a2a'), 0, 0.025, -105, scene); radPath.rotation.x = -Math.PI / 2; radPath.castShadow = false;
+const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+// 트리버스터 숲 나무: 줄기 + 잎 공 덩어리
+function tree(x, z, kind = 'normal', s = 1) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); scene.add(g);
+  const trunkC = kind === 'rad' ? '#3a3a2a' : '#8a5a30', dark = kind === 'rad' ? '#2f6a14' : '#2f8a3a', leaf = kind === 'rad' ? '#9cff3a' : '#5fd25a';
+  mesh(new THREE.CylinderGeometry(0.45, 0.65, 3.4, 7), mat(trunkC), 0, 1.7, 0, g);
+  for (const [lx, ly, lz, r] of [[0, 4.6, 0, 2.1], [-1.5, 3.8, 0.3, 1.5], [1.5, 3.8, -0.2, 1.5], [0.3, 3.6, 1.3, 1.4], [-0.4, 3.7, -1.3, 1.4], [0, 5.8, 0, 1.3]]) mesh(new THREE.IcosahedronGeometry(r, 0), mat(lx === 0 && ly > 5 ? leaf : (ly > 4 ? leaf : dark)), lx, ly, lz, g);
+  if (kind === 'rad') {
+    const sym = new THREE.Mesh(new THREE.CircleGeometry(0.9, 24), new THREE.MeshBasicMaterial({ map: RAD_TEX, transparent: true }));
+    sym.position.set(0, 4.4, 2.15); g.add(sym);
+    glowSprite('#b8ff4a', 7, g, 0.35).position.set(0, 4.4, 0);
+  }
+  return g;
+}
+const RAD_TEX = texCanvas(256, 256, (c) => {
+  c.fillStyle = '#ffe14a'; c.beginPath(); c.arc(128, 128, 120, 0, Math.PI * 2); c.fill();
+  c.lineWidth = 10; c.strokeStyle = '#1a1a10'; c.stroke(); c.fillStyle = '#1a1a10';
+  for (let k = 0; k < 3; k++) { const a = -Math.PI / 2 + k * Math.PI * 2 / 3; c.beginPath(); c.moveTo(128, 128); c.arc(128, 128, 98, a - 0.52, a + 0.52); c.closePath(); c.fill(); }
+  c.fillStyle = '#ffe14a'; c.beginPath(); c.arc(128, 128, 22, 0, Math.PI * 2); c.fill(); c.fillStyle = '#1a1a10'; c.beginPath(); c.arc(128, 128, 14, 0, Math.PI * 2); c.fill();
+});
+// 숲 속 공터: 길 옆(카메라 자리)과 결투장(z -28~-62)에는 가까운 나무를 두지 않음
+const clearAt = (x, z) => (z < -27 && z > -63 ? Math.abs(x) < 30 : Math.abs(x) < 10);
+for (let z = 40; z > -62; z -= 4.5) for (const side of [-1, 1]) for (let n = 0; n < 3; n++) { const x = side * (8 + rnd() * 34), zz = z + rnd() * 3; if (!clearAt(x, zz)) tree(x, zz, 'normal', 0.9 + rnd() * 0.6); }
+for (let z = -64; z > -140; z -= 6) for (const side of [-1, 1]) tree(side * (5 + rnd() * 12), z + rnd() * 3, 'rad', 0.9 + rnd() * 0.5);
+// 형광 웅덩이 + 드럼통
+const STRIPE = texCanvas(64, 128, (c) => { c.fillStyle = '#ffe14a'; c.fillRect(0, 0, 64, 128); c.fillStyle = '#1a1a10'; for (let y = 8; y < 128; y += 32) c.fillRect(0, y, 64, 12); });
+for (let k = 0; k < 22; k++) {
+  const x = (rnd() - 0.5) * 34, z = -66 - rnd() * 70; if (Math.abs(x) < 3.5) continue;
+  const r = 1 + rnd() * 2.2, p = mesh(new THREE.CircleGeometry(r, 18), new THREE.MeshBasicMaterial({ color: '#7aff2a' }), x, 0.04, z, scene); p.rotation.x = -Math.PI / 2; p.castShadow = false;
+  glowSprite('#9cff3a', r * 3.4, scene, 0.4).position.set(x, 0.6, z);
+}
+for (const [x, z] of [[-6, -70], [7, -78], [-9, -92], [5, -101], [-4, -118]]) mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.7, 14), new THREE.MeshLambertMaterial({ map: STRIPE }), x, 0.85, z, scene);
+// 떠다니는 잎(초록) / 방사능 입자
+function makePoints(n, color, size, spread) {
+  const geo = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), seed = new Float32Array(n);
+  for (let i = 0; i < n; i++) { pos[i * 3] = (rnd() - 0.5) * spread[0]; pos[i * 3 + 1] = rnd() * spread[1]; pos[i * 3 + 2] = spread[2] - rnd() * spread[3]; seed[i] = rnd() * 10; }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color, size, transparent: true, opacity: 0.85, depthWrite: false }));
+  pts.userData = { base: pos.slice(), seed }; scene.add(pts); return pts;
+}
+const leaves = makePoints(260, '#7ad65e', 0.18, [60, 12, 30, 100]);
+const radDust = makePoints(220, '#b8ff4a', 0.16, [50, 8, -60, 80]); radDust.material.blending = THREE.AdditiveBlending;
+function driftPoints(p, t, fall) {
+  const a = p.geometry.attributes.position, b = p.userData.base, sd = p.userData.seed;
+  for (let i = 0; i < sd.length; i++) { a.array[i * 3] = b[i * 3] + Math.sin(t * 0.7 + sd[i]) * 1.2; a.array[i * 3 + 1] = fall ? ((b[i * 3 + 1] - t * 0.6 + 120) % 12) : b[i * 3 + 1] + Math.sin(t * 1.3 + sd[i]) * 0.6; }
+  a.needsUpdate = true;
+}
+
+// ---------- 캐릭터: 주인공 로봇 (게임 플레이어 그대로: 흰 머리, 남색 화면 얼굴, 청록 눈, 분홍 안테나/귀, 남색 몸 + 분홍 신발) ----------
+function makeHero() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const navy = mat('#39406a'), white = mat('#f5f7ff'), pink = mat('#ff4fa3'), eye = new THREE.MeshBasicMaterial({ color: '#48ffd2' });
+  const legL = new THREE.Group(), legR = new THREE.Group(); legL.position.set(-0.22, 0.55, 0); legR.position.set(0.22, 0.55, 0); body.add(legL, legR);
+  for (const L of [legL, legR]) { mesh(new THREE.BoxGeometry(0.24, 0.42, 0.24), navy, 0, -0.22, 0, L); mesh(new THREE.BoxGeometry(0.34, 0.18, 0.42), pink, 0, -0.48, 0.05, L); }
+  const torso = mesh(new THREE.BoxGeometry(0.78, 0.62, 0.5), navy, 0, 0.88, 0, body);
+  mesh(new THREE.BoxGeometry(0.32, 0.26, 0.04), new THREE.MeshBasicMaterial({ color: '#1a2040' }), 0, 0.9, 0.27, body);
+  mesh(new THREE.BoxGeometry(0.16, 0.05, 0.02), eye, 0, 0.9, 0.3, body);
+  const armL = new THREE.Group(), armR = new THREE.Group(); armL.position.set(-0.48, 1.08, 0); armR.position.set(0.48, 1.08, 0); body.add(armL, armR);
+  for (const A of [armL, armR]) { mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.5, 8), navy, 0, -0.25, 0, A); mesh(new THREE.SphereGeometry(0.14, 10, 8), white, 0, -0.52, 0, A); }
+  const head = new THREE.Group(); head.position.set(0, 1.62, 0); body.add(head);
+  mesh(new THREE.BoxGeometry(1.08, 0.86, 0.86), white, 0, 0, 0, head);
+  for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.15, 10, 8), pink, s * 0.58, -0.02, 0, head);
+  mesh(new THREE.BoxGeometry(0.82, 0.58, 0.05), new THREE.MeshBasicMaterial({ color: '#141a38' }), 0, 0.02, 0.44, head);
+  const eyes = []; for (const s of [-1, 1]) eyes.push(mesh(new THREE.BoxGeometry(0.12, 0.22, 0.02), eye, s * 0.17, 0.06, 0.47, head));
+  const mouth = mesh(new THREE.TorusGeometry(0.08, 0.02, 6, 12, Math.PI), eye, 0, -0.12, 0.47, head); mouth.rotation.z = Math.PI;
+  mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.3, 6), navy, 0, 0.58, 0, head);
+  const ball = mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshBasicMaterial({ color: '#ff4fa3' }), 0, 0.76, 0, head);
+  glowSprite('#ff4fa3', 0.7, head, 0.8).position.set(0, 0.76, 0);
+  for (const e of eyes) glowSprite('#48ffd2', 0.5, head, 0.5).position.copy(e.position);
+  scene.add(g);
+  return { g, body, legL, legR, armL, armR, head, eyes, torso };
+}
+// ---------- 캐릭터: 큰 로봇 (새 디자인: 남색 장갑, 노란 바이저, 큰 팔, 가슴 코어) ----------
+function makeBig() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const armor = mat('#2c3a78'), dark = mat('#1a2148'), trim = mat('#ffd23f'), steel = mat('#8a94b8');
+  const legL = new THREE.Group(), legR = new THREE.Group(); legL.position.set(-0.75, 1.9, 0); legR.position.set(0.75, 1.9, 0); body.add(legL, legR);
+  for (const L of [legL, legR]) { mesh(new THREE.BoxGeometry(0.75, 1.1, 0.8), armor, 0, -0.5, 0, L); mesh(new THREE.BoxGeometry(0.65, 0.8, 0.7), dark, 0, -1.3, 0, L); mesh(new THREE.BoxGeometry(0.95, 0.35, 1.25), steel, 0, -1.75, 0.15, L); }
+  mesh(new THREE.BoxGeometry(1.9, 0.5, 1.1), dark, 0, 2.05, 0, body);
+  const torso = mesh(new THREE.BoxGeometry(2.5, 1.9, 1.5), armor, 0, 3.2, 0, body);
+  mesh(new THREE.BoxGeometry(2.6, 0.18, 1.6), trim, 0, 2.4, 0, body);
+  const coreM = new THREE.MeshBasicMaterial({ color: '#48ffd2' }), core = mesh(new THREE.OctahedronGeometry(0.32, 0), coreM, 0, 3.35, 0.8, body);
+  const coreGlow = glowSprite('#48ffd2', 2.4, body, 0.85); coreGlow.position.set(0, 3.35, 0.9);
+  for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(1.0, 0.55, 1.5), trim, s * 1.55, 4.05, 0, body);
+  const armL = new THREE.Group(), armR = new THREE.Group(); armL.position.set(-1.6, 3.85, 0); armR.position.set(1.6, 3.85, 0); body.add(armL, armR);
+  const fists = [];
+  for (const A of [armL, armR]) { mesh(new THREE.BoxGeometry(0.6, 1.2, 0.6), armor, 0, -0.6, 0, A); const fore = new THREE.Group(); fore.position.set(0, -1.25, 0); A.add(fore); mesh(new THREE.BoxGeometry(0.7, 1.1, 0.7), dark, 0, -0.5, 0, fore); fists.push(mesh(new THREE.BoxGeometry(0.95, 0.85, 0.95), steel, 0, -1.25, 0, fore)); A.userData.fore = fore; }
+  const head = new THREE.Group(); head.position.set(0, 4.55, 0); body.add(head);
+  mesh(new THREE.BoxGeometry(1.25, 1.0, 1.15), armor, 0, 0.45, 0, head);
+  const visorM = new THREE.MeshBasicMaterial({ color: '#ffd23f' }), visor = mesh(new THREE.BoxGeometry(1.0, 0.22, 0.06), visorM, 0, 0.5, 0.6, head);
+  const visorGlow = glowSprite('#ffd23f', 1.6, head, 0.7); visorGlow.position.set(0, 0.5, 0.65);
+  mesh(new THREE.ConeGeometry(0.12, 0.6, 6), trim, 0.4, 1.15, 0, head);
+  scene.add(g);
+  return { g, body, legL, legR, armL, armR, head, fists, coreM, coreGlow, visorM, visorGlow, torso };
+}
+// ---------- 캐릭터: 마법사 (게임 그대로: 보라 로브, 별 모자, 흰 수염, 별 지팡이) ----------
+function makeWizard() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const robe = mat('#6a3ad0'), hatM = mat('#5a32c0'), skin = mat('#f5c8a0'), beard = mat('#ffffff');
+  mesh(new THREE.ConeGeometry(0.95, 2.1, 9), robe, 0, 1.05, 0, body);
+  for (const [x, y] of [[-0.35, 0.8], [0.3, 1.25], [0.05, 0.4]]) mesh(new THREE.OctahedronGeometry(0.1, 0), new THREE.MeshBasicMaterial({ color: '#ffe14a' }), x, y, 0.62 - y * 0.18, body);
+  const head = new THREE.Group(); head.position.set(0, 2.35, 0); body.add(head);
+  mesh(new THREE.SphereGeometry(0.42, 12, 10), skin, 0, 0, 0, head);
+  const bd = mesh(new THREE.ConeGeometry(0.36, 0.95, 8), beard, 0, -0.45, 0.22, head); bd.rotation.x = Math.PI + 0.25;
+  for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.06, 6, 6), new THREE.MeshBasicMaterial({ color: '#2a1a3a' }), s * 0.14, 0.06, 0.39, head);
+  mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.08, 16), hatM, 0, 0.32, 0, head);
+  const hat = mesh(new THREE.ConeGeometry(0.5, 1.35, 10), hatM, 0.05, 1.0, 0, head); hat.rotation.z = -0.15;
+  mesh(new THREE.OctahedronGeometry(0.12, 0), new THREE.MeshBasicMaterial({ color: '#ffe14a' }), 0.12, 0.95, 0.42, head);
+  const arm = new THREE.Group(); arm.position.set(0.62, 1.7, 0.1); body.add(arm);
+  mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.75, 8), robe, 0, -0.3, 0, arm);
+  const staff = new THREE.Group(); staff.position.set(0.1, -0.55, 0.15); arm.add(staff);
+  mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), mat('#8a5a30'), 0, 0.6, 0, staff);
+  const starM = new THREE.MeshBasicMaterial({ color: '#ffe14a' }), star = mesh(new THREE.OctahedronGeometry(0.24, 0), starM, 0, 1.9, 0, staff);
+  const starGlow = glowSprite('#ffe14a', 1.8, staff, 0.85); starGlow.position.set(0, 1.9, 0);
+  const aura = glowSprite('#b07aff', 5.5, g, 0.35); aura.position.set(0, 1.4, 0);
+  scene.add(g);
+  return { g, body, head, arm, staff, star, starM, starGlow, aura };
+}
+// ---------- 검은 퓨즈 머신 실루엣 (로얄 퓨즈 건물 모양, 전부 검정 + 붉은 테두리 빛) ----------
+function makeFuse() {
+  const g = new THREE.Group(), black = new THREE.MeshBasicMaterial({ color: '#05030c' }), parts = [];
+  const add = (geo, x, y, z, rz = 0) => { const m = mesh(geo, black, x, y, z, g); m.rotation.z = rz; parts.push(m); const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: '#ff2a4a' })); e.position.copy(m.position); e.rotation.copy(m.rotation); g.add(e); return m; };
+  add(new THREE.BoxGeometry(6, 4.5, 4.5), 0, 2.25, 0);
+  add(new THREE.BoxGeometry(2.2, 2.6, 2.6), -4.1, 1.3, 0.4);
+  add(new THREE.CylinderGeometry(0.35, 0.35, 3.2, 8), -3.4, 4.2, 0.3);
+  const roof = new THREE.CylinderGeometry(0.01, 4.4, 2.6, 4); add(roof, 0, 5.8, 0).rotation.y = Math.PI / 4;
+  add(new THREE.BoxGeometry(3.6, 2.6, 0.2), 0.3, 1.5, 2.3);
+  add(new THREE.OctahedronGeometry(0.7, 0), 0, 7.7, 0);
+  const red = glowSprite('#ff2a4a', 16, g, 0.25); red.position.set(0, 3.5, 0);
+  scene.add(g);
+  return { g, red };
+}
+const hero = makeHero(), big = makeBig(), wiz = makeWizard(), fuse = makeFuse();
+
+// ---------- 효과: 빔, 폭발, 불꽃, 충격파, 번개 ----------
+const beams = []; for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1, 10, 1, true), glowMat('#c89aff', 0.9)); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 8, 1, true), glowMat('#ffffff', 1)); m.add(c); m.visible = false; scene.add(m); beams.push(m); }
+function setBeam(b, a, z, color = '#c89aff', w = 1) {
+  b.visible = true; const d = z.clone().sub(a), len = d.length(); b.position.copy(a).add(d.multiplyScalar(0.5)); b.scale.set(w, len, w);
+  b.quaternion.setFromUnitVectors(V(0, 1, 0), z.clone().sub(a).normalize()); b.material.color.set(color);
+}
+const booms = []; for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), glowMat('#ffb04a', 0.8)); m.visible = false; scene.add(m); booms.push(m); }
+function setBoom(m, p, k, size, color = '#ffb04a') { if (k <= 0 || k >= 1) { m.visible = false; return; } m.visible = true; m.position.copy(p); m.scale.setScalar(0.3 + easeOut(k) * size); m.material.opacity = (1 - k) * 0.85; m.material.color.set(color); }
+const rings = []; for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.2, 40), glowMat('#ffe9b0', 0.8)); r.rotation.x = -Math.PI / 2; r.visible = false; scene.add(r); rings.push(r); }
+function setRing(r, p, k, size, color = '#ffe9b0') { if (k <= 0 || k >= 1) { r.visible = false; return; } r.visible = true; r.position.set(p.x, 0.08, p.z); r.scale.setScalar(1 + easeOut(k) * size); r.material.opacity = (1 - k) * 0.8; r.material.color.set(color); }
+// 불꽃/먼지 파티클: 일정 시각에 터지는 묶음을 결정적으로 계산 (같은 t면 같은 그림)
+const SPARK_N = 900, sparkGeo = new THREE.BufferGeometry(), sparkPos = new Float32Array(SPARK_N * 3), sparkCol = new Float32Array(SPARK_N * 3);
+sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3)); sparkGeo.setAttribute('color', new THREE.BufferAttribute(sparkCol, 3));
+const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ size: 0.28, vertexColors: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false })); scene.add(sparks);
+const BURSTS = [];   // {t, p:Vector3, n, speed, color, life, grav}
+function burst(t, p, n, speed, color, life = 1, grav = 6) { BURSTS.push({ t, p, n, speed, color: new THREE.Color(color), life, grav, seed: BURSTS.length * 97 + 13 }); }
+function updateSparks(t) {
+  let i = 0; const hide = () => { sparkPos[i * 3 + 1] = -999; i++; };
+  for (const b of BURSTS) {
+    const k = (t - b.t) / b.life;
+    for (let j = 0; j < b.n && i < SPARK_N; j++) {
+      if (k < 0 || k > 1) { hide(); continue; }
+      const h = Math.sin(b.seed + j * 12.9898) * 43758.5453, r1 = h - Math.floor(h), h2 = Math.sin(b.seed + j * 78.233) * 12543.123, r2 = h2 - Math.floor(h2), h3 = Math.sin(b.seed + j * 3.14) * 9137.7, r3 = h3 - Math.floor(h3);
+      const th = r1 * Math.PI * 2, ph = Math.acos(2 * r2 - 1), sp = b.speed * (0.4 + r3 * 0.8), dt = k * b.life;
+      sparkPos[i * 3] = b.p.x + Math.sin(ph) * Math.cos(th) * sp * dt; sparkPos[i * 3 + 1] = b.p.y + Math.abs(Math.cos(ph)) * sp * dt - b.grav * dt * dt; sparkPos[i * 3 + 2] = b.p.z + Math.sin(ph) * Math.sin(th) * sp * dt;
+      const f = 1 - k; sparkCol[i * 3] = b.color.r * f; sparkCol[i * 3 + 1] = b.color.g * f; sparkCol[i * 3 + 2] = b.color.b * f; i++;
+    }
+  }
+  while (i < SPARK_N) hide();
+  sparkGeo.attributes.position.needsUpdate = true; sparkGeo.attributes.color.needsUpdate = true;
+}
+const bolt = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 12 }, (_, k) => V(0, 0, 0))), new THREE.LineBasicMaterial({ color: '#e8e0ff' })); bolt.visible = false; scene.add(bolt);
+const flashLight = new THREE.PointLight('#ffffff', 0, 60); scene.add(flashLight);
+const beamLight = new THREE.PointLight('#c89aff', 0, 30); scene.add(beamLight);
+
+// ---------- 장면 위치 ----------
+const FUSE_AT = V(0, 0, -40), SAFE_AT = V(11, 0, -32), BIG_REST = V(6, 0, -38.2), WIZ_AT = V(-7, 3.6, -52), DUEL = V(-1, 0, -50);
+const BIG_START = V(-22, 0, -37);
+// 파티클 묶음 (시각 고정)
+burst(10.2, V(0, 0.5, -40), 160, 14, '#c8a070', 1.6, 4);    // 퓨즈 착지 먼지
+burst(10.2, V(0, 1, -40), 90, 18, '#ff2a4a', 1.1, 2);       // 붉은 불꽃
+burst(17.2, V(-7, 6, -52), 60, 10, '#c89aff', 0.9, 0);      // 마법사 번개 착지
+for (const tt of [21.0, 21.5, 22.0]) burst(tt + 0.2, V(1.8, 3.4, -46.2), 50, 9, '#c89aff', 0.6, 3);
+burst(23.6, V(4, 5.5, -54), 70, 10, '#b07aff', 0.7, 0);      // 순간이동
+burst(25.6, V(1.5, 3.8, -51), 140, 15, '#ffffff', 0.9, 2);   // 빔 충돌
+for (const tt of [27.2, 28.0, 28.7]) burst(tt, V(-1, 6.5, -51), 90, 14, tt === 28.0 ? '#48ffd2' : '#ffe14a', 0.8, 4);
+burst(30.2, V(-1, 3, -51), 320, 24, '#ffb04a', 1.8, 5);       // 마지막 대폭발
+burst(30.2, V(-1, 3, -51), 200, 30, '#ffffff', 1.2, 3);
+burst(32.0, V(-4, 0.4, -53), 60, 6, '#8a7a6a', 1.4, 2); burst(32.2, V(2.5, 0.4, -49), 60, 6, '#8a7a6a', 1.4, 2);
+
+// ---------- 대사 (영어 말풍선) + 한국어 자막 ----------
+const LINES = [
+  { a: 0.4, b: 3.4, who: null, en: 'Somewhere deep in the Tree Buster forest...', ko: '트리버스터 숲 깊은 곳…' },
+  { a: 3.7, b: 5.9, who: 'hero', en: 'The radioactive zone... almost there!', ko: '방사능 지대… 거의 다 왔어!' },
+  { a: 6.6, b: 8.8, who: 'hero', en: 'W-what is THAT?!', ko: '저, 저게 뭐야?!' },
+  { a: 9.0, b: 10.0, who: 'hero', en: 'AAAAH!', ko: '으아아악!' },
+  { a: 13.3, b: 15.6, who: 'hero', en: 'Th-thank you...! Who are you?', ko: '고, 고마워…! 넌 누구야?' },
+  { a: 15.8, b: 16.9, who: 'big', en: '......', ko: '(말없이 고개를 끄덕인다)' },
+  { a: 17.8, b: 19.6, who: 'wiz', en: 'That silhouette is MINE!', ko: '그 실루엣은 내 거다!' },
+  { a: 19.7, b: 21.0, who: 'big', en: 'Stay back, little one.', ko: '꼬마야, 물러서 있어.' },
+  { a: 24.6, b: 26.2, who: 'wiz', en: 'You cannot stop me!', ko: '날 막을 수는 없다!' },
+  { a: 31.2, b: 33.4, who: null, en: 'And both warriors fell...', ko: '그리고 두 전사는 함께 쓰러졌다…' },
+  { a: 34.6, b: 37.2, who: 'hero', en: '...What ARE you?', ko: '…넌 대체 뭐야?' },
+];
+
+// ---------- 시간 t의 장면 ----------
+function poseHeroRun(k, speed = 1) { const s = Math.sin(k * 12 * speed); hero.legL.rotation.x = s * 0.9; hero.legR.rotation.x = -s * 0.9; hero.armL.rotation.x = -s * 0.9; hero.armR.rotation.x = s * 0.9; hero.body.position.y = Math.abs(Math.cos(k * 12 * speed)) * 0.12; }
+function poseHeroIdle(t) { hero.head.rotation.set(0, 0, 0); hero.legL.rotation.x = hero.legR.rotation.x = 0; hero.armL.rotation.x = hero.armR.rotation.x = 0; hero.armL.rotation.z = hero.armR.rotation.z = 0; hero.body.position.y = Math.sin(t * 2.4) * 0.03; }
+function poseBigWalk(k) { const s = Math.sin(k); big.legL.rotation.x = s * 0.55; big.legR.rotation.x = -s * 0.55; big.armL.rotation.x = -s * 0.4; big.armR.rotation.x = s * 0.4; big.body.position.y = Math.abs(Math.cos(k)) * 0.15; }
+function resetBig() { for (const p of [big.legL, big.legR, big.armL, big.armR]) p.rotation.set(0, 0, 0); big.armL.userData.fore.rotation.set(0, 0, 0); big.armR.userData.fore.rotation.set(0, 0, 0); big.body.rotation.set(0, 0, 0); big.body.position.y = 0; }
+const face = (o, target) => { o.rotation.y = Math.atan2(target.x - o.position.x, target.z - o.position.z); };
+
+function sceneAt(t) {
+  // 하늘: 낮 -> 붉게(6~9초) -> 결투 때 보랏빛 어둠 -> 끝에 어둡게
+  const red = ease(seg(t, 6, 8.5)) * (1 - ease(seg(t, 13, 16)) * 0.6), dusk = ease(seg(t, 17, 19)), night = ease(seg(t, 33, 39));
+  const sky = SKY_DAY.clone().lerp(SKY_RED, red).lerp(SKY_DUSK, dusk * 0.85).lerp(new THREE.Color('#05030c'), night * 0.7);
+  scene.background.copy(sky); scene.fog.color.copy(sky);
+  hemi.intensity = 0.85 - dusk * 0.35 - night * 0.3; sun.intensity = 1.1 - red * 0.4 - dusk * 0.5;
+  driftPoints(leaves, t, true); driftPoints(radDust, t, false);
+
+  // ----- 큰 로봇 -----
+  resetBig(); big.g.visible = t > 9.0; big.g.rotation.set(0, 0, 0);
+  big.coreM.color.set('#48ffd2'); big.coreGlow.material.opacity = 0.85; big.visorM.color.set('#ffd23f'); big.visorGlow.material.opacity = 0.7;
+  if (t < 9.85) { const k = seg(t, 9.0, 9.85); big.g.position.copy(vlerp(BIG_START, V(-1.6, 0, -39.4), easeIn(k))); face(big.g, V(0, 0, -40)); poseBigWalk(t * 16); big.body.rotation.x = 0.35; big.armR.rotation.x = -1.2; }
+  else if (t < 10.7) { const k = seg(t, 9.85, 10.6), arc = Math.sin(k * Math.PI) * 3.2; big.g.position.copy(vlerp(V(-1.6, 0, -39.4), BIG_REST, easeOut(k))); big.g.position.y = arc; face(big.g, V(12, 0, -34)); big.body.rotation.x = 0.25; big.armR.rotation.x = -0.9; big.legL.rotation.x = -0.7; big.legR.rotation.x = 0.5; }
+  else if (t < 19) { // 착지 -> 내려놓기 -> 끄덕 -> 마법사 쪽을 봄
+    const land = seg(t, 10.7, 11.1); big.g.position.copy(BIG_REST); big.body.position.y = -Math.sin(land * Math.PI) * 0.5;
+    if (t < 11.6) { big.armR.rotation.x = lerp(-0.9, -0.3, seg(t, 10.7, 11.6)); }
+    face(big.g, t < 17.3 ? SAFE_AT : WIZ_AT);
+    if (t > 15.8 && t < 16.9) big.head.rotation.x = Math.max(0, Math.sin(seg(t, 15.8, 16.9) * Math.PI * 2)) * 0.35;
+    if (t > 17.3) { big.armL.rotation.x = -0.4; big.armR.rotation.x = -0.4; big.armL.userData.fore.rotation.x = -1.1; big.armR.userData.fore.rotation.x = -1.1; }
+  } else if (t < 29.4) { // 결투
+    let p = BIG_REST.clone();
+    if (t < 20.8) { const k = ease(seg(t, 19, 20.8)); p = vlerp(BIG_REST, V(3, 0, -45.5), k); poseBigWalk(t * 7); }
+    else if (t < 22.5) { p = V(3, 0, -45.5); big.armL.rotation.x = -1.4; big.armR.rotation.x = -1.4; big.armL.userData.fore.rotation.x = -1.5; big.armR.userData.fore.rotation.x = -1.5; big.body.position.y = -0.15;   // 팔로 막기
+      for (const hit of [21.0, 21.5, 22.0]) if (t > hit && t < hit + 0.2) big.body.position.z = -(t - hit) * 2; }
+    else if (t < 24.5) { const k = seg(t, 22.5, 24.0); p = vlerp(V(3, 0, -45.5), V(-5, 0, -52), easeOut(k)); p.y = Math.sin(k * Math.PI) * 6; big.armR.rotation.x = -2.6; big.legL.rotation.x = -0.8; big.legR.rotation.x = 0.6; }
+    else if (t < 26.5) { p = V(-3.5, 0, -50.5); big.armR.rotation.x = -1.57; big.armR.userData.fore.rotation.x = 0; big.body.rotation.y = 0.2; big.body.position.y = -0.2; }
+    else { const k = seg(t, 26.5, 29.4); p = V(lerp(-3.5, -1.8, k), Math.abs(Math.sin(k * Math.PI * 3)) * 5.5, lerp(-50.5, -50, k)); big.armR.rotation.x = -2.2 + Math.sin(t * 9) * 0.8; big.armL.rotation.x = -1.4; big.legL.rotation.x = -0.5; }
+    big.g.position.copy(p); face(big.g, wiz.g.position);
+  } else { // 대폭발 -> 쓰러짐 (빛이 꺼짐)
+    const k = seg(t, 30.2, 31.6); big.g.position.set(lerp(-1.6, 2.5, easeOut(k)), Math.max(0, Math.sin(k * Math.PI) * 3), lerp(-50.2, -48.6, k)); face(big.g, V(-1, 0, -51));
+    big.body.rotation.x = -ease(seg(t, 30.6, 32.0)) * 1.5; big.body.position.y = -ease(seg(t, 30.6, 32.0)) * 0.6;
+    const off = seg(t, 31.8, 33.2); big.coreM.color.setRGB(0.28 * (1 - off) + 0.05, (1 - off) * 1 + 0.05, (1 - off) * 0.82 + 0.05); big.coreGlow.material.opacity = 0.85 * (1 - off); big.visorM.color.setRGB((1 - off) + 0.08, (1 - off) * 0.82 + 0.06, (1 - off) * 0.25 + 0.06); big.visorGlow.material.opacity = 0.7 * (1 - off);
+  }
+
+  // ----- 마법사 -----
+  wiz.g.visible = t > 17.1; wiz.body.rotation.set(0, 0, 0); wiz.arm.rotation.set(0, 0, 0); wiz.starM.color.set('#ffe14a'); wiz.starGlow.material.opacity = 0.85; wiz.aura.material.opacity = 0.35;
+  if (t < 19) { const k = easeOut(seg(t, 17.1, 18.2)); wiz.g.position.set(WIZ_AT.x, lerp(22, WIZ_AT.y, k) + Math.sin(t * 2) * 0.2, WIZ_AT.z); face(wiz.g, SAFE_AT); wiz.arm.rotation.x = t > 17.8 ? -1.2 : 0; }
+  else if (t < 29.4) {
+    let p = WIZ_AT.clone(); p.y += Math.sin(t * 2.2) * 0.3;
+    if (t > 23.4 && t < 23.8) wiz.g.visible = false;   // 순간이동
+    if (t >= 23.6 && t < 26.5) p = V(4, 5.2, -54).add(V(0, Math.sin(t * 2.2) * 0.3, 0));
+    if (t >= 26.5) { const k = seg(t, 26.5, 29.4); p = V(lerp(4, -0.5, k), 5.5 + Math.sin(k * Math.PI * 3) * 1.5, lerp(-54, -52, k)); }
+    wiz.g.position.copy(p); face(wiz.g, big.g.position); wiz.arm.rotation.x = (t > 20.8 && t < 22.5) || (t > 24.5 && t < 26.5) ? -1.5 : -0.6 + Math.sin(t * 6) * 0.3;
+  } else {
+    const k = seg(t, 30.2, 31.8); wiz.g.position.set(lerp(-0.5, -4.5, easeOut(k)), Math.max(0.15, lerp(5.5, 0, easeIn(k)) + Math.sin(k * Math.PI) * 2), lerp(-52, -53.5, k)); face(wiz.g, V(0, 0, -45));
+    wiz.body.rotation.z = ease(seg(t, 30.8, 32.0)) * 1.45; const off = seg(t, 31.8, 33.2); wiz.starM.color.setRGB((1 - off) + 0.1, (1 - off) * 0.88 + 0.08, (1 - off) * 0.3 + 0.05); wiz.starGlow.material.opacity = 0.85 * (1 - off); wiz.aura.material.opacity = 0.35 * (1 - off);
+  }
+
+  big.g.updateMatrixWorld(true);   // 주인공이 큰 로봇 손에 붙어 있어서 로봇 먼저
+  // ----- 주인공 -----
+  hero.g.visible = true; hero.g.rotation.set(0, Math.PI, 0); poseHeroIdle(t);
+  if (t < 6) { const z = lerp(14, -40, easeOut(seg(t, 0, 6)) * 0.15 + seg(t, 0, 6) * 0.85); hero.g.position.set(Math.sin(t * 0.9) * 0.6, 0, z); poseHeroRun(t, 1.05); }
+  else if (t < 9.7) { hero.g.position.set(0, 0, -40); const look = ease(seg(t, 6.2, 7)); hero.head.rotation.x = -look * 0.6; hero.armL.rotation.z = look * 0.5; hero.armR.rotation.z = -look * 0.5; if (t > 8.7) { hero.body.position.y = Math.sin(t * 40) * 0.04; } }
+  else if (t < 10.7) { // 큰 로봇 손에 들려 날아감
+    const k = seg(t, 9.85, 10.6), hand = big.fists[1].getWorldPosition(V(0, 0, 0));
+    if (t < 9.85) hero.g.position.set(0, 0, -40); else { hero.g.position.copy(hand).add(V(0, -0.9, 0.3)); hero.g.rotation.set(0.3, -Math.PI / 2, 0.2); }
+    hero.armL.rotation.x = -2.6; hero.armR.rotation.x = -2.6; hero.legL.rotation.x = 0.6; hero.legR.rotation.x = -0.6;
+  } else if (t < 33) { // 안전한 곳에 내려짐, 바라봄
+    const down = ease(seg(t, 10.7, 11.8)), hand = V(7.4, 1.6, -37.4);
+    hero.g.position.copy(vlerp(hand, SAFE_AT, down)); hero.g.rotation.set(0, 0, 0);
+    const target = t < 17 ? big.g.position : t < 31 ? DUEL : FUSE_AT; face(hero.g, target);
+    if (t > 13.3 && t < 15.6) { hero.armR.rotation.z = -0.4 - Math.sin(t * 8) * 0.3; hero.head.rotation.x = -0.35; } else hero.head.rotation.x = t < 17 ? -0.3 : -0.1;
+    if (t > 30.2 && t < 31) hero.armL.rotation.x = hero.armR.rotation.x = -1.4;   // 얼굴 가림
+  } else { // 33~40: 실루엣 쪽으로 천천히 걸어감
+    const k = ease(seg(t, 33, 37.5)); hero.g.position.copy(vlerp(SAFE_AT, V(6.4, 0, -33.8), k)); face(hero.g, FUSE_AT);
+    if (t < 37.5) poseHeroRun(t * 0.35, 1); hero.head.rotation.x = -0.25;
+  }
+  // 눈 깜빡임
+  const blink = Math.sin(t * 1.7) > 0.97; for (const e of hero.eyes) e.scale.y = blink ? 0.15 : 1;
+
+  // ----- 퓨즈 실루엣: 6.5초에 하늘에 나타나 10.2초에 쿵 -----
+  fuse.g.visible = t > 6.5; const fk = seg(t, 6.8, 10.2); fuse.g.position.set(FUSE_AT.x, lerp(38, 0, easeIn(fk)), FUSE_AT.z); fuse.g.rotation.set(0, (1 - fk) * 0.8 + 0.5, (1 - fk) * 0.25);
+  fuse.red.material.opacity = 0.25 + (t > 10.2 ? 0.15 * (0.5 + 0.5 * Math.sin(t * 3)) : 0) + (t > 33 ? 0.2 : 0);
+
+  scene.updateMatrixWorld(true);
+  // ----- 효과 -----
+  for (const b of beams) b.visible = false; beamLight.intensity = 0;
+  const tip = wiz.star.getWorldPosition(V(0, 0, 0));
+  for (const [hs, idx] of [[20.9, 0], [21.4, 1], [21.9, 2]]) if (t > hs && t < hs + 0.3) { setBeam(beams[idx], tip, V(2.6, 3.4, -45.2)); beamLight.position.copy(tip); beamLight.intensity = 3; }
+  if (t > 24.5 && t < 26.5) { // 빔 대 빔: 가운데에서 부딪힘
+    const mid = V(lerp(1.5, 0.5, Math.sin(t * 5) * 0.5 + 0.5), 3.8, -51.2), fist = big.fists[1].getWorldPosition(V(0, 0, 0));
+    setBeam(beams[0], tip, mid, '#c89aff', 1.6); setBeam(beams[1], fist, mid, '#48ffd2', 1.8); beamLight.position.copy(mid); beamLight.intensity = 5;
+  }
+  if (t > 23.3 && t < 23.6) { setBeam(beams[3], tip, tip.clone().add(V(0, 8, 0)), '#ffffff', 0.6); }
+  setBoom(booms[0], V(0, 1.5, -40), seg(t, 10.2, 11.4), 7, '#ff6a3a');
+  setBoom(booms[1], V(1.5, 3.8, -51), seg(t, 25.6, 26.4), 2.6, '#ffffff');
+  for (const [tt, n] of [[27.2, 2], [28.0, 3], [28.7, 4]]) setBoom(booms[n], V(-1, 6.5, -51), seg(t, tt, tt + 0.5), 2.2, tt === 28.0 ? '#48ffd2' : '#ffe14a');
+  setBoom(booms[5], V(-1, 3, -51), seg(t, 30.2, 32.0), 16, '#ffb04a');
+  setRing(rings[0], V(0, 0, -40), seg(t, 10.2, 11.2), 26);
+  setRing(rings[1], V(-1, 0, -51), seg(t, 30.2, 31.4), 38, '#ffd0a0');
+  setRing(rings[2], V(-5, 0, -52), seg(t, 23.0, 23.7), 8, '#b07aff');
+  updateSparks(t);
+  // 번개 (마법사 등장)
+  bolt.visible = t > 17.0 && t < 17.45 && Math.floor(t * 30) % 2 === 0;
+  if (bolt.visible) { const pts = []; for (let k = 0; k < 12; k++) pts.push(V(WIZ_AT.x + Math.sin(k * 7.3 + Math.floor(t * 30)) * 1.2, 40 - k * 3.4, WIZ_AT.z + Math.cos(k * 3.1) * 0.8)); bolt.geometry.setFromPoints(pts); }
+  flashLight.intensity = (t > 10.2 && t < 10.6 ? 4 : 0) + (t > 17.0 && t < 17.4 ? 6 : 0) + (t > 30.2 && t < 31.0 ? 9 * (1 - seg(t, 30.2, 31.0)) : 0);
+  flashLight.position.set(t > 29 ? -1 : t > 16 ? WIZ_AT.x : 0, t > 16 && t < 29 ? 10 : 4, t > 16 ? -50 : -40);
+}
+
+// ---------- 카메라 (장면마다 각도) ----------
+// 어깨 너머 샷: from 캐릭터 뒤쪽 back만큼, 옆으로 side, 높이 up -> to를 봄
+function overShoulder(from, to, back, side, up) {
+  const d = to.clone().sub(from).setY(0).normalize(), perp = V(-d.z, 0, d.x);
+  return from.clone().sub(d.clone().multiplyScalar(back)).add(perp.multiplyScalar(side)).add(V(0, up, 0));
+}
+function camAt(t) {
+  const h = hero.g.position.clone(), b = big.g.position.clone(), w = wiz.g.position.clone();
+  let pos, look, fov = 50, roll = 0;
+  if (t < 3) { const k = ease(seg(t, 0, 3)); pos = h.clone().add(V(lerp(0.4, 1.4, k), lerp(0.5, 0.9, k), lerp(3.6, 4.6, k))); look = h.clone().add(V(0, 1.1, -7)); fov = 62; }   // 아주 낮은 뒤쪽 추적
+  else if (t < 6) { const k = ease(seg(t, 3, 6)); pos = h.clone().add(V(lerp(6.5, 4.2, k), lerp(1.0, 1.6, k), lerp(3, -2, k))); look = h.clone().add(V(-0.3, 1.1, -1.2)); fov = 44; }  // 옆 트래킹 (앞질러 감)
+  else if (t < 7.4) { const k = ease(seg(t, 6.0, 7.4)); pos = h.clone().add(V(1.4, lerp(1.2, 0.5, k), 3.2)); look = h.clone().add(V(0, lerp(1.3, 6, k), -6)); fov = 54; }   // 주인공이 멈추고 위를 봄
+  else if (t < 9.2) { const k = ease(seg(t, 7.4, 9.2)); pos = V(6, 0.5, -17); look = V(0, lerp(16, 11, k), -40); fov = lerp(64, 56, k); roll = -0.05; }  // 낮은 와이드: 아래에 주인공, 위에서 검은 실루엣이 떨어짐
+  else if (t < 13) { const k = seg(t, 9.2, 13); pos = V(lerp(19, 18, k), lerp(3.4, 3.0, k), lerp(-29, -31, k)); look = V(3, 2.2, -38.5); fov = 46; if (t > 9.7 && t < 10.8) fov = lerp(46, 36, Math.sin(seg(t, 9.7, 10.8) * Math.PI)); }  // 옆 와이드 (구출 순간 줌인)
+  else if (t < 15.7) { pos = overShoulder(h, b, 3.8, 1.5, 2.1); look = b.clone().add(V(0, 4.0, 0)); fov = 50; roll = 0.03; }      // 주인공 어깨 너머로 큰 로봇 (올려다봄)
+  else if (t < 17) { pos = overShoulder(b, h, 3.4, -2.8, 6.2); look = h.clone().add(V(0, 1.0, 0)); fov = 42; }                     // 큰 로봇 어깨 너머로 주인공 (내려다봄)
+  else if (t < 19.6) { pos = V(-2.5, 0.5, -44.5); look = w.clone().add(V(0, 1.4, 0)); fov = 52; roll = 0.06; }                    // 마법사 로우앵글
+  else if (t < 20.8) { const k = ease(seg(t, 19.6, 20.8)); pos = overShoulder(b, w, -6.5, lerp(2.5, 1.5, k), 4.2); look = b.clone().add(V(0, 3.4, 0)); fov = 44; }  // 큰 로봇 정면 미디엄 (뒤로 마법사)
+  else if (t < 22.5) { const a = lerp(3.8, 5.3, seg(t, 20.8, 22.5)); pos = V(DUEL.x + Math.cos(a) * 13, 4.2, DUEL.z + Math.sin(a) * 13); look = V(0.5, 3, -48); fov = 48; }  // 방사능 숲 쪽에서 돌아보는 궤도 (뒤로 실루엣)
+  else if (t < 24.5) { pos = V(-13, 1.6, -43); look = b.clone().add(V(0, 3, 0)); fov = 50; }                                       // 점프 추적 (로우)
+  else if (t < 26.5) { const k = seg(t, 24.5, 26.5); pos = V(lerp(17, 14, k), 3.8, -51.5); look = V(0.5, 3.9, -51.5); fov = 40; }  // 빔 충돌 옆모습
+  else if (t < 29.4) { const a = lerp(2.2, 3.4, seg(t, 26.5, 29.4)); pos = V(-1 + Math.cos(a) * 12, 0.8, -51 + Math.sin(a) * 12); look = V(-1, 6.5, -51); fov = 56; roll = 0.05; }  // 공중전 로우앵글 궤도
+  else if (t < 31.6) { const k = ease(seg(t, 29.4, 31.6)); pos = V(lerp(21, 23, k), lerp(9, 11, k), lerp(-31, -28, k)); look = V(-1, 2.5, -51); fov = 46; }  // 대폭발 와이드
+  else if (t < 33) { const k = ease(seg(t, 31.6, 33)); pos = V(lerp(9, 7, k), lerp(3.2, 2.2, k), lerp(-42, -43, k)); look = V(-1, 0.4, -51); fov = 44; }      // 쓰러진 둘
+  else if (t < 37) { const k = ease(seg(t, 33, 37)); pos = overShoulder(h, FUSE_AT, lerp(6.5, 5.2, k), 2.4, 2.2); look = FUSE_AT.clone().add(V(0, 3.4, 0)); fov = lerp(50, 44, k); }  // 주인공 등 뒤 -> 실루엣
+  else { const k = ease(seg(t, 37, 40)); pos = vlerp(overShoulder(h, FUSE_AT, 5.2, 2.4, 2.2), overShoulder(h, FUSE_AT, 3.2, 1.9, 2.0), k); look = FUSE_AT.clone().add(V(0, lerp(3.4, 4.2, k), 0)); fov = lerp(44, 36, k); }  // 천천히 밀고 들어감
+  // 흔들림
+  const sh = (t > 10.2 && t < 11.2 ? 0.5 * (1 - seg(t, 10.2, 11.2)) : 0) + (t > 30.2 && t < 31.6 ? 0.8 * (1 - seg(t, 30.2, 31.6)) : 0) + (t > 17.0 && t < 17.5 ? 0.25 : 0) + (t > 25.6 && t < 26 ? 0.2 : 0);
+  if (sh) pos.add(V(Math.sin(t * 91) * sh, Math.sin(t * 77) * sh * 0.6, Math.cos(t * 83) * sh * 0.5));
+  camera.position.copy(pos); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(look); camera.rotateZ(roll);
+}
+
+// ---------- 2D 합성: 레터박스, 말풍선(영어), 자막(한국어), 페이드, 타이틀 ----------
+const BAR = 64;
+function headOf(who) {
+  const o = who === 'hero' ? hero.head.getWorldPosition(V(0, 0, 0)).add(V(0, 0.9, 0)) : who === 'big' ? big.head.getWorldPosition(V(0, 0, 0)).add(V(0, 1.6, 0)) : wiz.head.getWorldPosition(V(0, 0, 0)).add(V(0, 1.6, 0));
+  const p = o.project(camera); return { x: (p.x * 0.5 + 0.5) * W, y: (-p.y * 0.5 + 0.5) * H, behind: p.z > 1 };
+}
+function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function bubble(c, text, x, y, k, color) {
+  c.save(); c.globalAlpha = Math.min(1, k * 6, (1 - k) * 6 + 0.001);
+  c.font = '800 30px "Arial Black", "Segoe UI", sans-serif'; const w = c.measureText(text).width + 44, h = 58;
+  let bx = clamp(x - w / 2, 20, W - w - 20), by = clamp(y - h - 34, BAR + 12, H - BAR - h - 70);
+  const pop = 1 + Math.max(0, 0.15 - k) * 2; c.translate(bx + w / 2, by + h / 2); c.scale(pop, pop); c.translate(-(bx + w / 2), -(by + h / 2));
+  c.fillStyle = '#ffffff'; c.strokeStyle = '#120a24'; c.lineWidth = 5;
+  roundRect(c, bx, by, w, h, 22); c.fill(); c.stroke();
+  const tx = clamp(x, bx + 30, bx + w - 30); c.beginPath(); c.moveTo(tx - 14, by + h - 2); c.lineTo(tx + 6, by + h + 24); c.lineTo(tx + 14, by + h - 2); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = '#ffffff'; c.fillRect(tx - 12, by + h - 6, 24, 6);
+  c.fillStyle = color; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, bx + w / 2, by + h / 2 + 1); c.restore();
+}
+function compose(t) {
+  g2.drawImage(renderer.domElement, 0, 0, W, H);
+  // 플래시
+  const fl = (t > 10.2 && t < 10.5 ? 0.55 * (1 - seg(t, 10.2, 10.5)) : 0) + (t > 17.0 && t < 17.35 && Math.floor(t * 30) % 2 === 0 ? 0.6 : 0) + (t > 30.2 && t < 31.2 ? 1 - seg(t, 30.2, 31.2) : 0);
+  if (fl > 0) { g2.fillStyle = `rgba(255,250,240,${fl})`; g2.fillRect(0, 0, W, H); }
+  // 비네트
+  const vg = g2.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.85); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.45)'); g2.fillStyle = vg; g2.fillRect(0, 0, W, H);
+  // 레터박스
+  g2.fillStyle = '#000'; g2.fillRect(0, 0, W, BAR); g2.fillRect(0, H - BAR, W, BAR);
+  // 대사
+  for (const L of LINES) {
+    if (t < L.a || t > L.b) continue;
+    const k = (t - L.a) / (L.b - L.a);
+    if (L.who) { const p = headOf(L.who); if (!p.behind && p.x > -100 && p.x < W + 100) bubble(g2, L.en, p.x, p.y, k, { hero: '#2a3a8a', big: '#1a2148', wiz: '#5a2aa0' }[L.who]); }
+    g2.save(); g2.globalAlpha = Math.min(1, k * 8, (1 - k) * 8); g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.lineJoin = 'round';
+    if (!L.who) { g2.font = 'italic 700 26px Georgia, serif'; g2.lineWidth = 6; g2.strokeStyle = '#000'; g2.strokeText(L.en, W / 2, H - BAR - 44); g2.fillStyle = '#e8e0ff'; g2.fillText(L.en, W / 2, H - BAR - 44); }
+    g2.font = '800 30px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif'; g2.lineWidth = 7; g2.strokeStyle = '#000'; g2.strokeText(L.ko, W / 2, H - BAR / 2); g2.fillStyle = '#ffe14a'; g2.fillText(L.ko, W / 2, H - BAR / 2);
+    g2.restore();
+  }
+  // 시작 타이틀
+  if (t < 2.6) { const a = Math.min(1, (2.6 - t) * 1.5); g2.save(); g2.globalAlpha = a; g2.textAlign = 'center'; g2.font = '900 22px "Arial Black", sans-serif'; g2.fillStyle = '#9cff7a'; g2.fillText('SERVER BUSTERS × TREE BUSTER', W / 2, BAR + 40); g2.restore(); }
+  // 끝: 페이드 + TO BE CONTINUED
+  if (t > 37.6) { const a = ease(seg(t, 37.6, 38.8)); g2.fillStyle = `rgba(0,0,0,${a})`; g2.fillRect(0, 0, W, H); }
+  if (t > 38.4) { const a = ease(seg(t, 38.4, 39.2)); g2.save(); g2.globalAlpha = a; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.font = '900 54px "Arial Black", sans-serif'; g2.fillStyle = '#ff2a4a'; g2.shadowColor = '#ff2a4a'; g2.shadowBlur = 24; g2.fillText('TO BE CONTINUED...', W / 2, H / 2 - 20); g2.shadowBlur = 0; g2.font = '800 26px "Malgun Gothic", sans-serif'; g2.fillStyle = '#ffffff'; g2.fillText('업데이트 4 · 다음 이야기에 계속', W / 2, H / 2 + 40); g2.restore(); }
+  if (t < 0.6) { g2.fillStyle = `rgba(0,0,0,${1 - t / 0.6})`; g2.fillRect(0, 0, W, H); }
+}
+function frame(t) { sceneAt(t); camAt(t); renderer.render(scene, camera); compose(t); }
+
+// ---------- 재생 / 녹화 ----------
+const st = document.getElementById('st'), seek = document.getElementById('seek');
+let playing = false, t0 = 0, cur = 0;
+function tick(now) { if (!playing) return; cur = (now - t0) / 1000; if (cur >= LEN) { cur = LEN; playing = false; } frame(cur); seek.value = cur; st.textContent = cur.toFixed(1) + '초'; if (playing) requestAnimationFrame(tick); }
+document.getElementById('play').onclick = () => { playing = true; t0 = performance.now() - (cur >= LEN ? 0 : cur) * 1000; if (cur >= LEN) cur = 0; requestAnimationFrame(tick); };
+seek.oninput = () => { playing = false; cur = +seek.value; frame(cur); st.textContent = cur.toFixed(1) + '초'; };
+// 녹화: 프레임마다 멈춘 상태로 그리고(시간 무관), 잠깐만 녹화를 켜서 1프레임씩 담음 -> 느린 PC에서도 30fps 정확
+async function record(onProgress) {
+  const stream = out.captureStream(0), track = stream.getVideoTracks()[0];
+  const type = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+  const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6000000 }), parts = [];
+  rec.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  frame(0); rec.start(); rec.pause();
+  for (let i = 0; i <= LEN * FPS; i++) {
+    frame(i / FPS);
+    rec.resume(); track.requestFrame(); await wait(1000 / FPS); rec.pause();
+    if (onProgress && i % 30 === 0) onProgress(i / (LEN * FPS));
+  }
+  rec.resume(); await wait(60);
+  const done = new Promise(r => { rec.onstop = r; }); rec.stop(); await done;
+  return new Blob(parts, { type: 'video/webm' });
+}
+document.getElementById('rec').onclick = async () => {
+  playing = false; st.textContent = '녹화 중...';
+  const blob = await record(k => { st.textContent = `녹화 중 ${Math.round(k * 100)}%`; });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'opening.webm'; a.click(); st.textContent = '저장했어요 (opening.webm)';
+};
+// 헤드리스 렌더용: 장면 스틸 + 영상을 window.__files에 담음 (#render)
+async function renderAll() {
+  const files = {}, stills = [[2.0, 'still_run'], [8.4, 'still_fuse'], [10.3, 'still_rescue'], [14.4, 'still_thanks'], [18.6, 'still_wizard'], [25.4, 'still_duel'], [30.5, 'still_boom'], [36.5, 'still_end']];
+  for (const [t, n] of stills) { frame(t); files['사진/' + n + '.jpg'] = out.toDataURL('image/jpeg', 0.9); }
+  window.__stillsDone = true;
+  const blob = await record(k => { window.__progress = k; });
+  files['영상/opening.webm'] = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
+  window.__files = files;
+}
+window.renderAll = renderAll;
+frame(0.8);
+if (location.hash === '#render') renderAll();
+</script>
+</body>
+</html>
