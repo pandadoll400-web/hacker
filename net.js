@@ -177,7 +177,7 @@ function onLive(v) {
   if (!forHere(m)) return;
   const wait = (Number(m.at) || 0) - NET.now();
   if (wait < -30000) return;                          // 늦게 들어온 사람에게 지난 메시지는 안 띄움
-  setTimeout(() => { if (typeof serverMessage === 'function') serverMessage(m.text.trim().slice(0, 200)); }, Math.max(0, wait));
+  setTimeout(() => { if (typeof serverMessage === 'function') serverMessage(m.text.trim().slice(0, 200), m.who); }, Math.max(0, wait));
 }
 
 const NET = {
@@ -277,11 +277,12 @@ const NET = {
     try { if (!(await this.b.get('names/' + ADMIN_NICK))) await this.b.set('names/' + ADMIN_NICK, this.user.uid).catch(() => {}); await this.b.set('admins/' + this.user.uid, true); return ''; } catch { this.autoClaim = false; return '관리자로 등록하지 못했어요'; }
   },
   // 서버 전체 메시지: 보내는 즉시 모두에게 "대장장이 : 내용"
-  async sendMsg(text) {
+  // who: 말하는 캐릭터 (smith 대장장이 / cyber 사이버). 비우면 관리자 패널에서 고른 것
+  async sendMsg(text, who) {
     text = String(text || '').trim().slice(0, 200);
     if (!text) return '메시지를 입력해 주세요';
     if (!this.admin) return '관리자만 보낼 수 있어요';
-    try { await this.writeMsg({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, at: this.b.TS, where: adminWhereNow() }); return ''; } catch (e) { return writeFail(e); }
+    try { await this.writeMsg({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, at: this.b.TS, where: adminWhereNow(), who: who || (typeof liveWho !== 'undefined' ? liveWho : 'smith') }); return ''; } catch (e) { return writeFail(e); }
   },
   // kind 1~3 일반 스냅, 4 비밀!(마법사), 5 트리버스터 스냅(ev: 켤 특성 이벤트 3개). opt.where로 장소를 정할 수 있음
   async sendSnap(kind = 1, opt = {}) {

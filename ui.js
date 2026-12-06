@@ -38,11 +38,15 @@ function feed(text) {
 }
 // 서버 전체 메시지: 대장장이 머리 + " : 내용". 바로 뜨고 2초 뒤 사라짐. 여러 개면 아래로 쌓임
 const msgLog = [];                                   // 보여 준 메시지 기록 (테스트용)
-function serverMessage(text) {
+// 전체 메시지를 말하는 캐릭터 (관리자 패널 메시지 칸 밑에서 고름)
+const SPEAKERS = { smith: { name: '대장장이', icon: 'smith' }, cyber: { name: '사이버', icon: 'cyber' } };
+let liveWho = 'smith';
+try { const w = localStorage.getItem('abuse_livewho'); if (Object.hasOwn(SPEAKERS, w || '')) liveWho = w; } catch { /* 저장소 막힘 */ }
+function serverMessage(text, who) {
   text = String(text);
   msgLog.push(text);
-  const box = $('smsg'), row = el('div', 'sm-row'), img = el('img');
-  img.src = iconURL('smith'); img.alt = '대장장이';
+  const sp = SPEAKERS[Object.hasOwn(SPEAKERS, who || '') ? who : 'smith'], box = $('smsg'), row = el('div', 'sm-row'), img = el('img');
+  img.src = iconURL(sp.icon); img.alt = sp.name;
   row.append(img, el('p', '', ': ' + text));
   box.append(row);
   while (box.children.length > 4) box.firstElementChild.remove();
@@ -137,7 +141,7 @@ function signature() {
   if (panel === 'dex') return JSON.stringify([S.dex, on('luck')]);
   if (panel === 'code') return JSON.stringify(codeMsg);
   if (panel === 'set') return JSON.stringify([S.sound, NET.state, NET.user, NET.synced, NET.kicked, NET.admin, NET.hasAdmin]);
-  if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, !!R.snap, zoneOpened(), zone9Opened(), zoneArm, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()]), adminTab, LIVE.poll && [LIVE.poll.id, pollCount('w'), pollCount('l')], LIVE.fuseAdd, (LIVE.raw && LIVE.raw.codes) || {}, tbOpen(), adminWhere, eventOn('tbspeed'), eventOn('concert')]);
+  if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, !!R.snap, zoneOpened(), zone9Opened(), zoneArm, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()]), adminTab, LIVE.poll && [LIVE.poll.id, pollCount('w'), pollCount('l')], LIVE.fuseAdd, (LIVE.raw && LIVE.raw.codes) || {}, tbOpen(), adminWhere, liveWho, eventOn('tbspeed'), eventOn('concert')]);
   if (panel === 'login') return JSON.stringify([NET.state, NET.busy, NET.user, loginMsg]);
   if (panel === 'spawnpick') return String(NET.admin);
   if (panel === 'fusepick') return JSON.stringify([NET.admin, LIVE.fuseAdd]);
@@ -309,6 +313,19 @@ const ADMIN_TABS = [['events', '특성 럭', 'luck2'], ['snap', '스냅', 'smith
 Object.assign(ICON_ART, {
   tbspeed: p => { glow(p.c, 0, 0, 30, '#9cff7a', 0.5); p.move(-6, 4, () => axeIconArt(p, 1), -0.5, 0.9); p.poly([10, -26, 0, -2, 8, -2, 2, 24, 22, -6, 13, -6, 20, -26], '#ffe14a', 2.2); p.text('40%', 0, 26, 11, '#eaffd8'); },
   concert: p => { glow(p.c, 0, 0, 30, '#ffd23f', 0.5); p.move(0, 26, () => concertStageArt(p, 0), 0, 0.22); p.text('♪', -14, -10, 20, '#ff9ad0'); p.text('♫', 14, -16, 18, '#7ad8ff'); },
+  // 사이버 캐릭터 (전체 메시지용): 네온 바이저 헬멧 + 안테나 + 보라 후드 + 회로 무늬
+  cyber: p => {
+    glow(p.c, 0, 0, 30, '#48ffd2', 0.4);
+    p.path(q => { q.moveTo(-26, 30); q.quadraticCurveTo(-28, 4, -20, -6); q.lineTo(20, -6); q.quadraticCurveTo(28, 4, 26, 30); q.closePath(); }, '#5a2aa0', 2.6, [-28, -6, 56, 36]);
+    p.line([-12, 14, -4, 14, -4, 24], '#48ffd2', 1.8); p.line([12, 12, 4, 12, 4, 26], '#ff4fa3', 1.8); p.circ(-4, 24, 1.8, '#48ffd2', 0); p.circ(4, 26, 1.8, '#ff4fa3', 0);
+    for (const s of [-1, 1]) { p.line([s * 20, -20, s * 26, -34], '#9aa4c8', 2.4); p.circ(s * 26, -35, 3, s < 0 ? '#48ffd2' : '#ff4fa3', 1.4); }
+    p.circ(0, -14, 21, '#2a3048', 2.6);
+    p.rect(-17, -22, 34, 13, '#0a1220', 6, 2);
+    glow(p.c, 0, -15, 16, '#48ffd2', 0.6);
+    for (const x of [-9, -5, 5, 9]) p.rect(x - 1.6, -18.5, 3.2, 3.2, '#48ffd2', 0.6, 0);
+    p.line([-6, -4, 6, -4], '#ff4fa3', 2);
+    p.gloss(-10, -28, 5, 2);
+  },
   t_santa: p => { glow(p.c, 0, 0, 30, '#ff4a5a', 0.5); p.path(q => { q.moveTo(-20, 8); q.quadraticCurveTo(-14, -20, 8, -26); q.quadraticCurveTo(24, -26, 26, -6); q.quadraticCurveTo(18, -14, 12, -10); q.quadraticCurveTo(14, -2, 18, 8); q.closePath(); }, '#e8283a', 2.4, [-20, -26, 46, 34]); p.rect(-24, 4, 48, 12, '#ffffff', 6, 2.4); p.circ(27, -4, 6, '#ffffff', 2.2); p.eyes(-2, -6, 6, 2.2); },
   traitluck: p => { glow(p.c, 0, 0, 32, '#ff7ad9', 0.45); p.move(-6, 26, () => traitMachineArt(p), 0, 0.2); p.move(14, 8, () => cloverArt(p, '#3fd46a'), 0.2, 0.55); p.text('UP', 14, 26, 11, '#fff6c0'); },
   treebuster: p => { p.move(0, 30, () => tbTreeArt(p, 1, 0, 0), 0, 0.3); p.move(14, 18, () => axeIconArt(p, 5), 0.4, 0.55); },
@@ -630,7 +647,10 @@ const BUILD = {
     const f = el('form', 'lv-form'), i = el('input'), pv = el('div', 'lv-prev'), img = el('img'), txt = el('span', '', ': ...');
     i.id = 'lmsg'; i.maxLength = 200; i.autocomplete = 'off'; i.placeholder = '모두에게 보낼 메시지'; i.setAttribute('aria-label', '서버 메시지');
     f.append(i, el('button', 'go', '전송'));
-    img.src = iconURL('smith'); img.alt = '대장장이'; pv.append(img, txt);
+    img.src = iconURL(SPEAKERS[liveWho].icon); img.alt = SPEAKERS[liveWho].name; pv.append(img, txt);
+    // 말하는 캐릭터 고르기 (메시지 칸 밑)
+    const pick = el('div', 'lv-who');
+    for (const [k, sp] of Object.entries(SPEAKERS)) { const b = btn('', () => { liveWho = k; try { localStorage.setItem('abuse_livewho', k); } catch { /* 저장소 막힘 */ } sfx('click'); panelSig = ''; refreshPanel(); }, false, 'lv-whob' + (liveWho === k ? ' on' : '')), im = el('img'); im.src = iconURL(sp.icon); im.alt = ''; b.append(im, el('span', '', sp.name)); b.setAttribute('aria-pressed', String(liveWho === k)); pick.append(b); }
     i.oninput = () => { txt.textContent = ': ' + (i.value.trim() || '...'); };
     setTimeout(() => { if ($('lmsg')) $('lmsg').oninput(); });
     f.onsubmit = async e => {
@@ -642,7 +662,7 @@ const BUILD = {
       if ($('lmsg')) $('lmsg').value = '';
       liveSent = t; refreshPanel();
     };
-    const out = [where, whereNote, h1, f, pv, el('p', 'muted', '전송을 누르면 바로 고른 장소에 있는 플레이어 화면 위에 "대장장이 : 메시지"로 떠요.')];
+    const out = [where, whereNote, h1, f, pv, pick, el('p', 'muted', `전송을 누르면 바로 고른 장소에 있는 플레이어 화면 위에 "${SPEAKERS[liveWho].name} : 메시지"로 떠요.`)];
     if (liveSent) out.push(el('p', 'lv-sent', `보냄: ${liveSent}`));
     const spawn = el('div', 'lv-spawn');
     spawn.append(btn('도감에서 골라 스폰하기', () => openPanel('spawnpick'), false, 'go wide'), el('small', '', '고른 캐릭터가 접속한 모든 플레이어 맵(그 사람이 있는 지형)에 하늘에서 떨어져요'));
