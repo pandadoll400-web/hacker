@@ -74,6 +74,7 @@ function render(dt = 0.016) {
   if (tbOpen() && vis(BASE_TB_PORTAL.y, 200)) list.push([BASE_TB_PORTAL.y, () => drawTreePortal(ctx, BASE_TB_PORTAL.x, BASE_TB_PORTAL.y, t, '트리버스터', 0.5)]);
   if (vis(TB_PORTAL.y, 200)) list.push([TB_PORTAL.y, () => drawTreePortal(ctx, TB_PORTAL.x, TB_PORTAL.y, t, '기지로')]);
   if (vis(AXE_SHOP.y, 200)) list.push([AXE_SHOP.y, () => drawAxeShop(t)]);
+  if (tbFuseShown() && vis(TBFUSE_AT.y, 220)) list.push([TBFUSE_AT.y, () => drawTbFuseShadow(t)]);
   for (const tr of tbTrees()) if (vis(tr.y, 220)) list.push([tr.y, () => drawTBTree(tr, t)]);
   if (eventOn('concert') && vis(CONCERT_AT.y, 260)) list.push([CONCERT_AT.y, () => drawConcert(t)]);
   for (const o of R.owners) if (vis(o.y, 150)) list.push([o.state === 'sleep' ? o.y + 10 : o.y + 30, () => drawOwner(o, t)]);
@@ -148,6 +149,17 @@ function drawConcert(t) {
   if (!calmMotion) for (let k = 0; k < 5; k++) { const f = (t * 0.45 + k / 5) % 1; ctx.globalAlpha = 1 - f; label(k % 2 ? '♪' : '♫', x - 80 + k * 40 + Math.sin(t * 2 + k) * 10, y - 120 - f * 90, 18, lights[k % 4]); }
   ctx.globalAlpha = 1;
   label(`콘서트! ${clockText(eventLeft('concert'))} · 캐기 빨라짐`, x, y + 22, 12, '#3a0d2c', '#ffd23fee');
+}
+// 트리버스터 숲 퓨즈 (업데이트 4 예정): 검정 실루엣 + 붉은 빛, 눌러도 반응 없음
+let tbFuseShadowSprite = null;
+function drawTbFuseShadow(t) {
+  const b = BUILD_ART.tbfuse, { x, y } = TBFUSE_AT, k = 0.62;
+  if (!tbFuseShadowSprite) tbFuseShadowSprite = silhouette(buildingSprite('tbfuse'), '#05030c');
+  shadow(ctx, x, y + 2, b.box[2] * k * 0.42, 0.7);
+  glow(ctx, x, y - 70, 110, '#ff2a4a', 0.16 + (calmMotion ? 0 : Math.sin(t * 2) * 0.05));
+  ctx.globalAlpha = 0.94; ctx.drawImage(tbFuseShadowSprite, x + b.box[0] * k, y + b.box[1] * k, b.box[2] * k, b.box[3] * k); ctx.globalAlpha = 1;
+  label('곧 출시됩니다', x, y + b.box[1] * k - 10, 11, '#ffd0d8', '#140d2cd0');
+  label('트리버스터 퓨즈 ???', x, y + 18, 12, '#9a92b8', '#140d2ce6');
 }
 function drawAxeShop(t) {
   const hot = isHot('axe');

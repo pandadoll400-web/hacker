@@ -39,7 +39,7 @@ function feed(text) {
 // 서버 전체 메시지: 대장장이 머리 + " : 내용". 바로 뜨고 2초 뒤 사라짐. 여러 개면 아래로 쌓임
 const msgLog = [];                                   // 보여 준 메시지 기록 (테스트용)
 // 전체 메시지를 말하는 캐릭터 (관리자 패널 메시지 칸 밑에서 고름)
-const SPEAKERS = { smith: { name: '대장장이', icon: 'smith' }, cyber: { name: '사이버', icon: 'cyber' } };
+const SPEAKERS = { smith: { name: '대장장이', icon: 'smith' }, cyber: { name: '사이버', icon: 'cyber' }, lumber: { name: '나무꾼', icon: 'lumberface' } };
 let liveWho = 'smith';
 try { const w = localStorage.getItem('abuse_livewho'); if (Object.hasOwn(SPEAKERS, w || '')) liveWho = w; } catch { /* 저장소 막힘 */ }
 function serverMessage(text, who) {
@@ -141,7 +141,7 @@ function signature() {
   if (panel === 'dex') return JSON.stringify([S.dex, on('luck')]);
   if (panel === 'code') return JSON.stringify(codeMsg);
   if (panel === 'set') return JSON.stringify([S.sound, NET.state, NET.user, NET.synced, NET.kicked, NET.admin, NET.hasAdmin]);
-  if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, !!R.snap, zoneOpened(), zone9Opened(), zoneArm, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()]), adminTab, LIVE.poll && [LIVE.poll.id, pollCount('w'), pollCount('l')], LIVE.fuseAdd, (LIVE.raw && LIVE.raw.codes) || {}, tbOpen(), adminWhere, liveWho, eventOn('tbspeed'), eventOn('concert')]);
+  if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, !!R.snap, zoneOpened(), zone9Opened(), zoneArm, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()]), adminTab, LIVE.poll && [LIVE.poll.id, pollCount('w'), pollCount('l')], LIVE.fuseAdd, (LIVE.raw && LIVE.raw.codes) || {}, tbOpen(), adminWhere, liveWho, tbFuseShown(), eventOn('tbspeed'), eventOn('concert')]);
   if (panel === 'login') return JSON.stringify([NET.state, NET.busy, NET.user, loginMsg]);
   if (panel === 'spawnpick') return String(NET.admin);
   if (panel === 'fusepick') return JSON.stringify([NET.admin, LIVE.fuseAdd]);
@@ -313,6 +313,16 @@ const ADMIN_TABS = [['events', '특성 럭', 'luck2'], ['snap', '스냅', 'smith
 Object.assign(ICON_ART, {
   tbspeed: p => { glow(p.c, 0, 0, 30, '#9cff7a', 0.5); p.move(-6, 4, () => axeIconArt(p, 1), -0.5, 0.9); p.poly([10, -26, 0, -2, 8, -2, 2, 24, 22, -6, 13, -6, 20, -26], '#ffe14a', 2.2); p.text('40%', 0, 26, 11, '#eaffd8'); },
   concert: p => { glow(p.c, 0, 0, 30, '#ffd23f', 0.5); p.move(0, 26, () => concertStageArt(p, 0), 0, 0.22); p.text('♪', -14, -10, 20, '#ff9ad0'); p.text('♫', 14, -16, 18, '#7ad8ff'); },
+  // 나무꾼 얼굴 (전체 메시지용, 트리버스터 콜라보): 동그란 살구색 얼굴 + 갈색 카우보이 모자
+  lumberface: p => {
+    glow(p.c, 0, 2, 30, '#9cff7a', 0.3);
+    p.circ(0, 6, 22, '#fbe0c4', 2.6);
+    p.circ(-8, 6, 3.2, INK, 0); p.circ(8, 6, 3.2, INK, 0); p.smile(0, 15, 4); p.blush(0, 13, 14, 2);
+    p.oval(0, -12, 34, 8, '#8a5226', 2.6);
+    p.path(q => { q.moveTo(-19, -12); q.quadraticCurveTo(-18, -36, 0, -36); q.quadraticCurveTo(18, -36, 19, -12); q.closePath(); }, '#a8642c', 2.6, [-19, -36, 38, 24]);
+    p.rect(-19, -19, 38, 6, '#5a3418', 1, 0);
+    p.gloss(-8, -30, 5, 2);
+  },
   // 사이버 캐릭터 (전체 메시지용): 네온 바이저 헬멧 + 안테나 + 보라 후드 + 회로 무늬
   cyber: p => {
     glow(p.c, 0, 0, 30, '#48ffd2', 0.4);
@@ -366,9 +376,13 @@ function tbAdminRows() {
     el('small', '', '대장장이가 불꽃 숲에서 일반 숲으로 내려와 망치를 찍어요. 특성 이벤트 3개(무작위) 5분, 그동안 나무에서 떨어지는 캐릭터에 그 특성이 붙을 수 있어요'),
     btn(R.snap ? '스냅 진행 중...' : '비밀!', async () => { const e = await NET.sendSnap(4, { where: 'tb' }); toast(e || 'MAGIC SNAP! 트리버스터에 있는 사람에게 보냈어요'); if (e) sfx('bad'); refreshPanel(); }, !!R.snap, 'secret-btn wide'),
     el('small', '', '마법사가 일반 숲에 나타나 빔을 쏘는 스냅이에요. 나무 캐기 40% 단축 + 2배럭 5분'));
+  // 오프닝 컷신 (모두에게) + 트리버스터 숲 퓨즈 실루엣
+  const cs = el('div', 'lv-card');
+  cs.append(el('b', 'lv-sub', '업데이트 4 오프닝 컷신'), btn('오프닝 컷신 모두에게 재생', async () => { const e = await NET.sendCutscene(); toast(e || '컷신 재생! 접속한 모두의 화면에 오프닝 영상이 떠요'); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel(); }, false, 'go wide cut-btn'),
+    el('small', '', tbFuseShown() ? '트리버스터 마을에 퓨즈 실루엣이 이미 있어요. 다시 누르면 영상만 다시 재생돼요' : '장소 선택과 상관없이 접속한 모두에게 재생돼요. 처음 누르면 트리버스터 마을에 검은 퓨즈 실루엣이 영구로 생겨요'));
   const s3 = el('div', 'lv-card');
   s3.append(el('b', 'lv-sub', '스냅3 · 트리버스터 스냅'), btn(R.snap ? '스냅 진행 중...' : '스냅3 · 나무꾼이 도끼로 찍기 (모두에게)', () => sendSnapUI(3), !!R.snap, 'tb-btn wide'), el('small', '', `나무꾼이 하늘에서 내려와 도끼로 땅을 찍어요. ${SNAP3_EVENTS.map(id => EVENTS[id].short).join(', ')} 5분`));
-  return [d, sp, cc, ts, s3];
+  return [d, cs, sp, cc, ts, s3];
 }
 let adminTab = 'events';
 // "1m", "5b", "2500" -> 숫자
@@ -1107,6 +1121,19 @@ function updateSong() {
   }
   return true;
 }
+// 오프닝 컷신 (업데이트 4 영상): 관리자가 모두에게 재생. 전체 화면, 건너뛰기, 끝나면 닫힘
+const CUT_SRC = encodeURI('업데이트 4/영상/opening.webm');
+function playCutscene() {
+  const box = $('cutscene');
+  if (!box) return false;
+  const v = el('video'), x = btn('건너뛰기 ×', () => closeCutscene(), false, 'cut-skip');
+  v.src = CUT_SRC; v.autoplay = true; v.playsInline = true; v.muted = true; v.setAttribute('aria-label', '업데이트 4 오프닝 영상');
+  v.onended = () => closeCutscene(); v.onerror = () => closeCutscene();
+  box.replaceChildren(v, x); box.hidden = false; R.input.x = R.input.y = 0;
+  const pr = v.play && v.play(); if (pr && pr.catch) pr.catch(() => {});
+  return true;
+}
+function closeCutscene() { const box = $('cutscene'); if (!box || box.hidden) return; const v = box.querySelector('video'); if (v) { v.pause(); v.removeAttribute('src'); v.load && v.load(); } box.replaceChildren(); box.hidden = true; }
 // 투표창: 새 투표가 오면 화면에 15초 동안 W / L 버튼
 const POLL_SHOW_MS = 15000;
 let pollKey = '', pollSeen = '', pollUntil = 0;

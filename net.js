@@ -73,7 +73,7 @@ async function firebaseBackend() {
 
 // 관리자 페이지에서 보내는 실시간 서버 메시지와 이벤트 (로그인 안 해도 받음)
 const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'luck4', 'santa', 'village', 'snowball', 'treebuster', 'traitluck', 'tbspeed', 'concert'];
-const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, trio: 0, holy: 0, traitm: 0, traitAdd: [], fuseAdd: [], poll: null, votes: {} };
+const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, trio: 0, holy: 0, traitm: 0, tbfuse: 0, traitAdd: [], fuseAdd: [], poll: null, votes: {} };
 // 투표 표 세기: 사람들이 누른 것(votes/{투표id}) + 관리자가 조종한 수(live/poll의 w, l)
 const pollCount = side => { const p = LIVE.poll; if (!p) return 0; return Math.max(0, Object.values(LIVE.votes || {}).filter(v => v === side).length + (Number(p[side]) || 0)); };
 let pollOff = null, pollWatch = '';
@@ -118,6 +118,13 @@ function gotHoly(at) {
   if (typeof openHoly === 'function') openHoly(NET.now() - at < 15000);
 }
 // 트레이트 머신 공개 (world/traitm 또는 msg.traitm)
+// 트리버스터 숲 퓨즈 실루엣 (world/tbfuse 또는 msg.tbfuse)
+function gotTbFuse(at) {
+  at = Number(at) || 1;
+  if (LIVE.tbfuse) return;
+  LIVE.tbfuse = at;
+  if (typeof openTbFuse === 'function') openTbFuse();
+}
 function gotTraitM(at) {
   at = Number(at) || 1;
   if (LIVE.traitm) return;
@@ -131,6 +138,7 @@ function onWorld(v) {
   if (v.trio) gotTrio(v.trio.at);
   if (v.holy) gotHoly(v.holy.at);
   if (v.traitm) gotTraitM(v.traitm.at);
+  if (v.tbfuse) gotTbFuse(v.tbfuse.at);
 }
 function onLive(v) {
   v = v && typeof v === 'object' ? v : {};
@@ -169,6 +177,15 @@ function onLive(v) {
     if (NET.now() - (Number(sk.at) || 0) < 10000) { if (sk.kind === 'trait') { if (typeof skipTrait === 'function') skipTrait(); } else if (typeof skipFuse === 'function') skipFuse(); }
   };
   trySkip(v.skip);
+  // 오프닝 컷신: 접속한 모두에게 (10초 안의 것만, 한 번만)
+  const tryCut = ct => {
+    if (!ct || !ct.id || LIVE.said.has('c' + ct.id)) return;
+    LIVE.said.add('c' + ct.id);
+    if (NET.now() - (Number(ct.at) || 0) < 10000 && typeof playCutscene === 'function') playCutscene();
+  };
+  tryCut(v.cut);
+  if (v.msg && v.msg.cut) tryCut(v.msg);
+  if (v.msg && v.msg.tbfuse) gotTbFuse(v.msg.tbfuse);
   if (v.msg && v.msg.skip) trySkip(v.msg);
   if (v.msg && typeof v.msg.spawn === 'string') trySpawn({ id: v.msg.id, item: v.msg.spawn, at: v.msg.at, where: v.msg.where });
   const m = v.msg;
@@ -360,7 +377,7 @@ const NET = {
   msgEv() { const m = LIVE.raw && LIVE.raw.msg; return m && m.ev && typeof m.ev === 'object' ? { ...m.ev } : {}; },
   writeMsg(o) {
     const m = LIVE.raw && LIVE.raw.msg, ev = this.msgEv(), out = Object.keys(ev).length ? { ...o, ev } : { ...o };
-    for (const k of ['zone8', 'zone9', 'trio', 'holy', 'traitm']) if (m && m[k] && !out[k]) out[k] = m[k];     // 생성된 지형, 피닉스 표시도 계속 이어 담음
+    for (const k of ['zone8', 'zone9', 'trio', 'holy', 'traitm', 'tbfuse']) if (m && m[k] && !out[k]) out[k] = m[k];     // 생성된 지형, 피닉스 표시도 계속 이어 담음
     return this.b.set('live/msg', out);
   },
   // 숨겨진 지형 영구 생성 (한 번만, 지울 수 없음). 예전 콘솔 규칙이면 live/msg 안에 zone8로 담음
@@ -386,6 +403,15 @@ const NET = {
     return this.worldOnce('holy', 'holy');
   },
   // 트레이트 머신 공개 (한 번만, 되돌릴 수 없음)
+  // 오프닝 컷신을 모두에게 재생 + 트리버스터 숲 퓨즈 실루엣 (처음 한 번 world/tbfuse)
+  async sendCutscene() {
+    if (!this.admin) return '관리자만 쓸 수 있어요';
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    if (!LIVE.tbfuse && !(typeof tbFuseShown === 'function' && tbFuseShown())) { const e = await this.worldOnce('tbfuse', 'tbfuse'); if (e) return e; }
+    try { await this.b.set('live/cut', { id, at: this.b.TS }); return ''; } catch {
+      try { await this.writeMsg({ id: 'cut' + id, text: '', at: this.b.TS, cut: true }); return ''; } catch (e) { return writeFail(e); }
+    }
+  },
   async releaseTrait() {
     if (!this.admin) return '관리자만 쓸 수 있어요';
     if (LIVE.traitm || (typeof traitReleased === 'function' && traitReleased())) return '이미 공개됐어요';

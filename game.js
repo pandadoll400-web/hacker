@@ -278,6 +278,13 @@ function goVillage(into) {
 }
 // ---------- 트리버스터 콜라보 (나무 포탈) ----------
 const tbOpen = () => eventOn('treebuster');
+// 트리버스터 숲 퓨즈 (업데이트 4 예정): 관리자가 오프닝 컷신을 재생하면 world/tbfuse가 생기고 트리버스터 마을에 실루엣만 나타남
+const TBFUSE_KEY = 'abuse_tbfuse';
+let tbFuseSaved = false;
+try { tbFuseSaved = localStorage.getItem(TBFUSE_KEY) === '1'; } catch { /* 저장소 막힘 */ }
+const tbFuseShown = () => tbFuseSaved || !!(typeof LIVE !== 'undefined' && LIVE.tbfuse);
+const TBFUSE_AT = { x: 130, y: zoneTop(TB_HUB) + 330 };
+function openTbFuse() { tbFuseSaved = true; try { localStorage.setItem(TBFUSE_KEY, '1'); } catch { /* 저장소 막힘 */ } }
 const BASE_TB_PORTAL = { x: 214, y: WORLD.baseTop + 206 };   // 홀리 퓨즈와 트레이트 머신 사이 (작게 그림)
 const TB_PORTAL = { x: WORLD.w / 2, y: zoneTop(TB_HUB) + 540 };
 const AXE_SHOP = { x: 470, y: zoneTop(TB_HUB) + 330, w: 140, h: 150 };

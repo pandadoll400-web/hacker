@@ -419,10 +419,15 @@ button.trait-btn{background:linear-gradient(#ff9ad0,#b03ad0);color:#fff}
 .tp.on{background:#2a2208;box-shadow:0 0 12px #ffe14a55}.tp.on small{color:var(--yl)}
 button.concert-btn{background:linear-gradient(#ffe14a,#ff9a2e);color:#3a1c08}
 button.secret-btn{background:linear-gradient(#c89aff,#6a3ad0);color:#fff}
-.lv-who{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0}
+.lv-who{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0}
 .lv-whob{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;border:2px solid #4a4470;background:#0a0818;font-weight:800}
 .lv-whob img{width:34px;height:34px}
 .lv-whob.on{border-color:#48ffd2;background:#0c2a2a;color:#9ff5e8}
+#cutscene{position:fixed;inset:0;z-index:50;background:#000;display:grid;place-items:center}
+#cutscene[hidden]{display:none}
+#cutscene video{width:100%;height:100%;object-fit:contain;background:#000}
+.cut-skip{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;padding:8px 14px;border-radius:999px;background:#000a;color:#fff;border:2px solid #fff6;font-weight:800}
+button.cut-btn{background:linear-gradient(#ff7a8a,#7a1428);color:#fff}
 .lv-card{display:grid;gap:6px;padding:10px;margin:6px 0 10px;border:2px solid #3d3270;border-radius:14px;background:#0c0820aa}
 .lv-card>div{display:grid;gap:6px}
 .lv-card>.lv-times{display:flex;flex-wrap:wrap;gap:6px}
