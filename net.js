@@ -73,7 +73,7 @@ async function firebaseBackend() {
 
 // 관리자 페이지에서 보내는 실시간 서버 메시지와 이벤트 (로그인 안 해도 받음)
 const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'luck4', 'santa', 'village', 'snowball', 'treebuster', 'traitluck', 'tbspeed', 'concert', 'eclipse', 'wing', 'snowy', 'candy', 'eggs', 'u5stop'];
-const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, trio: 0, holy: 0, traitm: 0, tbfuse: 0, traitAdd: [], fuseAdd: [], poll: null, votes: {} };
+const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, trio: 0, holy: 0, traitm: 0, tbfuse: 0, tbfon: 0, traitAdd: [], fuseAdd: [], poll: null, votes: {} };
 // 투표 표 세기: 사람들이 누른 것(votes/{투표id}) + 관리자가 조종한 수(live/poll의 w, l)
 const pollCount = side => { const p = LIVE.poll; if (!p) return 0; return Math.max(0, Object.values(LIVE.votes || {}).filter(v => v === side).length + (Number(p[side]) || 0)); };
 let pollOff = null, pollWatch = '';
@@ -125,6 +125,13 @@ function gotTbFuse(at) {
   LIVE.tbfuse = at;
   if (typeof openTbFuse === 'function') openTbFuse();
 }
+// 트리버스터 숲 퓨즈 공개 (world/tbfon 또는 msg.tbfon). 15초 안에 받은 것이면 큰 알림
+function gotTbFuseOn(at) {
+  at = Number(at) || 1;
+  if (LIVE.tbfon) return;
+  LIVE.tbfon = at;
+  if (typeof openTbFuseOn === 'function') openTbFuseOn(NET.now() - at < 15000);
+}
 function gotTraitM(at) {
   at = Number(at) || 1;
   if (LIVE.traitm) return;
@@ -139,6 +146,7 @@ function onWorld(v) {
   if (v.holy) gotHoly(v.holy.at);
   if (v.traitm) gotTraitM(v.traitm.at);
   if (v.tbfuse) gotTbFuse(v.tbfuse.at);
+  if (v.tbfon) gotTbFuseOn(v.tbfon.at);
 }
 function onLive(v) {
   v = v && typeof v === 'object' ? v : {};
@@ -188,6 +196,7 @@ function onLive(v) {
   LIVE.spin = v.spin && typeof v.spin.id === 'string' ? { id: v.spin.id } : v.msg && typeof v.msg.spin === 'string' ? { id: v.msg.spin } : LIVE.spin || null;
   if (v.msg && v.msg.cut) tryCut(v.msg);
   if (v.msg && v.msg.tbfuse) gotTbFuse(v.msg.tbfuse);
+  if (v.msg && v.msg.tbfon) gotTbFuseOn(v.msg.tbfon);
   if (v.msg && v.msg.skip) trySkip(v.msg);
   if (v.msg && typeof v.msg.spawn === 'string') trySpawn({ id: v.msg.id, item: v.msg.spawn, at: v.msg.at, where: v.msg.where });
   const m = v.msg;
@@ -379,7 +388,7 @@ const NET = {
   msgEv() { const m = LIVE.raw && LIVE.raw.msg; return m && m.ev && typeof m.ev === 'object' ? { ...m.ev } : {}; },
   writeMsg(o) {
     const m = LIVE.raw && LIVE.raw.msg, ev = this.msgEv(), out = Object.keys(ev).length ? { ...o, ev } : { ...o };
-    for (const k of ['zone8', 'zone9', 'trio', 'holy', 'traitm', 'tbfuse']) if (m && m[k] && !out[k]) out[k] = m[k];     // 생성된 지형, 피닉스 표시도 계속 이어 담음
+    for (const k of ['zone8', 'zone9', 'trio', 'holy', 'traitm', 'tbfuse', 'tbfon']) if (m && m[k] && !out[k]) out[k] = m[k];     // 생성된 지형, 피닉스 표시도 계속 이어 담음
     return this.b.set('live/msg', out);
   },
   // 숨겨진 지형 영구 생성 (한 번만, 지울 수 없음). 예전 콘솔 규칙이면 live/msg 안에 zone8로 담음
@@ -421,6 +430,13 @@ const NET = {
     try { await this.b.set('live/spin', { id, at: this.b.TS }); return ''; } catch {
       try { await this.writeMsg({ id: 'spin' + id, text: '', at: this.b.TS, spin: id }); return ''; } catch (e) { return writeFail(e); }
     }
+  },
+  // 트리버스터 숲 퓨즈 즉시 공개 (한 번만, 되돌릴 수 없음). 실루엣이 없었으면 같이 생김
+  async releaseTbFuse() {
+    if (!this.admin) return '관리자만 쓸 수 있어요';
+    if (LIVE.tbfon || (typeof tbFuseOpen === 'function' && tbFuseOpen())) return '이미 공개됐어요';
+    if (!LIVE.tbfuse && !(typeof tbFuseShown === 'function' && tbFuseShown())) { const e = await this.worldOnce('tbfuse', 'tbfuse'); if (e) return e; }
+    return this.worldOnce('tbfon', 'tbfon');
   },
   async releaseTrait() {
     if (!this.admin) return '관리자만 쓸 수 있어요';

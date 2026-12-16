@@ -74,7 +74,8 @@ function render(dt = 0.016) {
   if (tbOpen() && vis(BASE_TB_PORTAL.y, 200)) list.push([BASE_TB_PORTAL.y, () => drawTreePortal(ctx, BASE_TB_PORTAL.x, BASE_TB_PORTAL.y, t, '트리버스터', 0.5)]);
   if (vis(TB_PORTAL.y, 200)) list.push([TB_PORTAL.y, () => drawTreePortal(ctx, TB_PORTAL.x, TB_PORTAL.y, t, '기지로')]);
   if (vis(AXE_SHOP.y, 200)) list.push([AXE_SHOP.y, () => drawAxeShop(t)]);
-  if (tbFuseShown() && vis(TBFUSE_AT.y, 220)) list.push([TBFUSE_AT.y, () => drawTbFuseShadow(t)]);
+  if ((tbFuseOpen() || S.tbfuse) && vis(TBFUSE_AT.y, 220)) list.push([TBFUSE_AT.y, () => drawTbFuse(t)]);
+  else if (tbFuseShown() && vis(TBFUSE_AT.y, 220)) list.push([TBFUSE_AT.y, () => drawTbFuseShadow(t)]);
   for (const tr of tbTrees()) if (vis(tr.y, 220)) list.push([tr.y, () => drawTBTree(tr, t)]);
   if (eventOn('concert') && vis(CONCERT_AT.y, 260)) list.push([CONCERT_AT.y, () => drawConcert(t)]);
   // 업데이트 5: 이클립스 룰렛, 알 제작 타워, 펫 부화기, 캔디 케인, 따라다니는 펫
@@ -215,6 +216,16 @@ function drawTbFuseShadow(t) {
   ctx.globalAlpha = 0.94; ctx.drawImage(tbFuseShadowSprite, x + b.box[0] * k, y + b.box[1] * k, b.box[2] * k, b.box[3] * k); ctx.globalAlpha = 1;
   label('곧 출시됩니다', x, y + b.box[1] * k - 10, 11, '#ffd0d8', '#140d2cd0');
   label('트리버스터 퓨즈 ???', x, y + 18, 12, '#9a92b8', '#140d2ce6');
+}
+// 공개된 트리버스터 숲 퓨즈: 진짜 건물 + 돌아가는 중이면 흔들림/남은 시간, 완성이면 반짝
+function drawTbFuse(t) {
+  const { x, y } = TBFUSE_AT, hot = isHot('tbfuse'), run = !!S.tbfuse, left = tbFuseLeft(), ready = run && left <= 0;
+  if (hot || run) glow(ctx, x, y - 80, 120, ready ? '#ffd23f' : '#9cff7a', 0.3 + (calmMotion ? 0 : Math.sin(t * 3) * 0.08));
+  const wob = run && !ready && !calmMotion ? Math.sin(t * 30) * 0.6 : 0;
+  drawBuilding('tbfuse', x + wob, y, 0.62);
+  if (ready) label('완성! 눌러서 획득', x, y + 18, 12, '#3a1c08', '#ffd23f');
+  else if (run) label(`숲 퓨즈 ${fuseTime(left)}`, x, y + 18, 12, '#08251f', '#9cff7a');
+  else label(hot ? '눌러서 숲 퓨즈' : '트리버스터 숲 퓨즈', x, y + 18, 12, hot ? '#3a1c08' : '#ffffff', hot ? '#9cff7a' : '#140d2ce6');
 }
 function drawAxeShop(t) {
   const hot = isHot('axe');

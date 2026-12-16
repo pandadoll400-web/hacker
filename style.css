@@ -465,3 +465,4 @@ button.tb-btn{background:linear-gradient(#7ad65e,#2f8a3a);color:#06260e;border-c
 .ecl-row{border-color:#ffb02a;background:linear-gradient(135deg,#1a0a3acc,#06031acc)}
 .ecl-row>b{display:flex;align-items:center;gap:6px}.ecl-ic{width:30px;height:30px}
 .ecl-drops{grid-template-columns:repeat(4,1fr)}
+.tbfuse-btn{background:linear-gradient(180deg,#7ddc5a,#3a9a3a);color:#08200a}

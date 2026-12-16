@@ -116,7 +116,7 @@ let fusePick = [];
 let traitPick = { l: null, r: null }, traitSel = null;   // 트레이트 머신: 왼쪽/오른쪽에 넣은 보관함 번호, 지금 고르는 칸                                   // 퓨즈 머신에 올려 둔 보관함 번호
 let bulkGot = [];                                    // 한 번에 까기 결과 [{it, first}]
 const GIFT = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9C9 9 7 2 11 2s5 4 5 7c0-3 1-7 5-7s2 7-5 7z" fill="#ff5fae" stroke="#4a1404" stroke-width="2" stroke-linejoin="round"/><rect x="3" y="9" width="26" height="7" rx="2" fill="#fff0c0" stroke="#4a1404" stroke-width="2"/><rect x="5" y="16" width="22" height="13" rx="2" fill="#ffd05a" stroke="#4a1404" stroke-width="2"/><path d="M13 9h6v20h-6z" fill="#ff5fae" stroke="#4a1404" stroke-width="1.800"/></svg>';
-const TITLES = { live: '관리자 패널', spawnpick: '라이브 스폰 (관리자)', fusepick: '퓨즈에 추가 (관리자)', login: '계정', savepick: '저장 고르기', shop: '상점', inv: '인벤토리', trade: '거래', code: '코드 입력', speed: '스피드 상점', axe: '도끼 상점', spin: '이클립스 룰렛', eggtower: '알 제작 타워', incub: '펫 부화기', trait: '트레이트 머신', traitpick: '트레이트 특성 추가', fuse: '로얄 퓨즈', bulk: '럭키블럭 결과', admin: '어드민 명령', dex: '버그 도감', set: '설정' };
+const TITLES = { live: '관리자 패널', spawnpick: '라이브 스폰 (관리자)', fusepick: '퓨즈에 추가 (관리자)', login: '계정', savepick: '저장 고르기', shop: '상점', inv: '인벤토리', trade: '거래', code: '코드 입력', speed: '스피드 상점', axe: '도끼 상점', tbfuse: '트리버스터 숲 퓨즈', spin: '이클립스 룰렛', eggtower: '알 제작 타워', incub: '펫 부화기', trait: '트레이트 머신', traitpick: '트레이트 특성 추가', fuse: '로얄 퓨즈', bulk: '럭키블럭 결과', admin: '어드민 명령', dex: '버그 도감', set: '설정' };
 function openPanel(name) {
   panel = panel === name ? null : name;
   panelSig = ''; selecting = false; picked.clear(); fusePick = []; codeMsg = null; traitPick = { l: null, r: null }; traitSel = null;
@@ -136,6 +136,7 @@ function signature() {
   if (panel === 'eggtower') return JSON.stringify([S.shards, S.eggs]);
   if (panel === 'incub') return JSON.stringify([S.eggs, !!S.hatch, S.hatch && hatchLeft() <= 0, S.pets, S.pet]);
   if (panel === 'speed') return [S.speedLv, on('speed'), ...[1, 5, 10].map(n => { const c = speedPackCost(n); return c !== null && S.coins >= c; })].join();
+  if (panel === 'tbfuse') return JSON.stringify([S.inv, fusePick, S.tbfuse && S.tbfuse.id, !!S.tbfuse && tbFuseLeft() <= 0, tbFuseOpen()]);
   if (panel === 'fuse') return JSON.stringify([fuseKind(), S.inv, fusePick, S.fuse && S.fuse.id, !!S.fuse && fuseLeft() <= 0, eventOn('fuseluck')]);
   if (panel === 'admin') return S.ap + COMMANDS.map(c => [S.steals >= c.unlock, S.ap >= c.cost, on(c.id)].join()).join();
   if (panel === 'inv') return JSON.stringify([S.pen, S.inv, sortBy, selecting, [...picked], S.blocks, S.weapons, S.weapon, S.pets, S.pet, S.canes, S.shards, S.eggs]);
@@ -144,7 +145,7 @@ function signature() {
   if (panel === 'dex') return JSON.stringify([S.dex, on('luck')]);
   if (panel === 'code') return JSON.stringify(codeMsg);
   if (panel === 'set') return JSON.stringify([S.sound, NET.state, NET.user, NET.synced, NET.kicked, NET.admin, NET.hasAdmin]);
-  if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, !!R.snap, zoneOpened(), zone9Opened(), zoneArm, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()]), adminTab, LIVE.poll && [LIVE.poll.id, pollCount('w'), pollCount('l')], LIVE.fuseAdd, (LIVE.raw && LIVE.raw.codes) || {}, tbOpen(), adminWhere, liveWho, tbFuseShown(), eventOn('tbspeed'), eventOn('concert')]);
+  if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, !!R.snap, zoneOpened(), zone9Opened(), zoneArm, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()]), adminTab, LIVE.poll && [LIVE.poll.id, pollCount('w'), pollCount('l')], LIVE.fuseAdd, (LIVE.raw && LIVE.raw.codes) || {}, tbOpen(), adminWhere, liveWho, tbFuseShown(), tbFuseOpen(), eventOn('tbspeed'), eventOn('concert')]);
   if (panel === 'login') return JSON.stringify([NET.state, NET.busy, NET.user, loginMsg]);
   if (panel === 'spawnpick') return String(NET.admin);
   if (panel === 'fusepick') return JSON.stringify([NET.admin, LIVE.fuseAdd]);
@@ -205,8 +206,8 @@ function fuseSlots(mats, acts) {
   return d;
 }
 // 나올 수 있는 결과와 확률 (드문 것부터)
-function oddsList(mats, luck) {
-  const odds = fuseOdds(mats, luck), box = el('div', 'odds');
+function oddsList(mats, luck, kind) {
+  const odds = kind === undefined ? fuseOdds(mats, luck) : fuseOdds(mats, false, kind), box = el('div', 'odds');
   const ids = Object.keys(odds).sort((a, b) => odds[a] - odds[b]);
   for (const id of ids) {
     const d = ITEM_BY_ID[id], n = el('div', 'odd');
@@ -225,10 +226,13 @@ function whereText(d) {
   if (d.kind === 'lucky') { const b = LUCKY_BLOCKS[blockOfItem(d.id)]; return b ? `${b.name}에서 (${chanceOf(b.drops, d.id)})` : '럭키블럭에서'; }
   if (d.kind === 'trio') return '트리오 머신에서 (머신은 사라졌어요)';
   if (d.kind === 'shop') return `상점에서 ${fmt(CLOVER_COST)}로 소환`;
+  if (d.kind === 'tbf') return `트리버스터 숲 퓨즈를 통해 (${tbfLine(d)})`;
   if (d.kind === 'holy') return `홀리 퓨즈를 통해 (${d.rarity === 'secret' ? [['secret', '비밀 재료'], ['secret4', '비밀 4개']].filter(([k]) => chanceOf(HOLY_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(HOLY_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(HOLY_TABLE[d.rarity], d.id)}`})`;
   if (d.kind === 'royal') return `로얄 퓨즈를 통해 (${[['secret', '비밀 재료'], ['secret4', '비밀 4개']].filter(([k]) => chanceOf(FUSE_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(FUSE_TABLE[k], d.id)}`).join(' · ')})`;
   return `로얄 퓨즈를 통해 (${RARITY[d.rarity].name} 재료 ${chanceOf(FUSE_TABLE[d.rarity], d.id)})`;
 }
+// 숲 퓨즈 결과가 나오는 재료와 확률 (짧게 = 도감 카드)
+const tbfLine = (d, short) => (d.rarity === 'secret' ? [['secret', short ? '비밀' : '비밀 재료'], ['secret4', short ? '비밀4' : '비밀 4개']].filter(([k]) => chanceOf(TBF_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(TBF_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(TBF_TABLE[d.rarity], d.id)}`);
 let whereT;
 function showWhere(cardEl, d) {
   document.querySelectorAll('#p-body .where').forEach(n => n.remove());
@@ -380,6 +384,7 @@ function traitAdminRows() {
 // 트리버스터 콜라보 탭: 지형 생성(열기)/닫기 + 스냅3
 // 트리버스터 탭: 지형 열기 / 이벤트 타일(누르면 켜짐, 다시 누르면 꺼짐) / 자동 시간표 / 룰렛 / 스냅 / 컷신
 const TB_ADMIN_EVENTS = [['eclipse', 15, '이클립스 변이', 'x4 · 맵이 우주로'], ['wing', 10, '날개 특성', 'x2.5'], ['snowy', 10, '눈 특성', 'x2'], ['candy', 10, '캔디 케인', '1분에 15개'], ['eggs', 10, '알 조각', '나무에서 20%'], ['tbspeed', 10, '나무 캐기 단축', '40% 빨리'], ['concert', CONCERT_MIN, '콘서트', '일반 숲 무대']];
+let tbFuseArm = false;
 function tbAdminRows() {
   const open = tbOpen(), d = el('div', 'lv-card');
   d.append(el('b', 'lv-sub', '트리버스터 지형'),
@@ -412,7 +417,17 @@ function tbAdminRows() {
     snaps,
     el('small', '', '트리버스터 스냅: 특성 3개 5분 · 비밀!: 나무 캐기 단축 + 2배럭 5분 · 스냅3: 모두에게 ' + SNAP3_EVENTS.map(id => EVENTS[id].short).join(', ')),
     btn('오프닝 컷신 모두에게 재생', async () => { const e = await NET.sendCutscene(); toast(e || '컷신 재생! 접속한 모두의 화면에 오프닝 영상이 떠요'); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel(); }, false, 'wide cut-btn'));
-  return [d, ev, au, ex];
+  // 숲 퓨즈 즉시 공개 (한 번만, 되돌릴 수 없음)
+  const fz = el('div', 'lv-card'), rel = tbFuseOpen();
+  fz.append(el('b', 'lv-sub', '트리버스터 숲 퓨즈'),
+    btn(rel ? '숲 퓨즈 공개됨' : tbFuseArm ? '정말 공개? 되돌릴 수 없어요 (한 번 더 누르기)' : '숲 퓨즈 즉시 공개 (모두에게)', async () => {
+      if (!tbFuseArm) { tbFuseArm = true; panelSig = ''; refreshPanel(); return; }
+      tbFuseArm = false;
+      const e = await NET.releaseTbFuse();
+      toast(e || '트리버스터 숲 퓨즈 공개! 트리버스터 마을의 실루엣이 진짜 퓨즈가 됐어요'); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel();
+    }, rel, tbFuseArm ? 'sell wide' : 'go wide tbfuse-btn'),
+    el('small', '', rel ? '모두 트리버스터 마을에서 숲 퓨즈를 쓸 수 있어요 (재료 4개 → 1시간 30분 → 16종 중 1개)' : '컷신 없이 바로 공개해요. 트리버스터 마을(도끼 상점 왼쪽)의 검은 실루엣이 진짜 숲 퓨즈로 바뀌어요. 되돌릴 수 없어요'));
+  return [d, fz, ev, au, ex];
 }
 let adminTab = 'events';
 // "1m", "5b", "2500" -> 숫자
@@ -765,7 +780,7 @@ const BUILD = {
     out.push(el('h3', '', '럭키블럭'), ...blockSpawnRows());
     ZONES.forEach((z, i) => group(`${i + 1}. ${z.name}`, ITEMS.filter(d => d.zone === i)));
     group('산타 마을 (크리스마스)', ITEMS.filter(d => isVil(d.zone)));
-    for (const [kind, title] of [['shop', '상점 캐릭터'], ['trio', '트리오 (머신 사라짐)'], ['holy', '홀리 퓨즈'], ['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터']]) group(title, ITEMS.filter(d => d.kind === kind));
+    for (const [kind, title] of [['shop', '상점 캐릭터'], ['trio', '트리오 (머신 사라짐)'], ['holy', '홀리 퓨즈'], ['tbf', '트리버스터 숲 퓨즈'], ['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터']]) group(title, ITEMS.filter(d => d.kind === kind));
     for (const b of Object.values(LUCKY_BLOCKS)) group(b.name, b.drops.map(e => ITEM_BY_ID[e[0]]));
     return out;
   },
@@ -831,7 +846,7 @@ const BUILD = {
     const group = (title, list) => { const g = el('div', 'grid'); for (const d of list) g.append(card({ id: d.id }, [`초당 ${fmt(d.income)}`, has.has(d.id) ? '퓨즈에 있음 ✓' : `추가하면 ${pct(fuseAddPct(d.income))}`], { button: toggle(d) })); out.push(el('h3', '', title), g); };
     ZONES.forEach((z, i) => group(`${i + 1}. ${z.name}`, ITEMS.filter(d => d.zone === i)));
     group('산타 마을 (크리스마스)', ITEMS.filter(d => isVil(d.zone)));
-    for (const [kind, title] of [['shop', '상점 캐릭터'], ['trio', '트리오'], ['holy', '홀리 퓨즈'], ['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터']]) group(title, ITEMS.filter(d => d.kind === kind));
+    for (const [kind, title] of [['shop', '상점 캐릭터'], ['trio', '트리오'], ['holy', '홀리 퓨즈'], ['tbf', '트리버스터 숲 퓨즈'], ['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터']]) group(title, ITEMS.filter(d => d.kind === kind));
     for (const bl of Object.values(LUCKY_BLOCKS)) group(bl.name, bl.drops.map(e => ITEM_BY_ID[e[0]]));
     return out;
   },
@@ -1031,6 +1046,33 @@ const BUILD = {
     out.push(el('p', 'muted', '넣은 4개는 사라져요. 지형에서 훔친 캐릭터만 넣을 수 있어요 (퓨즈 결과 제외).'));
     return out;
   },
+  // 트리버스터 숲 퓨즈: 로얄 퓨즈와 같은 방식(재료 4개 -> 1시간 30분 -> 1개), 따로 돌아감
+  tbfuse() {
+    if (S.tbfuse && tbFuseLeft() <= 0) {
+      const d = el('div', 'fuse-done');
+      d.append(el('em', '', '?'), el('b', '', '숲 퓨즈 완성!'), el('span', 'muted', '어떤 숲 캐릭터가 나왔을까요?'));
+      return [d, btn('획득', () => { const got = collectTbFuse(); if (got) { openPanel('tbfuse'); reveal(got, TBFUSE_AT, '숲 퓨즈 성공!'); } }, false, 'go wide')];
+    }
+    if (S.tbfuse) {
+      const time = el('b', 'fuse-time', fuseTime(tbFuseLeft())), bar = el('div', 'fuse-bar'), fill = el('i');
+      time.id = 'tbfuse-time'; fill.id = 'tbfuse-fill'; bar.append(fill);
+      return [fuseSlots(S.tbfuse.mats), oddsList(S.tbfuse.mats, false, 'tb'), time, bar, el('p', 'muted center', '게임을 꺼도 시간이 흘러요. 로얄·홀리 퓨즈와 따로 돌아가요.')];
+    }
+    if (!tbFuseOpen()) return [el('p', 'center muted', '아직 공개 전이에요!')];
+    const mats = fusePick.map(k => S.inv[k]), full = mats.length === BALANCE.fuseSlots;
+    const go = btn(full ? '숲 퓨즈 (1시간 30분)' : `재료 ${BALANCE.fuseSlots - mats.length}개를 더 넣어 주세요`, () => { if (startTbFuse(fusePick)) { fusePick = []; toast('숲 퓨즈 시작! 1시간 30분 뒤에 완성돼요'); } refreshPanel(); $('p-body').scrollTop = 0; }, !full, 'go wide');
+    const hint = el('p', 'muted center', allSecret(mats) ? '비밀 4개! 황금 도끼 나무꾼과 세계수 트리버스터(3%)가 나올 수 있어요.' : '넣은 재료의 등급에 따라 결과가 달라요. 비밀을 넣으면 숲의 수호자!');
+    const out = [fuseSlots(mats, k => { fusePick.splice(k, 1); sfx('drop'); refreshPanel(); }), mats.length ? oddsList(mats, false, 'tb') : el('div', 'fuse-empty', '재료를 넣으면 나올 수 있는 캐릭터와 확률이 보여요'), hint, go];
+    const list = S.inv.map((it, k) => k).filter(k => fuseable(S.inv[k]) && !fusePick.includes(k)).sort((a, b) => rarOf(S.inv[b]).order - rarOf(S.inv[a]).order || itemIncome(S.inv[a]) - itemIncome(S.inv[b]));
+    out.push(el('h3', '', `보관함에서 고르기 ${list.length}`));
+    if (list.length) {
+      const g = el('div', 'grid');
+      for (const k of list) g.append(card(S.inv[k], [`초당 ${fmt(itemIncome(S.inv[k]))}`], { button: () => { if (full) { toast('재료 칸이 다 찼어요'); return; } fusePick.push(k); sfx('grab'); refreshPanel(); } }));
+      out.push(g);
+    } else out.push(el('p', 'muted', '넣을 수 있는 물건이 없어요. 우리에 장착한 것은 먼저 해제하세요.'));
+    out.push(el('p', 'muted', '넣은 4개는 사라져요. 지형·나무에서 얻은 캐릭터만 넣을 수 있어요 (퓨즈 결과 제외).'));
+    return out;
+  },
   admin() {
     const f = el('form'), i = el('input');
     i.id = 'cmd'; i.placeholder = '/rain'; i.autocomplete = 'off'; i.setAttribute('aria-label', '명령어');
@@ -1051,8 +1093,8 @@ const BUILD = {
       out.push(el('h3', '', `${i + 1}. ${z.name}`), g);
     });
     { const g = el('div', 'grid'); for (const d of ITEMS) if (isVil(d.zone)) g.append(card({ id: d.id }, [`${ZONES[d.zone].name} ${pct(spawnChance(d))}`, S.dex[d.id] ? `${S.dex[d.id]}번 훔침` : '미수집'], { hide: !S.dex[d.id], button: tap(d) })); out.push(el('h3', '', '산타 마을 (크리스마스)'), g); }
-    const line = d => d.kind === 'shop' ? `상점 ${fmt(CLOVER_COST)}` : d.kind === 'trio' ? '트리오 (머신 사라짐)' : d.kind === 'holy' ? (d.rarity === 'secret' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(HOLY_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(HOLY_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(HOLY_TABLE[d.rarity], d.id)}`) : d.kind === 'lucky' ? `럭블 ${chanceOf((LUCKY_BLOCKS[blockOfItem(d.id)] || { drops: [] }).drops, d.id)}` : d.kind === 'royal' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(FUSE_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(FUSE_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(FUSE_TABLE[d.rarity], d.id)}`;
-    for (const [kind, title] of [['shop', '상점 캐릭터'], ['trio', '트리오 (머신 사라짐)'], ['holy', '홀리 퓨즈'], ['fuse', '로얄 퓨즈: 일반~영웅 재료'], ['royal', '로얄 퓨즈: 비밀 재료'], ...Object.entries(LUCKY_BLOCKS).map(([k, b]) => ['@' + k, b.name])]) {
+    const line = d => d.kind === 'tbf' ? tbfLine(d, true) : d.kind === 'shop' ? `상점 ${fmt(CLOVER_COST)}` : d.kind === 'trio' ? '트리오 (머신 사라짐)' : d.kind === 'holy' ? (d.rarity === 'secret' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(HOLY_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(HOLY_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(HOLY_TABLE[d.rarity], d.id)}`) : d.kind === 'lucky' ? `럭블 ${chanceOf((LUCKY_BLOCKS[blockOfItem(d.id)] || { drops: [] }).drops, d.id)}` : d.kind === 'royal' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(FUSE_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(FUSE_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(FUSE_TABLE[d.rarity], d.id)}`;
+    for (const [kind, title] of [['shop', '상점 캐릭터'], ['trio', '트리오 (머신 사라짐)'], ['holy', '홀리 퓨즈'], ['tbf', '트리버스터 숲 퓨즈'], ['fuse', '로얄 퓨즈: 일반~영웅 재료'], ['royal', '로얄 퓨즈: 비밀 재료'], ...Object.entries(LUCKY_BLOCKS).map(([k, b]) => ['@' + k, b.name])]) {
       const g = el('div', 'grid');
       for (const d of ITEMS) if (kind[0] === '@' ? blockOfItem(d.id) === kind.slice(1) : d.kind === kind) g.append(card({ id: d.id }, [line(d), S.dex[d.id] ? `${S.dex[d.id]}번 획득` : '미획득'], { peek: !S.dex[d.id], button: tap(d) }));
       out.push(el('h3', '', title), g);
@@ -1240,7 +1282,7 @@ function refreshHud() {
   if ($('tm-time') && S.trait) { setText('tm-time', fuseTime(traitLeft())); $('tm-fill').style.width = `${(1 - traitLeft() / TRAIT_MS) * 100}%`; }   // 트레이트 남은 시간: 글자와 막대만
   setText('h-income', `초당 ${fmt(totalIncome())}`);
   refreshAcct(); setText('h-speed', String(Math.floor(speedStat())));
-  setText('grab-t', R.player.block ? '까기' : R.player.carry ? '놓기' : !R.nearest && typeof nearTree === 'function' && nearTree() ? (R.tbShake ? '흔드는 중' : '흔들기') : !R.nearest && R.nearBuild ? { speed: '상점', fuse: '퓨즈', axe: '도끼', trait: '트레이트', spin: '룰렛', eggtower: '알 제작', incub: '부화기' }[R.nearBuild] : '들기');
+  setText('grab-t', R.player.block ? '까기' : R.player.carry ? '놓기' : !R.nearest && typeof nearTree === 'function' && nearTree() ? (R.tbShake ? '흔드는 중' : '흔들기') : !R.nearest && R.nearBuild ? { speed: '상점', fuse: '퓨즈', tbfuse: '숲 퓨즈', axe: '도끼', trait: '트레이트', spin: '룰렛', eggtower: '알 제작', incub: '부화기' }[R.nearBuild] : '들기');
   $('holdtip').hidden = !R.player.block;
   setText('inv-n', String(S.inv.length)); $('inv-n').hidden = !S.inv.length;
   const list = COMMANDS.filter(c => on(c.id)), key = list.map(c => c.id + Math.ceil(R.effects[c.id])).join();
@@ -1253,6 +1295,7 @@ function refreshHud() {
   refreshPanel();
   if (panel === 'incub' && $('hatch-time')) setText('hatch-time', `남은 시간 ${clockText(hatchLeft())}`);
   if (panel === 'incub' && S.hatch && hatchLeft() <= 0 && $('hatch-time')) { panelSig = ''; refreshPanel(); }
+  if (panel === 'tbfuse' && $('tbfuse-time')) { setText('tbfuse-time', fuseTime(tbFuseLeft())); $('tbfuse-fill').style.width = (1 - tbFuseLeft() / BALANCE.fuseMs) * 100 + '%'; if (tbFuseLeft() <= 0) { panelSig = ''; refreshPanel(); } }
   if (panel === 'fuse' && $('fuse-time')) { setText('fuse-time', fuseTime(fuseLeft())); $('fuse-fill').style.width = (1 - fuseLeft() / BALANCE.fuseMs) * 100 + '%'; }
 }
 let last = 0, hudT = 0, frameErr = false;

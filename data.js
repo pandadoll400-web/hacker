@@ -323,6 +323,23 @@ const ITEMS = [
   { id: 'hs_star', zone: -1, kind: 'holy', rarity: 'secret', chance: 0, name: '홀리 스타', income: 80000 },
   { id: 'hs_angel', zone: -1, kind: 'holy', rarity: 'secret', chance: 0, name: '홀리 엔젤', income: 190000 },
   { id: 'hs_santa', zone: -1, kind: 'holy', rarity: 'secret', chance: 0, name: '홀리 산타', income: 500000 },
+  // 트리버스터 숲 퓨즈(업데이트 4 기획)에서 나옴. 일반~영웅 재료 결과 12 + 비밀 결과 4 (확률은 아래 TBF_TABLE)
+  { id: 'tf_acorn', zone: -1, kind: 'tbf', rarity: 'common', chance: 0, name: '도토리 병사', income: 60 },
+  { id: 'tf_pine', zone: -1, kind: 'tbf', rarity: 'common', chance: 0, name: '솔잎 요정', income: 150 },
+  { id: 'tf_shroom', zone: -1, kind: 'tbf', rarity: 'common', chance: 0, name: '버섯 꼬마', income: 500 },
+  { id: 'tf_frog', zone: -1, kind: 'tbf', rarity: 'uncommon', chance: 0, name: '나뭇잎 개구리', income: 150 },
+  { id: 'tf_logbear', zone: -1, kind: 'tbf', rarity: 'uncommon', chance: 0, name: '통나무 곰', income: 400 },
+  { id: 'tf_snail', zone: -1, kind: 'tbf', rarity: 'uncommon', chance: 0, name: '이끼 달팽이', income: 1200 },
+  { id: 'tf_squirrel', zone: -1, kind: 'tbf', rarity: 'rare', chance: 0, name: '불꽃 다람쥐', income: 600 },
+  { id: 'tf_owl', zone: -1, kind: 'tbf', rarity: 'rare', chance: 0, name: '번개 부엉이', income: 1500 },
+  { id: 'tf_fawn', zone: -1, kind: 'tbf', rarity: 'rare', chance: 0, name: '얼음 아기사슴', income: 5000 },
+  { id: 'tf_spirit', zone: -1, kind: 'tbf', rarity: 'epic', chance: 0, name: '썩은 나무 정령', income: 4000 },
+  { id: 'tf_beaver', zone: -1, kind: 'tbf', rarity: 'epic', chance: 0, name: '도끼 비버', income: 10000 },
+  { id: 'tf_beetle', zone: -1, kind: 'tbf', rarity: 'epic', chance: 0, name: '전기 장수풍뎅이', income: 30000 },
+  { id: 'tfs_guard', zone: -1, kind: 'tbf', rarity: 'secret', chance: 0, name: '숲의 수호자', income: 30000 },
+  { id: 'tfs_shroomking', zone: -1, kind: 'tbf', rarity: 'secret', chance: 0, name: '방사능 버섯왕', income: 80000 },
+  { id: 'tfs_jack', zone: -1, kind: 'tbf', rarity: 'secret', chance: 0, name: '황금 도끼 나무꾼', income: 190000 },
+  { id: 'tfs_world', zone: -1, kind: 'tbf', rarity: 'secret', chance: 0, name: '세계수 트리버스터', income: 500000 },
   // 업데이트 3 상점 캐릭터: 사면 1번 지형에 떨어지고 가져갈 때까지 사라지지 않음. 특성은 최대 4개 (그림은 art-shop.js)
   { id: 'clover', zone: -1, kind: 'shop', rarity: 'secret', chance: 0, name: '클로버', income: 350000, maxTraits: 4 },
   // 업데이트 5: 캔디 산타 럭키블럭 (캔디 케인 100개). 그림은 art-winter.js
@@ -443,7 +460,16 @@ const HOLY_LUCK_TABLE = {
   secret:   [['hs_wreath', 85], ['hs_star', 15]],
   secret4:  [['hs_wreath', 62], ['hs_star', 20], ['hs_angel', 13], ['hs_santa', 5]],
 };
-const KIND_TAG = { royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ', trio: '트리오 ', holy: '홀리 ', shop: '상점 ' };
+// 트리버스터 숲 퓨즈 확률표 (로얄/홀리 퓨즈와 같은 구조). 관리자가 [숲 퓨즈 즉시 공개]를 누르면 트리버스터 마을 실루엣이 진짜 퓨즈로
+const TBF_TABLE = {
+  common:   [['tf_acorn', 60], ['tf_pine', 30], ['tf_shroom', 10]],
+  uncommon: [['tf_frog', 60], ['tf_logbear', 30], ['tf_snail', 10]],
+  rare:     [['tf_squirrel', 65], ['tf_owl', 27], ['tf_fawn', 8]],
+  epic:     [['tf_spirit', 63], ['tf_beaver', 26], ['tf_beetle', 11]],
+  secret:   [['tfs_guard', 85], ['tfs_shroomking', 15]],
+  secret4:  [['tfs_guard', 67], ['tfs_shroomking', 20], ['tfs_jack', 10], ['tfs_world', 3]],
+};
+const KIND_TAG = { tbf: '숲퓨즈 ', royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ', trio: '트리오 ', holy: '홀리 ', shop: '상점 ' };
 // 업데이트 3 상점: 캐릭터(클로버) 가격, 무기고 3개 묶음 가격
 const CLOVER_COST = 350000;
 const WEAPONS = { ax_omega: { name: '오메가 도끼' }, ax_gold: { name: '골드 도끼' }, ax_net: { name: '그물채' } };   // 그림은 art-shop.js. 나중에 플레이어끼리 겨룰 때 씀

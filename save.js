@@ -4,7 +4,7 @@ const SAVE_KEY = 'bug-thief-admin';
 const SAVE_VERSION = 2;
 
 function freshSave() {
-  return { v: SAVE_VERSION, coins: 0, ap: BALANCE.startAp, steals: 0, speedLv: 0, pen: [], inv: [], dex: {}, codes: [], fuse: null, sound: true, snapEnd: 0, snap2End: 0, blocks: {}, at: 0, trade: null, field: [], weapons: false, weapon: null, axeLv: 0, snap3End: 0, clover: false, trait: null, wizEnd: 0, tbSnapEnd: 0, tbSnapEvents: [], canes: 0, shards: 0, eggs: 0, hatch: 0, pets: {}, pet: null, spins: 0, spinHour: -1, spinGift: '' };
+  return { v: SAVE_VERSION, coins: 0, ap: BALANCE.startAp, steals: 0, speedLv: 0, pen: [], inv: [], dex: {}, codes: [], fuse: null, sound: true, snapEnd: 0, snap2End: 0, blocks: {}, at: 0, trade: null, field: [], weapons: false, weapon: null, axeLv: 0, snap3End: 0, clover: false, trait: null, wizEnd: 0, tbSnapEnd: 0, tbSnapEvents: [], tbfuse: null, canes: 0, shards: 0, eggs: 0, hatch: 0, pets: {}, pet: null, spins: 0, spinHour: -1, spinGift: '' };
 }
 // 코인은 1e30까지 (예전엔 1e15=1Qa에서 잘려서 1Qa 넘게 벌면 되돌아감)
 const num = (v, max = 1e15) => (Number.isFinite(v) && v > 0 ? Math.min(v, max) : 0);
@@ -50,6 +50,7 @@ function parseSave(raw) {
     // 시계가 뒤로 돌아가도 최대 1시간 30분까지만 기다림
     s.fuse = { end: num(d.fuse.end, Date.now() + BALANCE.fuseMs) || Date.now() + BALANCE.fuseMs, id: d.fuse.id, gold: d.fuse.gold === true, luck: d.fuse.luck === true, bonus: typeof d.fuse.bonus === 'string' && Object.hasOwn(ITEM_BY_ID, d.fuse.bonus) ? d.fuse.bonus : null, mats: cleanList(d.fuse.mats, BALANCE.fuseSlots), holy: d.fuse.holy === true };
   }
+  if (d.tbfuse && typeof d.tbfuse.id === 'string' && Object.hasOwn(ITEM_BY_ID, d.tbfuse.id)) s.tbfuse = { end: Math.min(num(d.tbfuse.end), Date.now() + BALANCE.fuseMs), id: d.tbfuse.id, gold: d.tbfuse.gold === true, mats: cleanList(d.tbfuse.mats, BALANCE.fuseSlots) };
   s.sound = d.sound !== false;
   s.blocks = cleanBlocks(d.blocks);
   s.field = cleanField(d.field);

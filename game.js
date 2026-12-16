@@ -15,7 +15,7 @@ const fuseVisible = () => !trioReleased() || holyReleased() || !!(typeof S !== '
 const fuseKind = () => (typeof S !== 'undefined' && S.fuse ? (S.fuse.holy ? 'holy' : 'royal') : holyReleased() ? 'holy' : 'royal');
 const fuseName = () => (fuseKind() === 'holy' ? '홀리 퓨즈' : '로얄 퓨즈');
 const TB_BUILDINGS = ['axe', 'spin', 'eggtower', 'incub'];   // 트리버스터 안에서만 보이는 건물
-const buildingOn = k => (k === 'fuse' ? fuseVisible() : k === 'trait' ? typeof traitOpen === 'function' && traitOpen() : TB_BUILDINGS.includes(k) ? typeof inTB === 'function' && inTB() : true);
+const buildingOn = k => (k === 'tbfuse' ? typeof inTB === 'function' && inTB() && (tbFuseOpen() || !!(typeof S !== 'undefined' && S.tbfuse)) : k === 'fuse' ? fuseVisible() : k === 'trait' ? typeof traitOpen === 'function' && traitOpen() : TB_BUILDINGS.includes(k) ? typeof inTB === 'function' && inTB() : true);
 const liveBuildings = () => Object.keys(BUILDINGS).filter(buildingOn);
 const SPAWN = { x: 300, y: WORLD.baseTop + 180 };
 const zoneTop = i => (VAREAS[i] ? VILLAGE_TOP + WORLD.zoneH * VAREAS[i].row : TB_AREAS[i] ? TB_TOP + WORLD.zoneH * TB_AREAS[i].row : WORLD.baseTop - WORLD.zoneH * (i + 1));
@@ -231,7 +231,9 @@ function updateGifts(dt) {
 }
 // 관리자 퓨즈 스킵: 지금 퓨즈 중이면 바로 획득 가능 (다음 퓨즈는 다시 원래 시간)
 function skipFuse() {
-  if (!S.fuse || fuseLeft() <= 0) return false;
+  const tb = !!S.tbfuse && tbFuseLeft() > 0;
+  if (tb) S.tbfuse.end = Date.now();   // 트리버스터 숲 퓨즈도 같이 스킵
+  if (!S.fuse || fuseLeft() <= 0) { if (tb) { writeSave(true); toast('대장장이가 숲 퓨즈를 스킵했어요! 트리버스터 마을에서 바로 획득하세요'); sfx('win'); } return tb; }
   S.fuse.end = Date.now(); R.fuseSaid = true; writeSave(true);
   burst(FUSE.x, FUSE.y - 60, '#ffcf33', 30);
   toast('대장장이가 퓨즈를 스킵했어요! 퓨즈 머신에서 바로 획득하세요'); sfx('win');
@@ -286,6 +288,23 @@ try { tbFuseSaved = localStorage.getItem(TBFUSE_KEY) === '1'; } catch { /* 저�
 const tbFuseShown = () => tbFuseSaved || !!(typeof LIVE !== 'undefined' && LIVE.tbfuse);
 const TBFUSE_AT = { x: 130, y: zoneTop(TB_HUB) + 330 };
 function openTbFuse() { tbFuseSaved = true; try { localStorage.setItem(TBFUSE_KEY, '1'); } catch { /* 저장소 막힘 */ } }
+// 관리자 [숲 퓨즈 즉시 공개] (world/tbfon, 한 번만): 실루엣이 진짜 트리버스터 숲 퓨즈로. 돌리던 것이 있으면 공개 전이라도 받을 수 있음
+const TBFON_KEY = 'abuse_tbfon';
+let tbFuseOnSaved = false;
+try { tbFuseOnSaved = localStorage.getItem(TBFON_KEY) === '1'; } catch { /* 저장소 막힘 */ }
+const tbFuseOpen = () => tbFuseOnSaved || !!(typeof LIVE !== 'undefined' && LIVE.tbfon);
+function openTbFuseOn(announce) {
+  const was = tbFuseOnSaved;
+  tbFuseOnSaved = true; openTbFuse();
+  try { localStorage.setItem(TBFON_KEY, '1'); } catch { /* 저장소 막힘 */ }
+  if (typeof panelSig !== 'undefined') panelSig = '';
+  if (was || !announce) return false;
+  const line = 'Forge가 트리버스터 숲 퓨즈를 공개했다!';
+  feed(line); showForgeTitle(line, 'tfs_world'); R.shake = 0.5; sfx('abuse');
+  toast('트리버스터 숲 퓨즈 공개! 트리버스터 마을에서 돌려 보세요');
+  burst(TBFUSE_AT.x, TBFUSE_AT.y - 80, '#9cff7a', 30); burst(TBFUSE_AT.x, TBFUSE_AT.y - 80, '#ffe14a', 24);
+  return true;
+}
 const BASE_TB_PORTAL = { x: 214, y: WORLD.baseTop + 206 };   // 홀리 퓨즈와 트레이트 머신 사이 (작게 그림)
 const TB_PORTAL = { x: WORLD.w / 2, y: zoneTop(TB_HUB) + 540 };
 const AXE_SHOP = { x: 470, y: zoneTop(TB_HUB) + 330, w: 140, h: 150 };
@@ -355,7 +374,7 @@ const eclipseHour = () => Math.floor((NET.now() - U5_AUTO.eclipse.offset * 60000
 const SPIN_AT = { x: 110, y: zoneTop(TB_HUB) + 525, w: 120, h: 130 };
 const EGG_TOWER = { x: 525, y: zoneTop(-11) + 590, w: 110, h: 140 };
 const INCUB = { x: 300, y: zoneTop(-15) + 190, w: 130, h: 140 };
-Object.assign(BUILDINGS, { spin: SPIN_AT, eggtower: EGG_TOWER, incub: INCUB });
+Object.assign(BUILDINGS, { spin: SPIN_AT, eggtower: EGG_TOWER, incub: INCUB, tbfuse: Object.assign(TBFUSE_AT, { w: 150, h: 170 }) });
 function updateWinter(dt) {
   // 장착한 펫: 플레이어 뒤를 따라옴 (멀리 떨어지면 바로 옆으로)
   if (S.pet) { const p = R.player, tx = p.x - (p.face < 0 ? -1 : 1) * 46, ty = p.y + 8; let q = R.petPos; if (!q || Math.hypot(q.x - tx, q.y - ty) > 500) q = R.petPos = { x: tx, y: ty, face: 1, moving: false }; const k = 1 - Math.exp(-dt * 6), dx = (tx - q.x) * k; q.x += dx; q.y += (ty - q.y) * k; q.moving = Math.abs(dx) + Math.abs(ty - q.y) > 0.6; if (Math.abs(dx) > 0.2) q.face = Math.sign(dx); }
@@ -669,9 +688,11 @@ function updateOpening(dt) {
 const fuseable = it => defOf(it).zone >= 0 || isVil(defOf(it).zone);
 const allSecret = mats => mats.length === BALANCE.fuseSlots && mats.every(it => defOf(it).rarity === 'secret');
 // 재료 하나의 확률 줄. 퓨즈럭이면 FUSE_LUCK_TABLE의 같은 줄
+// holy: true(홀리) / false(로얄) / 'tb'(트리버스터 숲 퓨즈: 퓨즈럭·관리자 추가 없음)
 function fuseRow(it, all4, luck, holy = fuseKind() === 'holy') {
-  const r = defOf(it).rarity, key = r === 'secret' && all4 ? 'secret4' : r, table = holy ? (luck ? HOLY_LUCK_TABLE : HOLY_TABLE) : luck ? FUSE_LUCK_TABLE : FUSE_TABLE;
+  const r = defOf(it).rarity, key = r === 'secret' && all4 ? 'secret4' : r, table = holy === 'tb' ? TBF_TABLE : holy ? (luck ? HOLY_LUCK_TABLE : HOLY_TABLE) : luck ? FUSE_LUCK_TABLE : FUSE_TABLE;
   const row = (table[key] || table.common).map(([id, w]) => [ITEM_BY_ID[id], w]);
+  if (holy === 'tb') return row;
   // 관리자가 추가한 캐릭터 (live/fuseadd): 기본 수익으로 정한 확률만큼 끼고 나머지는 그만큼 줄어듦
   const extra = fuseExtras().filter(d => !row.some(e => e[0].id === d.id));
   if (!extra.length) return row;
@@ -702,6 +723,26 @@ function startFuse(indexes) {
   R.fuseSaid = false;
   burst(FUSE.x, FUSE.y - 60, '#ffcf33', 34); R.shake = 0.3; sfx('abuse'); writeSave();
   return true;
+}
+// ---------- 트리버스터 숲 퓨즈 (S.tbfuse: 로얄/홀리 퓨즈와 따로 돌아감) ----------
+const tbFuseLeft = () => (S.tbfuse ? Math.max(0, S.tbfuse.end - Date.now()) : 0);
+function startTbFuse(indexes) {
+  const set = new Set(indexes), mats = [...set].map(k => S.inv[k]);
+  if (S.tbfuse || !tbFuseOpen() || set.size !== BALANCE.fuseSlots || !mats.every(it => it && fuseable(it))) return false;
+  S.tbfuse = { end: Date.now() + BALANCE.fuseMs, id: rollFuse(mats, false, 'tb'), gold: mats.every(it => it.gold), mats: mats.map(cleanItem) };
+  S.inv = S.inv.filter((it, k) => !set.has(k));
+  burst(TBFUSE_AT.x, TBFUSE_AT.y - 80, '#9cff7a', 34); R.shake = 0.3; sfx('abuse'); writeSave();
+  return true;
+}
+function collectTbFuse() {
+  if (!S.tbfuse || tbFuseLeft() > 0) return null;
+  if (S.inv.length + 1 > BALANCE.invSlots) { toast('인벤토리 자리가 1칸 필요해요. 물건을 팔아 주세요'); return null; }
+  const it = { id: S.tbfuse.id, gold: S.tbfuse.gold }, first = !S.dex[it.id];
+  rollEclipse(it);
+  S.inv.push(it); S.dex[it.id] = (S.dex[it.id] || 0) + 1;
+  S.tbfuse = null;
+  burst(TBFUSE_AT.x, TBFUSE_AT.y - 80, rarOf(it).color, 40); writeSave();
+  return { it, first, bonus: null };
 }
 function collectFuse() {
   if (!S.fuse || fuseLeft() > 0) return null;
@@ -785,7 +826,7 @@ const traitOpen = () => traitReleased() || !!(typeof NET !== 'undefined' && NET.
 // 관리자가 추가한 특성 (live/traitadd, 모두에게 같음)
 const traitExtras = () => (typeof LIVE !== 'undefined' && Array.isArray(LIVE.traitAdd) ? LIVE.traitAdd : []).filter(k => Object.hasOwn(TRAITS, k));
 // 오른쪽 칸에 넣을 수 있는 캐릭터: 비밀 또는 퓨즈 결과, 기본 수익 100K 이상
-const traitRightOk = it => { const d = defOf(it); return ((d.rarity === 'secret' || ['fuse', 'royal', 'holy'].includes(d.kind)) && d.income >= TRAIT_MIN); };
+const traitRightOk = it => { const d = defOf(it); return ((d.rarity === 'secret' || ['fuse', 'royal', 'holy', 'tbf'].includes(d.kind)) && d.income >= TRAIT_MIN); };
 const traitTier = it => (defOf(it).income > TRAIT_HIGH ? 'high' : 'mid');
 function traitRow(right, luck = eventOn('traitluck')) {
   const row = (luck ? TRAIT_LUCK_TABLE : TRAIT_TABLE)[typeof right === 'string' ? right : traitTier(right)], extra = traitExtras().filter(k => !row.some(e => e[0] === k));
