@@ -32,12 +32,12 @@ function label(text, x, y, size, color, back) {
 function render(dt = 0.016) {
   const p = R.player, t = R.time;
   ctx.imageSmoothingQuality = 'high';
-  const vil = !R.snap && inVillage();
+  const vil = (!R.snap || R.snap.vil) && inVillage();   // 산타 마을 스냅(업데이트 5)은 마을 카메라 그대로
   const tb = inTB();   // 트리버스터 안이면 스냅 중에도 트리버스터 범위 안에서 스냅을 따라감
-  const target = tb ? clamp((R.snap ? R.snap.y - 40 : p.y) - view.h * 0.54, TB_TOP - 60, Math.max(TB_TOP - 60, TB_BOTTOM + 60 - view.h)) : vil ? clamp(p.y - view.h * 0.54, VILLAGE_TOP - 60, Math.max(VILLAGE_TOP - 60, VILLAGE_BOTTOM + 60 - view.h)) : clamp((R.snap ? (R.snap.kind >= 2 ? R.snap.y : R.snap.y - 60) : p.y) - view.h * (!R.snap && p.y >= WORLD.baseTop ? 0.44 : 0.54), worldTop() - 80, Math.max(worldTop() - 80, WORLD.h + BASE_PAD - view.h));
+  const target = tb ? clamp((R.snap ? R.snap.y - 40 : p.y) - view.h * 0.54, TB_TOP - 60, Math.max(TB_TOP - 60, TB_BOTTOM + 60 - view.h)) : vil ? clamp((R.snap ? R.snap.y - 40 : p.y) - view.h * 0.54, VILLAGE_TOP - 60, Math.max(VILLAGE_TOP - 60, VILLAGE_BOTTOM + 60 - view.h)) : clamp((R.snap ? (R.snap.kind >= 2 ? R.snap.y : R.snap.y - 60) : p.y) - view.h * (!R.snap && p.y >= WORLD.baseTop ? 0.44 : 0.54), worldTop() - 80, Math.max(worldTop() - 80, WORLD.h + BASE_PAD - view.h));
   R.camY = R.camY === null || Math.abs(target - R.camY) > 900 ? target : R.camY + (target - R.camY) * (1 - Math.exp(-dt * 9));
   // 산타 마을에서만 카메라가 좌우로도 따라감 (마을 밖은 항상 0)
-  const targetX = vil ? clamp(p.x - view.w / 2, -WORLD.w, WORLD.w * 2 - view.w) : 0;
+  const targetX = vil ? clamp((R.snap ? R.snap.x : p.x) - view.w / 2, -WORLD.w, WORLD.w * 2 - view.w) : 0;
   R.camX = R.camX == null || !vil || Math.abs(targetX - R.camX) > 900 ? targetX : R.camX + (targetX - R.camX) * (1 - Math.exp(-dt * 9));
   const camY = view.camY = R.camY, camX = view.camX = R.camX, k = view.dpr * view.scale, vis = (y, m = 90) => y > camY - m && y < camY + view.h + m;
   ctx.setTransform(k, 0, 0, k, 0, 0);
@@ -77,6 +77,14 @@ function render(dt = 0.016) {
   if (tbFuseShown() && vis(TBFUSE_AT.y, 220)) list.push([TBFUSE_AT.y, () => drawTbFuseShadow(t)]);
   for (const tr of tbTrees()) if (vis(tr.y, 220)) list.push([tr.y, () => drawTBTree(tr, t)]);
   if (eventOn('concert') && vis(CONCERT_AT.y, 260)) list.push([CONCERT_AT.y, () => drawConcert(t)]);
+  // 업데이트 5: 이클립스 룰렛, 알 제작 타워, 펫 부화기, 캔디 케인, 따라다니는 펫
+  if (inTB()) {
+    if (vis(SPIN_AT.y, 200)) list.push([SPIN_AT.y, () => drawSpinner(t)]);
+    if (vis(EGG_TOWER.y, 200)) list.push([EGG_TOWER.y, () => drawEggTower(t)]);
+    if (vis(INCUB.y, 200)) list.push([INCUB.y, () => drawIncubator(t)]);
+    for (const c of R.canes || []) if (vis(c.y, 80)) list.push([c.y, () => drawCane(c, t)]);
+  }
+  if (S.pet && R.petPos && vis(R.petPos.y, 100)) list.push([R.petPos.y + 20, () => drawPet(t)]);
   for (const o of R.owners) if (vis(o.y, 150)) list.push([o.state === 'sleep' ? o.y + 10 : o.y + 30, () => drawOwner(o, t)]);
   ZONES.forEach((z, i) => { if (z.terrain === 'trees') FEATURES[i].forEach((f, n) => { if (vis(f.y, 170)) list.push([f.y + f.r * 0.5, () => drawTree(f, n, t)]); }); });
   if (vis(SHOP.y, 180)) list.push([SHOP.y, () => drawShop(t)], [FUSE.y, () => { if (fuseVisible()) drawFuse(t); else drawHolyShadow(); }], [TRIO_AT.y, () => drawTraitShadow(t)]);
@@ -116,6 +124,7 @@ function drawTBGround(camY, t) {
     if (y > camY + view.h + 40 || y + WORLD.zoneH + EDGE < camY - 40) continue;
     ctx.drawImage(ground(k), 0, y, WORLD.w, WORLD.zoneH + EDGE);
   }
+  if (eventOn('eclipse')) drawSpaceTB(camY, t);   // 업데이트 5: 이클립스 중에는 우주 느낌
   for (const k of TB_IDS) if (zoneTop(k) + 26 > camY - 30 && zoneTop(k) < camY + view.h) label(k === TB_HUB ? 'TREE BUSTER × 서버 터뜨리기' : `${ZONES[k].name} · 도끼 ${TB_AREAS[k].lv}단계`, WORLD.w / 2, zoneTop(k) + 26, 16, '#ffffff', k === TB_HUB ? '#2f6a2ae6' : shade(TB_COLORS[TB_AREAS[k].lv].dark, -0.2) + 'e6');
 }
 // 나무: 흔드는 중이면 흔들림 + 진행 막대, 쉬는 중이면 남은 초, 도끼가 모자라면 자물쇠
@@ -149,6 +158,52 @@ function drawConcert(t) {
   if (!calmMotion) for (let k = 0; k < 5; k++) { const f = (t * 0.45 + k / 5) % 1; ctx.globalAlpha = 1 - f; label(k % 2 ? '♪' : '♫', x - 80 + k * 40 + Math.sin(t * 2 + k) * 10, y - 120 - f * 90, 18, lights[k % 4]); }
   ctx.globalAlpha = 1;
   label(`콘서트! ${clockText(eventLeft('concert'))} · 캐기 빨라짐`, x, y + 22, 12, '#3a0d2c', '#ffd23fee');
+}
+// ---------- 업데이트 5: 트리버스터 겨울 ----------
+// 이클립스 중 트리버스터 맵: 남보라 우주 하늘 + 별 + 하늘의 이클립스와 고리 행성 (바닥 위, 나무 아래)
+function drawSpaceTB(camY, t) {
+  const y0 = Math.max(camY - 40, TB_TOP - 400), h = view.h + 80;
+  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#4a3a9a'; ctx.fillRect(-40, y0, view.w + 80, h); ctx.restore();
+  ctx.save(); ctx.globalAlpha = 0.5; const g = ctx.createLinearGradient(0, y0, 0, y0 + h); g.addColorStop(0, '#06031a'); g.addColorStop(1, '#1a0a3a'); ctx.fillStyle = g; ctx.fillRect(-40, y0, view.w + 80, h); ctx.restore();
+  for (let i = 0; i < 120; i++) { const x = (i * 137.1) % view.w, y = camY + ((i * 89.7) % view.h); ctx.globalAlpha = calmMotion ? 0.7 : 0.4 + Math.abs(Math.sin(t * 1.5 + i)) * 0.6; star(ctx, x, y, i % 9 ? 1.6 : 3.6, i % 4 ? '#ffffff' : '#ffd23f'); }
+  ctx.globalAlpha = 1;
+  const px = view.w - 80, py = camY + 150; glow(ctx, px, py, 120, '#ffb02a', 0.35); pen.move(px, py, () => eclipseArt(pen, 40, false), calmMotion ? 0 : Math.sin(t * 0.3) * 0.1);
+  const qx = 70, qy = camY + view.h - 220; glow(ctx, qx, qy, 70, '#7a6aff', 0.3); pen.circ(qx, qy, 24, '#7a6aff', 2.4);
+  ctx.save(); ctx.translate(qx, qy); ctx.rotate(-0.3); ctx.beginPath(); ctx.ellipse(0, 0, 42, 9, 0, 0, TAU); ctx.lineWidth = 3; ctx.strokeStyle = '#ffd23f'; ctx.stroke(); ctx.restore();
+}
+function drawSpinner(t) {
+  const hot = isHot('spin'), ready = S.spins > 0;
+  if (hot || ready) glow(ctx, SPIN_AT.x, SPIN_AT.y - 60, 100, '#ffb02a', ready ? 0.45 + Math.sin(t * 4) * 0.12 : 0.3);
+  drawBuilding('spinner', SPIN_AT.x, SPIN_AT.y, 0.8);
+  label(ready ? '이클립스 룰렛 · 1회 남음!' : '이클립스 룰렛', SPIN_AT.x, SPIN_AT.y + 18, 12, ready ? '#3a1c08' : '#ffffff', ready ? '#ffd23f' : '#140d2ce6');
+}
+function drawEggTower(t) {
+  const hot = isHot('eggtower'), ok = (S.shards || 0) >= SHARD_PER_EGG;
+  if (hot || ok) glow(ctx, EGG_TOWER.x, EGG_TOWER.y - 60, 90, '#ffe9a8', 0.35);
+  drawBuilding('eggtower', EGG_TOWER.x, EGG_TOWER.y, 0.8);
+  label(`알 제작 · 조각 ${S.shards || 0}/${SHARD_PER_EGG}`, EGG_TOWER.x, EGG_TOWER.y + 18, 11, ok ? '#3a1c08' : '#ffffff', ok ? '#ffd23f' : '#140d2ce6');
+}
+function drawIncubator(t) {
+  const hot = isHot('incub'), left = hatchLeft(), ready = S.hatch && left <= 0;
+  if (hot || S.hatch) glow(ctx, INCUB.x, INCUB.y - 60, 100, ready ? '#ffd23f' : '#ffb04a', 0.35 + (calmMotion ? 0 : Math.sin(t * 3) * 0.1));
+  drawBuilding('incubator', INCUB.x, INCUB.y, 0.8);
+  label(ready ? '부화 완료! 눌러서 받기' : S.hatch ? `부화 중 ${clockText(left)}` : `펫 부화기 · 알 ${S.eggs || 0}개`, INCUB.x, INCUB.y + 18, 11, ready ? '#3a1c08' : '#08251f', ready ? '#ffd23f' : '#cfefff');
+}
+let caneSprite = null;
+function drawCane(c, t) {
+  if (!caneSprite) caneSprite = icon('cane');
+  const y = c.y - Math.max(0, c.fall) * Math.max(0, c.fall) * 500;
+  if (c.fall <= 0) glow(ctx, c.x, c.y, 22, '#ff5a6a', 0.3);
+  ctx.save(); ctx.translate(c.x, y); ctx.rotate(c.rot + (calmMotion ? 0 : Math.sin(t * 3 + c.x) * 0.08)); ctx.drawImage(caneSprite, -22, -22, 44, 44); ctx.restore();
+}
+// 펫: 플레이어 뒤를 살짝 늦게 따라옴 (R.petPos는 updatePet이 움직임)
+const petSprites = {};
+function drawPet(t) {
+  const q = R.petPos, id = S.pet;
+  if (!petSprites[id]) petSprites[id] = icon('pet_' + id);
+  const hop = calmMotion ? 0 : Math.abs(Math.sin(t * 6)) * (q.moving ? 6 : 1.5);
+  shadow(ctx, q.x, q.y + 18, 16, 0.4);
+  ctx.save(); ctx.translate(q.x, q.y - hop); if (q.face < 0) ctx.scale(-1, 1); ctx.drawImage(petSprites[id], -26, -30, 52, 52); ctx.restore();
 }
 // 트리버스터 숲 퓨즈 (업데이트 4 예정): 검정 실루엣 + 붉은 빛, 눌러도 반응 없음
 let tbFuseShadowSprite = null;
@@ -196,7 +251,7 @@ function drawOpening(o, t) {
   glow(ctx, o.x, o.y - 30, 90, color, 0.7 * fade);
   const pop = k < 0.25 ? 0.3 + k / 0.25 * 0.95 : k < 0.45 ? 1.25 - (k - 0.25) / 0.2 * 0.25 : 1;
   drawAura(ctx, d.rarity, o.x, o.y - 30, t);
-  drawItem(ctx, o.it.id, false, o.x, o.y - 30 - Math.min(1, k * 4) * 24, 104 * pop, t, 7);
+  drawItem(ctx, o.it.id, lookOf(o.it), o.x, o.y - 30 - Math.min(1, k * 4) * 24, 104 * pop, t, 7);
   label(d.name, o.x, o.y + 38, 17, '#ffffff', shade(color, -0.55) + 'ee');
   label(RARITY[d.rarity].name, o.x, o.y + 62, 13, color);
   if (o.first) label('새로운 캐릭터!', o.x, o.y - 112, 18, '#ffe14a');
@@ -259,7 +314,7 @@ function drawGroundItem(it, t) {
   if (near) { ctx.save(); ctx.translate(it.x, it.y + 27); ctx.scale(1, 0.42); ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 33 + Math.sin(t * 8) * 2, 0, TAU); ctx.stroke(); ctx.restore(); }
   const fade = it.life - age < 3 && !calmMotion && Math.sin(t * 18) > 0;
   if (fade) ctx.globalAlpha = 0.35;
-  drawItem(ctx, it.id, it.gold, it.x, it.y - fall * fall * 900, size, t, it.uid);
+  drawItem(ctx, it.id, lookOf(it), it.x, it.y - fall * fall * 900, size, t, it.uid);
   ctx.globalAlpha = 1;
   if (fall <= 0) drawTraits(ctx, pen, it, it.x, it.y, size, t);
 }
@@ -276,7 +331,7 @@ function drawItemLabel(it) {
 }
 function drawPenItem(it, c, t, n) {
   drawAura(ctx, defOf(it).rarity, c.x, c.y, t); shadow(ctx, c.x, c.y + 26, 24, 0.55);
-  drawItem(ctx, it.id, it.gold, c.x, c.y, 80, t, n);
+  drawItem(ctx, it.id, lookOf(it), c.x, c.y, 80, t, n);
   drawTraits(ctx, pen, it, c.x, c.y, 80, t);
 }
 function drawPenSign() {
@@ -445,7 +500,7 @@ function drawPlayer(p, t) {
   }
   ctx.globalAlpha = 1;
   if (p.block) { const y = p.y - 80 + Math.sin(t * 3) * 3; glow(ctx, p.x, y, 50, '#9f8cff', 0.55 + Math.sin(t * 5) * 0.12); ctx.drawImage(icon(blockIcon(p.block)), p.x - 38, y - 38, 76, 76); }
-  if (p.carry) { const y = p.y - 74 + Math.sin(p.walk * 2) * 2.4; drawAura(ctx, defOf(p.carry).rarity, p.x, y, t); drawItem(ctx, p.carry.id, p.carry.gold, p.x, y, 72, t, p.carry.uid); drawTraits(ctx, pen, p.carry, p.x, y, 72, t); }
+  if (p.carry) { const y = p.y - 74 + Math.sin(p.walk * 2) * 2.4; drawAura(ctx, defOf(p.carry).rarity, p.x, y, t); drawItem(ctx, p.carry.id, lookOf(p.carry), p.x, y, 72, t, p.carry.uid); drawTraits(ctx, pen, p.carry, p.x, y, 72, t); }
 }
 let vignette, vigKey = '';
 function drawOverlay(t) {

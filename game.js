@@ -14,7 +14,8 @@ const holyReleased = () => holySaved || !!(typeof LIVE !== 'undefined' && LIVE.h
 const fuseVisible = () => !trioReleased() || holyReleased() || !!(typeof S !== 'undefined' && S.fuse);
 const fuseKind = () => (typeof S !== 'undefined' && S.fuse ? (S.fuse.holy ? 'holy' : 'royal') : holyReleased() ? 'holy' : 'royal');
 const fuseName = () => (fuseKind() === 'holy' ? '홀리 퓨즈' : '로얄 퓨즈');
-const buildingOn = k => (k === 'fuse' ? fuseVisible() : k === 'trait' ? typeof traitOpen === 'function' && traitOpen() : k === 'axe' ? typeof inTB === 'function' && inTB() : true);
+const TB_BUILDINGS = ['axe', 'spin', 'eggtower', 'incub'];   // 트리버스터 안에서만 보이는 건물
+const buildingOn = k => (k === 'fuse' ? fuseVisible() : k === 'trait' ? typeof traitOpen === 'function' && traitOpen() : TB_BUILDINGS.includes(k) ? typeof inTB === 'function' && inTB() : true);
 const liveBuildings = () => Object.keys(BUILDINGS).filter(buildingOn);
 const SPAWN = { x: 300, y: WORLD.baseTop + 180 };
 const zoneTop = i => (VAREAS[i] ? VILLAGE_TOP + WORLD.zoneH * VAREAS[i].row : TB_AREAS[i] ? TB_TOP + WORLD.zoneH * TB_AREAS[i].row : WORLD.baseTop - WORLD.zoneH * (i + 1));
@@ -24,14 +25,14 @@ const zoneLeft = i => (VAREAS[i] ? WORLD.w * VAREAS[i].col : 0);
 const villageCell = (x, y) => { const col = Math.floor(x / WORLD.w), row = Math.floor((y - VILLAGE_TOP) / WORLD.zoneH); return VIL_IDS.find(k => VAREAS[k].col === col && VAREAS[k].row === row) ?? null; };
 // x를 안 주면 가운데 줄(광장, 위, 아래)로 봄. 십자 밖이면 광장
 // 트리버스터 영역: 세로 6칸 (row 0 = 얼음 ... 5 = 트리버스터 마을)
-const tbCell = y => { const row = clamp(Math.floor((y - TB_TOP) / WORLD.zoneH), 0, 6); return TB_IDS.find(k => TB_AREAS[k].row === row); };
+const tbCell = y => { const row = clamp(Math.floor((y - TB_TOP) / WORLD.zoneH), 0, TB_ROWS - 1); return TB_IDS.find(k => TB_AREAS[k].row === row); };
 const zoneAt = (y, x = WORLD.w / 2) => (y >= TB_TOP - 400 ? tbCell(y) : y >= VILLAGE_TOP ? villageCell(x, y) ?? villageCell(WORLD.w / 2, clamp(y, VILLAGE_TOP, VILLAGE_BOTTOM - 1)) ?? VZ : y >= WORLD.baseTop ? -1 : Math.min(ZONES.length - 1, Math.floor((WORLD.baseTop - y) / WORLD.zoneH)));
 const bedOf = i => ({ x: zoneLeft(i) + WORLD.w / 2, y: zoneTop(i) + 220 });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
-// 숫자 표기: 999, 5.8k, 5.2m, 1.2b, 3.4t, 2.5Qa (소수점 한 자리까지, 버림)
-const NUM_UNITS = [['Qa', 1e15], ['t', 1e12], ['b', 1e9], ['m', 1e6], ['k', 1e3]];
+// 숫자 표기: 999, 5.8k, 5.2m, 1.2b, 3.4t, 2.5Qa, 1.2Qi, Sx, Sp, Oc, No (소수점 한 자리까지, 버림)
+const NUM_UNITS = [['No', 1e30], ['Oc', 1e27], ['Sp', 1e24], ['Sx', 1e21], ['Qi', 1e18], ['Qa', 1e15], ['t', 1e12], ['b', 1e9], ['m', 1e6], ['k', 1e3]];
 const fmt = n => {
   for (const [u, v] of NUM_UNITS) if (n >= v) { const x = n / v; return (x >= 100 ? Math.floor(x) : Math.floor(x * 10 + 1e-9) / 10) + u; }
   return String(Math.floor(n));
@@ -97,7 +98,7 @@ const defOf = it => ITEM_BY_ID[it.id];
 const rarOf = it => RARITY[ITEM_BY_ID[it.id].rarity];
 const itemIncome = it => defOf(it).income * (it.gold ? BALANCE.goldMul : 1) * traitMul(it);
 const sellPrice = it => itemIncome(it) * rarOf(it).sell;
-const totalIncome = () => S.pen.reduce((a, it) => a + itemIncome(it), 0);
+const totalIncome = () => S.pen.reduce((a, it) => a + itemIncome(it), 0) * (S.pet === 'sledelf' ? SLED_MUL : 1);   // 황금 썰매 요정 펫: x1.5
 const itemName = it => (it.gold ? '황금 ' : '') + traitsOf(it).map(k => TRAITS[k].name + ' ').join('') + defOf(it).name;
 
 // ---------- 물건 ----------
@@ -110,7 +111,7 @@ function spawnChance(d) {
   return sum ? spawnWeight(d) / sum * 100 : 0;
 }
 function rollItem(i) {
-  const pool = ITEMS.filter(d => d.zone === i && d.chance > 0);
+  const pool = ITEMS.filter(d => d.zone === zonePool(i) && d.chance > 0);   // 산타 마을 귀퉁이 칸은 옆 칸 캐릭터
   let n = Math.random() * pool.reduce((a, d) => a + spawnWeight(d), 0);
   for (const d of pool) if ((n -= spawnWeight(d)) < 0) return d.id;
   return pool[0].id;
@@ -309,7 +310,7 @@ const treeRest = tr => Math.max(0, ((R.tbCd || {})[tr.key] || 0) - R.time);
 function startShake(tr) {
   if (S.axeLv < tr.lv) { toast(`${AXE_NAMES[tr.lv - 1]}(도끼 ${tr.lv}단계)가 필요해요. 트리버스터 마을 도끼 상점에서 강화하세요`); sfx('bad'); return false; }
   if (treeRest(tr) > 0) { toast(`나무가 쉬는 중이에요 (${Math.ceil(treeRest(tr))}초)`); return false; }
-  R.tbShake = { tr, t: 0, need: shakeTime(S.axeLv, tr.lv), x: R.player.x, y: R.player.y };
+  R.tbShake = { tr, t: 0, need: shakeTime(S.axeLv, tr.lv) * (S.pet === 'rudolph' ? RUDOLPH_MUL : 1), x: R.player.x, y: R.player.y };
   sfx('grab');
   return true;
 }
@@ -318,17 +319,110 @@ function updateShake(dt) {
   if (!q) return;
   if (dist(p, q) > 30 || p.carry || R.snap) { R.tbShake = null; toast('흔들기를 멈췄어요'); return; }
   q.t += dt;
-  if (Math.random() < dt * 10) burst(q.tr.x + (Math.random() - 0.5) * 80, q.tr.y - 90 - Math.random() * 40, ['#4fae4a', '#ff8a3a', '#9a6ac8', '#ffe14a', '#bfe6f5', '#9cff3a'][q.tr.lv - 1], 2);
+  if (Math.random() < dt * 10) burst(q.tr.x + (Math.random() - 0.5) * 80, q.tr.y - 90 - Math.random() * 40, ['#4fae4a', '#ff8a3a', '#9a6ac8', '#ffe14a', '#bfe6f5', '#9cff3a', '#4ad8ff'][q.tr.lv - 1], 2);
   if (q.t < q.need) return;
   R.tbShake = null;
   const tr = q.tr, id = weighted(TB_AREAS[tr.k].drops), it = spawnItem(tr.k, id, 0.6);
   const spot = { x: clamp(tr.x + (Math.random() < 0.5 ? -1 : 1) * (44 + Math.random() * 30), 40, WORLD.w - 40), y: tr.y + 50 + Math.random() * 40 };
   Object.assign(it, { x: spot.x, y: spot.y, home: spot });
   for (const [ev, trait] of Object.entries(TB_TRAIT_EVENTS)) if (eventOn(ev)) rollTrait(it, trait);   // 트리버스터 스냅 특성
+  for (const [ev, trait] of Object.entries(U5_TRAIT_EVENTS)) if (eventOn(ev)) rollTrait(it, trait);    // 업데이트 5: 날개 / 눈 특성
+  rollEclipse(it, true);
+  if (eventOn('eggs') && Math.random() * 100 < SHARD_CHANCE + (S.pet === 'snowpet' ? SNOWPET_BONUS : 0)) { S.shards = (S.shards || 0) + 1; float(tr.x, tr.y - 150, `알 조각 +1 (${S.shards}/${SHARD_PER_EGG})`, '#ffe9a8'); }
   R.tbCd[tr.key] = R.time + TB_COOLDOWN;
   R.shake = 0.25; burst(tr.x, tr.y - 80, rarOf(it).color, 26); sfx('win');
   toast(`${TB_AREAS[tr.k].tree}에서 ${iga(defOf(it).name)} 떨어졌어요! 들고 나무 포탈로 가져가세요`);
   return it;
+}
+// ---------- 업데이트 5: 트리버스터 겨울 ----------
+// 이클립스 변이: 켜진 동안 새로 생긴 캐릭터에 15% (특성 최대 개수 안에서). onMap이면 맵 위 연출
+function rollEclipse(it, onMap = false) {
+  if (!eventOn('eclipse') || Math.random() * 100 >= ECLIPSE_CHANCE) return false;
+  if (onMap) return addTrait(it, 'eclipse');
+  if (traitsOf(it).includes('eclipse') || traitsOf(it).length >= maxTraitsOf(it)) return false;
+  it.traits = [...traitsOf(it), 'eclipse'];
+  return true;
+}
+// 자동 시간표: 서버 시각 기준. 관리자가 끄면(live/events/u5stop) 멈춤. 트리버스터가 열려 있을 때만
+function autoLeft(id) {
+  const a = U5_AUTO[id];
+  if (!a || typeof LIVE === 'undefined' || !(LIVE.events.treebuster > NET.now()) || LIVE.events.u5stop > NET.now()) return 0;
+  const P = a.period * 60000, t = ((NET.now() - a.offset * 60000) % P + P) % P;
+  return t < a.len * 60000 ? a.len * 60000 - t : 0;
+}
+// 지금 자동 이클립스 몇 번째 시간인지 (룰렛 1회를 한 번만 주려고)
+const eclipseHour = () => Math.floor((NET.now() - U5_AUTO.eclipse.offset * 60000) / (U5_AUTO.eclipse.period * 60000));
+const SPIN_AT = { x: 110, y: zoneTop(TB_HUB) + 525, w: 120, h: 130 };
+const EGG_TOWER = { x: 525, y: zoneTop(-11) + 590, w: 110, h: 140 };
+const INCUB = { x: 300, y: zoneTop(-15) + 190, w: 130, h: 140 };
+Object.assign(BUILDINGS, { spin: SPIN_AT, eggtower: EGG_TOWER, incub: INCUB });
+function updateWinter(dt) {
+  // 장착한 펫: 플레이어 뒤를 따라옴 (멀리 떨어지면 바로 옆으로)
+  if (S.pet) { const p = R.player, tx = p.x - (p.face < 0 ? -1 : 1) * 46, ty = p.y + 8; let q = R.petPos; if (!q || Math.hypot(q.x - tx, q.y - ty) > 500) q = R.petPos = { x: tx, y: ty, face: 1, moving: false }; const k = 1 - Math.exp(-dt * 6), dx = (tx - q.x) * k; q.x += dx; q.y += (ty - q.y) * k; q.moving = Math.abs(dx) + Math.abs(ty - q.y) > 0.6; if (Math.abs(dx) > 0.2) q.face = Math.sign(dx); }
+  // 룰렛: 자동 이클립스가 열린 시간마다 1회 (안 쌓임), 관리자 선물(live/spin)도 1회
+  if (autoLeft('eclipse') > 0 && S.spinHour !== eclipseHour()) { S.spinHour = eclipseHour(); if (!S.spins) { S.spins = 1; if (inTB()) toast('이클립스! 트리버스터 마을의 이클립스 룰렛을 1번 돌릴 수 있어요'); } writeSave(); }
+  const g = typeof LIVE !== 'undefined' && LIVE.spin;
+  if (g && g.id && g.id !== S.spinGift) { S.spinGift = g.id; S.spins = 1; toast('관리자가 이클립스 룰렛 1회를 줬어요! 트리버스터 마을에서 돌리세요'); sfx('win'); writeSave(); }
+  // 캔디 케인: 트리버스터 안 + 이벤트 중이면 지금 있는 숲(또는 마을)에 1분에 15개씩 떨어짐
+  R.canes = R.canes || [];
+  if (inTB() && eventOn('candy')) {
+    R.caneT = (R.caneT || 0) + dt;
+    if (R.caneT >= 60 / CANE_PER_MIN) {
+      R.caneT = 0;
+      const z = zoneAt(R.player.y), here = R.canes.filter(c => c.zone === z);
+      if (z !== null && here.length < CANE_MAX) R.canes.push({ zone: z, x: 40 + Math.random() * (WORLD.w - 80), y: zoneTop(z) + 70 + Math.random() * (WORLD.zoneH - 120), fall: 0.8, rot: (Math.random() - 0.5) * 1.2 });
+    }
+  } else if (R.canes.length && !eventOn('candy')) R.canes = [];
+  const p = R.player;
+  for (const c of R.canes) if (c.fall > 0) c.fall -= dt;
+  const got = R.canes.filter(c => c.fall <= 0 && dist(c, p) < BALANCE.pickRange);
+  if (got.length) {
+    R.canes = R.canes.filter(c => !got.includes(c));
+    S.canes = (S.canes || 0) + got.length;
+    for (const c of got) { burst(c.x, c.y, '#ff5a6a', 10); float(c.x, c.y - 30, '캔디 케인 +1', '#ffd0d8'); }
+    sfx('coin'); writeSave();
+  }
+}
+// 캔디 케인으로 캔디 산타 럭키블럭 사기
+function buyCaneBlock() {
+  if ((S.canes || 0) < CANE_BLOCK_COST) return `캔디 케인이 ${CANE_BLOCK_COST}개 필요해요 (지금 ${S.canes || 0}개)`;
+  S.canes -= CANE_BLOCK_COST; S.blocks.candy = blocksOf('candy') + 1; sfx('buy'); writeSave();
+  return '';
+}
+// 알 조각 50개 -> 크리스마스 알 1개
+function makeEgg() {
+  if ((S.shards || 0) < SHARD_PER_EGG) return `알 조각이 ${SHARD_PER_EGG}개 필요해요 (지금 ${S.shards || 0}개)`;
+  S.shards -= SHARD_PER_EGG; S.eggs = (S.eggs || 0) + 1;
+  burst(EGG_TOWER.x, EGG_TOWER.y - 100, '#ffe9a8', 30); sfx('win'); writeSave();
+  return '';
+}
+// 펫 부화기: 알 1개를 넣으면 5분. 다 되면 펫 3종 중 하나
+const hatchLeft = () => (S.hatch ? Math.max(0, S.hatch - Date.now()) : 0);
+function startHatch() {
+  if (S.hatch) return '이미 부화 중이에요';
+  if (!S.eggs) return '알이 없어요. 알 조각 50개를 모아 알 제작 타워에서 만드세요';
+  S.eggs--; S.hatch = Date.now() + HATCH_MS;
+  burst(INCUB.x, INCUB.y - 70, '#ffb04a', 26); sfx('grab'); writeSave();
+  return '';
+}
+const rollPet = () => weighted(Object.entries(PETS).map(([id, d]) => [id, d.pct]));
+function collectHatch() {
+  if (!S.hatch || hatchLeft() > 0) return null;
+  const id = rollPet();
+  S.hatch = 0; S.pets = { ...(S.pets || {}), [id]: ((S.pets || {})[id] || 0) + 1 };
+  if (!S.pet) S.pet = id;
+  burst(INCUB.x, INCUB.y - 70, '#ffd23f', 40); R.shake = 0.3; sfx('win'); writeSave();
+  return id;
+}
+function equipPet(id) { S.pet = S.pet === id || !(S.pets || {})[id] ? null : id; writeSave(); }
+// 이클립스 룰렛 1회: 결과 칸 번호를 돌려줌
+function spinWheel() {
+  if (!S.spins) return null;
+  const k = weighted(WHEEL.map((w, i) => [i, w.pct])), w = WHEEL[k];
+  S.spins = 0;
+  if (w.coins) S.coins += w.coins; else S.blocks[w.block] = blocksOf(w.block) + 1;
+  writeSave();
+  return k;
 }
 // 도끼 강화 (하나를 단계별로)
 const axeCost = () => (S.axeLv < AXE_COSTS.length ? AXE_COSTS[S.axeLv] : null);
@@ -527,6 +621,7 @@ function openBlock() {
   if (!blocksOf(id) || S.inv.length >= BALANCE.invSlots) return false;
   S.blocks[id]--;
   const it = { id: rollBlock(id), gold: false }, first = !S.dex[it.id];
+  rollEclipse(it);
   S.inv.push(it); S.dex[it.id] = (S.dex[it.id] || 0) + 1; writeSave();
   const y = Math.min(p.y + 80, WORLD.h + 200);
   R.opening = { t: 0, it, first, block: id, x0: p.x, y0: p.y - 78, x: clamp(p.x, camLeft() + 60, camLeft() + WORLD.w - 60), y, popped: false };
@@ -543,6 +638,7 @@ function openBlocks(id, n) {
   for (let i = 0; i < k; i++) {
     S.blocks[id]--;
     const it = { id: rollBlock(id), gold: false }, first = !S.dex[it.id];
+    rollEclipse(it);
     S.inv.push(it); S.dex[it.id] = (S.dex[it.id] || 0) + 1;
     got.push({ it, first });
   }
@@ -612,6 +708,7 @@ function collectFuse() {
   const need = S.fuse.bonus ? 2 : 1;
   if (S.inv.length + need > BALANCE.invSlots) { toast(`인벤토리 자리가 ${need}칸 필요해요. 물건을 팔아 주세요`); return null; }
   const it = { id: S.fuse.id, gold: S.fuse.gold }, first = !S.dex[it.id], bonus = S.fuse.bonus ? { id: S.fuse.bonus, gold: false } : null;
+  rollEclipse(it);
   for (const o of bonus ? [it, bonus] : [it]) { S.inv.push(o); S.dex[o.id] = (S.dex[o.id] || 0) + 1; }
   S.fuse = null;
   burst(FUSE.x, FUSE.y - 60, rarOf(it).color, 40); writeSave();
@@ -765,6 +862,7 @@ function update(dt) {
   if (!R.snap) { for (const o of R.owners) updateOwner(o, dt); updateOwner(R.owners[VZ], dt); }
   updatePortals(dt);
   updateShake(dt);
+  updateWinter(dt);
   for (const it of R.items) if (it.fall > 0 && (it.fall -= dt) <= 0) burst(it.x, it.y + 20, '#ffffff', 5);
   updateGifts(dt);
   for (const f of R.floaters) { f.life -= dt; f.y -= 40 * dt; }

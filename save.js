@@ -4,8 +4,9 @@ const SAVE_KEY = 'bug-thief-admin';
 const SAVE_VERSION = 2;
 
 function freshSave() {
-  return { v: SAVE_VERSION, coins: 0, ap: BALANCE.startAp, steals: 0, speedLv: 0, pen: [], inv: [], dex: {}, codes: [], fuse: null, sound: true, snapEnd: 0, snap2End: 0, blocks: {}, at: 0, trade: null, field: [], weapons: false, weapon: null, axeLv: 0, snap3End: 0, clover: false, trait: null, wizEnd: 0, tbSnapEnd: 0, tbSnapEvents: [] };
+  return { v: SAVE_VERSION, coins: 0, ap: BALANCE.startAp, steals: 0, speedLv: 0, pen: [], inv: [], dex: {}, codes: [], fuse: null, sound: true, snapEnd: 0, snap2End: 0, blocks: {}, at: 0, trade: null, field: [], weapons: false, weapon: null, axeLv: 0, snap3End: 0, clover: false, trait: null, wizEnd: 0, tbSnapEnd: 0, tbSnapEvents: [], canes: 0, shards: 0, eggs: 0, hatch: 0, pets: {}, pet: null, spins: 0, spinHour: -1, spinGift: '' };
 }
+// 코인은 1e30까지 (예전엔 1e15=1Qa에서 잘려서 1Qa 넘게 벌면 되돌아감)
 const num = (v, max = 1e15) => (Number.isFinite(v) && v > 0 ? Math.min(v, max) : 0);
 const cleanItem = it => {
   if (!it || !Object.hasOwn(ITEM_BY_ID, it.id)) return null;
@@ -36,7 +37,7 @@ function parseSave(raw) {
     try { localStorage.setItem(SAVE_KEY + '-broken', raw); } catch { /* 저장 불가 환경 */ }
     return s;
   }
-  s.coins = num(d.coins); s.ap = Math.floor(num(d.ap)); s.steals = Math.floor(num(d.steals));
+  s.coins = num(d.coins, 1e30); s.ap = Math.floor(num(d.ap)); s.steals = Math.floor(num(d.steals));
   s.speedLv = Math.floor(num(d.speedLv, BALANCE.maxSpeedLv));
   s.pen = cleanList(d.pen, BALANCE.penSlots);
   s.inv = cleanList(d.inv, BALANCE.invSlots);
@@ -66,6 +67,12 @@ function parseSave(raw) {
   s.wizEnd = Math.min(num(d.wizEnd), Date.now() + BALANCE.snapMinutes * 60000);
   s.tbSnapEnd = Math.min(num(d.tbSnapEnd), Date.now() + BALANCE.snapMinutes * 60000);
   s.tbSnapEvents = Array.isArray(d.tbSnapEvents) ? [...new Set(d.tbSnapEvents.filter(k => Object.hasOwn(TB_TRAIT_EVENTS, k)))].slice(0, 3) : [];
+  // 업데이트 5: 캔디 케인, 알 조각, 알, 부화 중(끝나는 시각), 펫, 룰렛
+  s.canes = Math.floor(num(d.canes, 1e6)); s.shards = Math.floor(num(d.shards, 1e6)); s.eggs = Math.floor(num(d.eggs, 9999));
+  s.hatch = Math.min(num(d.hatch), Date.now() + HATCH_MS);
+  for (const id of Object.keys(PETS)) { const n = Math.floor(num(d.pets && d.pets[id], 9999)); if (n) s.pets[id] = n; }
+  s.pet = typeof d.pet === 'string' && s.pets[d.pet] ? d.pet : null;
+  s.spins = d.spins > 0 ? 1 : 0; s.spinHour = Number.isInteger(d.spinHour) ? d.spinHour : -1; s.spinGift = typeof d.spinGift === 'string' ? d.spinGift.slice(0, 40) : '';
   return s;
 }
 function loadSave() {

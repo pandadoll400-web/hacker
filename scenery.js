@@ -244,3 +244,9 @@ GROUND.tb_rotten = (c, p, rnd, w, h) => tbGround(c, p, rnd, w, h, 3);
 GROUND.tb_electric = (c, p, rnd, w, h) => tbGround(c, p, rnd, w, h, 4);
 GROUND.tb_ice = (c, p, rnd, w, h) => tbGround(c, p, rnd, w, h, 5);
 GROUND.tb_radio = (c, p, rnd, w, h) => tbGround(c, p, rnd, w, h, 6);
+// 업데이트 5: 바다 숲, 산타 마을 귀퉁이 4칸 (그림은 art-winter.js)
+GROUND.tb_ocean = (c, p, rnd, w, h) => oceanGroundArt(c, p, rnd, w, h);
+GROUND.v_ginger = (c, p, rnd, w, h) => winterCellGround('ginger', c, p, rnd, w, h);
+GROUND.v_sled = (c, p, rnd, w, h) => winterCellGround('sled', c, p, rnd, w, h);
+GROUND.v_gift = (c, p, rnd, w, h) => winterCellGround('gift', c, p, rnd, w, h);
+GROUND.v_candy = (c, p, rnd, w, h) => winterCellGround('candy', c, p, rnd, w, h);

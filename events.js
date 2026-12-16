@@ -12,6 +12,7 @@ function eventLeft(id) {
   if (S.tbSnapEvents && S.tbSnapEvents.includes(id) && S.tbSnapEnd > now) left = Math.max(left, S.tbSnapEnd - now);
   const live = typeof LIVE !== 'undefined' && LIVE.events[id];
   if (live) left = Math.max(left, live - NET.now());
+  if (Object.hasOwn(U5_AUTO, id) && typeof autoLeft === 'function') left = Math.max(left, autoLeft(id));   // 업데이트 5 자동 시간표
   for (const e of EVENT_SCHEDULE) {
     const a = e.id === id ? Date.parse(e.start) : NaN, b = a + e.minutes * 60000;
     if (now >= a && now < b) left = Math.max(left, b - now);
@@ -256,8 +257,11 @@ const forgeLine = id => `Forge가 ${josa(EVENTS[id].short)} 활성화 했다!`;
 // 0~5초: 대장장이가 2지형에서 1지형으로 걸어 내려옴 (카메라가 따라감, 조작과 주인은 멈춤)
 // 5~5.6초: 망치를 들었다가 바닥에 꽂음 / 5.6~6.6초: 해골 + TITAN FORGE SNAP / 6.6초: 이벤트 4개 5분
 const SNAP_T = { walk: 5, hit: 5.45, show: 5.6, end: 6.6 };
-const snapFrom = () => ({ x: WORLD.w / 2, y: zoneTop(1) + WORLD.zoneH * 0.45 });
-const snapTo = () => ({ x: WORLD.w / 2, y: zoneTop(0) + WORLD.zoneH * 0.5 });
+// 업데이트 5: 산타 마을에서 스냅하면 가운데 칸(광장)에 나타나 광장 안을 걸어 내려옴
+const snapVil = () => !!(R.snap ? R.snap.vil : typeof inVillage === 'function' && inVillage());
+const snapFrom = () => (snapVil() ? { x: WORLD.w / 2 - 120, y: zoneTop(VZ) + 150 } : { x: WORLD.w / 2, y: zoneTop(1) + WORLD.zoneH * 0.45 });
+const snapTo = () => (snapVil() ? { x: WORLD.w / 2, y: zoneTop(VZ) + 380 } : { x: WORLD.w / 2, y: zoneTop(0) + WORLD.zoneH * 0.5 });
+const VIL_MID = () => ({ x: WORLD.w / 2, y: zoneTop(VZ) + 380 });
 // 스냅2(포위 스냅): 0~1.8초 지형 주인들이 뛰어와 플레이어를 둘러쌈 / 2.1~3.3초 하늘에서 대장장이가 떨어짐
 // 3.3초 망치를 찍음(괴물들이 튕겨 나감) / 3.5~4.6초 해골 + TITAN FORGE SNAP 2 / 5초 이벤트 6개 5분
 const SNAP2_T = { gather: 1.8, fall: 2.1, hit: 3.3, show: 3.5, end: 5 };
@@ -283,20 +287,21 @@ function startSnap(kind = 1, ev) {
     R.hammer = null; sfx('abuse');
     return;
   }
+  const vil = typeof inVillage === 'function' && inVillage();   // 산타 마을이면 광장 가운데에서
   if (kind === 3) {
-    const p = R.player, side = p.x > WORLD.w / 2 ? -1 : 1;
-    R.snap = { kind: 3, t: 0, x: p.x + side * 70, y: p.y + 4, side, hit: false, shown: false };
+    const p = vil ? VIL_MID() : R.player, side = p.x > WORLD.w / 2 ? -1 : 1;
+    R.snap = { kind: 3, t: 0, x: p.x + side * 70, y: p.y + 4, side, hit: false, shown: false, vil };
     R.hammer = null; sfx('abuse');
     return;
   }
   if (kind === 2) {
-    const p = R.player, side = p.x > WORLD.w / 2 ? -1 : 1;
-    R.snap = { kind: 2, t: 0, x: p.x, y: p.y, side, lx: p.x + side * 74, ly: p.y + 4, hit: false, shown: false, walk: 0 };
+    const p = vil ? VIL_MID() : R.player, side = p.x > WORLD.w / 2 ? -1 : 1;
+    R.snap = { kind: 2, t: 0, x: p.x, y: p.y, side, lx: p.x + side * 74, ly: p.y + 4, hit: false, shown: false, walk: 0, vil };
     R.hammer = null; sfx('abuse');
     return;
   }
   const a = snapFrom();
-  R.snap = { t: 0, x: a.x, y: a.y, walk: 0, hit: false, shown: false };
+  R.snap = { t: 0, x: a.x, y: a.y, walk: 0, hit: false, shown: false, vil };
   R.hammer = null; sfx('abuse');
 }
 function updateSnap(dt) {
@@ -709,6 +714,12 @@ function cloudArt(p, col = '#6a6a8e') {
   for (const [x, y, r] of puffs.slice(1, 3)) p.circ(x - r * 0.25, y - r * 0.3, r * 0.45, shade(col, 0.35), 0);
   p.rect(-30, 10, 60, 10, shade(col, -0.25), 5, 0);
 }
+// 업데이트 5 아이콘 (그림은 art-winter.js)
+Object.assign(ICON_ART, {
+  eclipse: p => WINTER_ART.ic_eclipse(p), wing: p => WINTER_ART.ic_wing(p), snowy: p => WINTER_ART.ic_snow(p), candy: p => WINTER_ART.ic_candy(p), eggs: p => WINTER_ART.ic_egg(p),
+  candyblock: candyBlockArt, eclipseblock: eclipseBlockArt, cane: p => WINTER_ART.candycane(p), shard: p => WINTER_ART.shard(p), egg: p => WINTER_ART.egg(p), axe7: p => WINTER_ART.axe7(p),
+  pet_rudolph: p => WINTER_ART.pet_rudolph(p), pet_snowpet: p => WINTER_ART.pet_snowman(p), pet_sledelf: p => WINTER_ART.pet_sled(p), spinner: p => WINTER_ART.ic_spin(p),
+});
 const iconCache = {}, iconURLs = {};
 const icon = id => iconCache[id] || (iconCache[id] = finish(layer(192, 192, c => { c.translate(96, 96); c.scale(2.5, 2.5); ICON_ART[id](mkPen(c)); }), 5));
 const iconURL = id => iconURLs[id] || (iconURLs[id] = icon(id).toDataURL());
@@ -771,6 +782,25 @@ function drawTraits(c, p, it, x, y, size, t) {
     glow(c, x, y, r * 1.35, '#9fdcff', 0.24);
     for (let k = 0; k < 3; k++) { const a = t * 1.9 + k * TAU / 3, cx = x + Math.cos(a) * r * 1.05, cy = y + Math.sin(a) * r * 0.45, s = size * 0.065; c.fillStyle = INK; c.beginPath(); c.arc(cx, cy, s + 1.6, 0, TAU); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(cx, cy, s, 0, TAU); c.fill(); c.fillStyle = '#cfe8ff'; c.beginPath(); c.arc(cx + s * 0.3, cy + s * 0.3, s * 0.45, 0, TAU); c.fill(); }
     const f = (t * 0.8) % 1; c.globalAlpha = 1 - f; for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + 0.4; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x + Math.cos(a) * r * (0.5 + f * 0.7), y - r * 0.9 + Math.sin(a) * r * 0.25 * (0.5 + f), size * 0.025, 0, TAU); c.fill(); }
+    c.globalAlpha = 1;
+  }
+  if (list.includes('eclipse')) {   // 업데이트 5 이클립스 변이: 금빛 고리 + 도는 작은 달 (그림 자체도 행성 모습)
+    glow(c, x, y, r * 1.5, '#ffb02a', 0.22);
+    const a = t * 1.3, mx = x + Math.cos(a) * r * 1.15, my = y + Math.sin(a) * r * 0.32;
+    c.fillStyle = INK; c.beginPath(); c.arc(mx, my, size * 0.05 + 1.6, 0, TAU); c.fill(); c.fillStyle = '#dfe6ff'; c.beginPath(); c.arc(mx, my, size * 0.05, 0, TAU); c.fill();
+    for (let k = 0; k < 3; k++) { const f = (t * 0.5 + k / 3) % 1; c.globalAlpha = 1 - f; star(c, x + Math.sin(k * 2.3 + t) * r, y - r * 0.9 - f * r * 0.8, size * 0.03, k % 2 ? '#ffd23f' : '#ffffff'); }
+    c.globalAlpha = 1;
+  }
+  if (list.includes('wing')) {   // 날개 특성: 양쪽에 하얀 날개가 파닥
+    const fl = Math.sin(t * 8) * 0.25;
+    for (const s of [-1, 1]) { c.save(); c.translate(x + s * r * 0.55, y - r * 0.1); c.rotate(s * fl); c.scale(size / 110, size / 110); wingArt(mkPen(c), s); c.restore(); }
+  }
+  if (list.includes('snowy')) {   // 눈 특성: 작은 눈사람이 옆에서 따라 돎 + 눈송이
+    glow(c, x, y, r * 1.35, '#dff4ff', 0.22);
+    const a = t * 1.1, cx = x + Math.cos(a) * r * 1.05, cy = y + r * 0.3 + Math.sin(a) * r * 0.3, s = size * 0.05;
+    c.fillStyle = INK; for (const [dy, rr] of [[s * 1.3, s * 1.2], [0, s * 0.9]]) { c.beginPath(); c.arc(cx, cy + dy - s, rr + 1.4, 0, TAU); c.fill(); }
+    c.fillStyle = '#ffffff'; for (const [dy, rr] of [[s * 1.3, s * 1.2], [0, s * 0.9]]) { c.beginPath(); c.arc(cx, cy + dy - s, rr, 0, TAU); c.fill(); }
+    for (let k = 0; k < 3; k++) { const f = (t * 0.4 + k / 3) % 1; c.globalAlpha = 1 - f; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x + (k - 1) * r * 0.7, y - r + f * r * 1.8, size * 0.022, 0, TAU); c.fill(); }
     c.globalAlpha = 1;
   }
   if (list.includes('trio')) {

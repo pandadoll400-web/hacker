@@ -72,7 +72,7 @@ async function firebaseBackend() {
 }
 
 // 관리자 페이지에서 보내는 실시간 서버 메시지와 이벤트 (로그인 안 해도 받음)
-const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'luck4', 'santa', 'village', 'snowball', 'treebuster', 'traitluck', 'tbspeed', 'concert'];
+const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'luck4', 'santa', 'village', 'snowball', 'treebuster', 'traitluck', 'tbspeed', 'concert', 'eclipse', 'wing', 'snowy', 'candy', 'eggs', 'u5stop'];
 const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, trio: 0, holy: 0, traitm: 0, tbfuse: 0, traitAdd: [], fuseAdd: [], poll: null, votes: {} };
 // 투표 표 세기: 사람들이 누른 것(votes/{투표id}) + 관리자가 조종한 수(live/poll의 w, l)
 const pollCount = side => { const p = LIVE.poll; if (!p) return 0; return Math.max(0, Object.values(LIVE.votes || {}).filter(v => v === side).length + (Number(p[side]) || 0)); };
@@ -184,6 +184,8 @@ function onLive(v) {
     if (NET.now() - (Number(ct.at) || 0) < 10000 && typeof playCutscene === 'function') playCutscene();
   };
   tryCut(v.cut);
+  // 업데이트 5: 관리자가 모두에게 준 이클립스 룰렛 1회 (id가 바뀔 때마다 1회, 늦게 들어와도 받음)
+  LIVE.spin = v.spin && typeof v.spin.id === 'string' ? { id: v.spin.id } : v.msg && typeof v.msg.spin === 'string' ? { id: v.msg.spin } : LIVE.spin || null;
   if (v.msg && v.msg.cut) tryCut(v.msg);
   if (v.msg && v.msg.tbfuse) gotTbFuse(v.msg.tbfuse);
   if (v.msg && v.msg.skip) trySkip(v.msg);
@@ -410,6 +412,14 @@ const NET = {
     if (!LIVE.tbfuse && !(typeof tbFuseShown === 'function' && tbFuseShown())) { const e = await this.worldOnce('tbfuse', 'tbfuse'); if (e) return e; }
     try { await this.b.set('live/cut', { id, at: this.b.TS }); return ''; } catch {
       try { await this.writeMsg({ id: 'cut' + id, text: '', at: this.b.TS, cut: true }); return ''; } catch (e) { return writeFail(e); }
+    }
+  },
+  // 업데이트 5: 모든 유저에게 이클립스 룰렛 1회
+  async sendSpin() {
+    if (!this.admin) return '관리자만 쓸 수 있어요';
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    try { await this.b.set('live/spin', { id, at: this.b.TS }); return ''; } catch {
+      try { await this.writeMsg({ id: 'spin' + id, text: '', at: this.b.TS, spin: id }); return ''; } catch (e) { return writeFail(e); }
     }
   },
   async releaseTrait() {

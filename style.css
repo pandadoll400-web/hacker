@@ -441,3 +441,27 @@ button.tb-btn{background:linear-gradient(#7ad65e,#2f8a3a);color:#06260e;border-c
 .axe-row.ok{border-color:#5fd25a;opacity:1}
 .axe-row>b{display:block;margin-bottom:6px}
 .axe-drops{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+/* 업데이트 5: 트리버스터 관리자 탭 이벤트 타일, 룰렛, 알, 펫 */
+.tb-evs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}
+.tb-ev{display:grid;grid-template-columns:40px 1fr;gap:0 8px;align-items:center;text-align:left;padding:7px 8px;min-height:62px;border:2px solid #3d3270;border-radius:12px;background:#140d2c;color:#fff}
+.tb-ev img{width:40px;height:40px;grid-row:span 3}
+.tb-ev b{font-size:14px;line-height:1.15}.tb-ev em{font-style:normal;font-size:11px;color:var(--dim)}
+.tb-ev .tb-st{font-size:11px;color:var(--dim);font-weight:700}
+.tb-ev.on{border-color:var(--yl);background:#2a1f10;box-shadow:0 0 12px #ffe14a44}.tb-ev.on .tb-st{color:var(--yl)}
+.wheel-wrap{position:relative;width:min(300px,80vw);margin:4px auto 10px}
+.wheel{display:block;width:100%;height:auto;border-radius:50%}
+.wheel-ptr{position:absolute;left:50%;top:-6px;width:0;height:0;margin-left:-13px;border:13px solid transparent;border-top:24px solid #ff5a6a;filter:drop-shadow(0 2px 0 #1a1230)}
+.wheel-odds{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:8px}
+.wheel-odds span{display:flex;justify-content:space-between;gap:4px;padding:5px 8px;border-radius:9px;background:#140d2c;border-left:5px solid var(--c);font-size:12px}
+.wheel-odds em{font-style:normal;color:var(--yl);font-weight:900}
+.egg-bar{height:14px;border-radius:7px;background:#1a1240;overflow:hidden;margin:4px 0 10px}.egg-bar i{display:block;height:100%;background:linear-gradient(90deg,#ff5a6a,#5fd25a)}
+.pet-odds{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.pet-odds div{display:grid;justify-items:center;text-align:center;gap:2px;padding:6px;border-radius:12px;background:#140d2c;border:2px solid #3d3270}
+.pet-odds img{width:58px;height:58px}.pet-odds em{font-style:normal;color:var(--yl);font-weight:900}.pet-odds small{font-size:11px;color:var(--dim)}
+.win-have{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.win-have span{display:flex;align-items:center;gap:4px;padding:3px 10px 3px 4px;border-radius:20px;background:#140d2c;border:2px solid #3d3270;font-size:13px}
+.win-have img{width:28px;height:28px}
+.lb-buy.cane img{width:26px;height:26px;display:block;margin:0 auto}
+.ecl-row{border-color:#ffb02a;background:linear-gradient(135deg,#1a0a3acc,#06031acc)}
+.ecl-row>b{display:flex;align-items:center;gap:6px}.ecl-ic{width:30px;height:30px}
+.ecl-drops{grid-template-columns:repeat(4,1fr)}

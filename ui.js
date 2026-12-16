@@ -65,7 +65,7 @@ function flyToInv(it) {
   const img = el('img', 'fly'), app = $('app').getBoundingClientRect(), b = target.getBoundingClientRect();
   let x = (R.player.x - (view.camX || 0)) * view.scale, y = (R.player.y - 70 - view.camY) * view.scale;
   if (on('flip')) { x = app.width - x; y = app.height - y; }
-  img.src = spriteURL(it.id, it.gold ? 'gold' : 'main'); img.alt = '';
+  img.src = spriteURL(it.id, it.gold ? 'gold' : it.traits && it.traits.includes('eclipse') ? 'ecl' : 'main'); img.alt = '';
   $('app').append(img);
   const x1 = b.left - app.left + b.width / 2 - 32, y1 = b.top - app.top + b.height / 2 - 32, at = (px, py, s) => `translate(${px}px,${py}px) scale(${s})`;
   img.style.left = img.style.top = '0';
@@ -76,7 +76,7 @@ function flyToInv(it) {
 // 퓨즈 결과: 기계에서 튀어나와 화면 앞에 크게 보였다가 인벤토리로 들어감 (물건은 이미 지급, 저장된 상태)
 function reveal({ it, first, bonus }, from = FUSE, title = '퓨즈 성공!') {
   const box = $('reveal'), img = el('img', 'r-img'), info = el('div', 'r-info'), target = document.querySelector('[data-panel=inv]'), timers = [];
-  img.src = spriteURL(it.id, it.gold ? 'gold' : 'main', 256); img.alt = '';
+  img.src = spriteURL(it.id, it.gold ? 'gold' : it.traits && it.traits.includes('eclipse') ? 'ecl' : 'main', 256); img.alt = '';
   box.style.setProperty('--r', it.gold ? '#ffd23f' : rarOf(it).color);
   info.append(el('span', '', first ? '새로운 캐릭터!' : title), el('b', '', itemName(it)), nameTag(defOf(it)), el('small', '', `초당 ${fmt(itemIncome(it))} 코인`));
   if (bonus) { const b = el('div', 'r-bonus'); b.append(pic(bonus), el('span', '', `덤! ${itemName(bonus)}`)); info.append(b); }
@@ -116,7 +116,7 @@ let fusePick = [];
 let traitPick = { l: null, r: null }, traitSel = null;   // 트레이트 머신: 왼쪽/오른쪽에 넣은 보관함 번호, 지금 고르는 칸                                   // 퓨즈 머신에 올려 둔 보관함 번호
 let bulkGot = [];                                    // 한 번에 까기 결과 [{it, first}]
 const GIFT = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9C9 9 7 2 11 2s5 4 5 7c0-3 1-7 5-7s2 7-5 7z" fill="#ff5fae" stroke="#4a1404" stroke-width="2" stroke-linejoin="round"/><rect x="3" y="9" width="26" height="7" rx="2" fill="#fff0c0" stroke="#4a1404" stroke-width="2"/><rect x="5" y="16" width="22" height="13" rx="2" fill="#ffd05a" stroke="#4a1404" stroke-width="2"/><path d="M13 9h6v20h-6z" fill="#ff5fae" stroke="#4a1404" stroke-width="1.800"/></svg>';
-const TITLES = { live: '관리자 패널', spawnpick: '라이브 스폰 (관리자)', fusepick: '퓨즈에 추가 (관리자)', login: '계정', savepick: '저장 고르기', shop: '상점', inv: '인벤토리', trade: '거래', code: '코드 입력', speed: '스피드 상점', axe: '도끼 상점', trait: '트레이트 머신', traitpick: '트레이트 특성 추가', fuse: '로얄 퓨즈', bulk: '럭키블럭 결과', admin: '어드민 명령', dex: '버그 도감', set: '설정' };
+const TITLES = { live: '관리자 패널', spawnpick: '라이브 스폰 (관리자)', fusepick: '퓨즈에 추가 (관리자)', login: '계정', savepick: '저장 고르기', shop: '상점', inv: '인벤토리', trade: '거래', code: '코드 입력', speed: '스피드 상점', axe: '도끼 상점', spin: '이클립스 룰렛', eggtower: '알 제작 타워', incub: '펫 부화기', trait: '트레이트 머신', traitpick: '트레이트 특성 추가', fuse: '로얄 퓨즈', bulk: '럭키블럭 결과', admin: '어드민 명령', dex: '버그 도감', set: '설정' };
 function openPanel(name) {
   panel = panel === name ? null : name;
   panelSig = ''; selecting = false; picked.clear(); fusePick = []; codeMsg = null; traitPick = { l: null, r: null }; traitSel = null;
@@ -131,12 +131,15 @@ function openBuilding(name) { if (panel !== name) openPanel(name); }
 function signature() {
   if (panel === 'trait') return JSON.stringify([traitOpen(), LIVE.traitAdd, S.inv, traitPick, traitSel, S.trait && S.trait.end, traitLeft() <= 0, eventOn('traitluck'), LIVE.traitAdd]);
   if (panel === 'traitpick') return JSON.stringify([NET.admin, LIVE.traitAdd]);
-  if (panel === 'axe') return JSON.stringify([S.axeLv, axeCost() !== null && S.coins >= axeCost()]);
+  if (panel === 'axe') return JSON.stringify([S.axeLv, axeCost() !== null && S.coins >= axeCost(), S.coins >= LUCKY_BLOCKS.eclipse.packs[0].cost, blocksOf('eclipse'), eventOn('eclipse')]);
+  if (panel === 'spin') return JSON.stringify([S.spins, spinning]);
+  if (panel === 'eggtower') return JSON.stringify([S.shards, S.eggs]);
+  if (panel === 'incub') return JSON.stringify([S.eggs, !!S.hatch, S.hatch && hatchLeft() <= 0, S.pets, S.pet]);
   if (panel === 'speed') return [S.speedLv, on('speed'), ...[1, 5, 10].map(n => { const c = speedPackCost(n); return c !== null && S.coins >= c; })].join();
   if (panel === 'fuse') return JSON.stringify([fuseKind(), S.inv, fusePick, S.fuse && S.fuse.id, !!S.fuse && fuseLeft() <= 0, eventOn('fuseluck')]);
   if (panel === 'admin') return S.ap + COMMANDS.map(c => [S.steals >= c.unlock, S.ap >= c.cost, on(c.id)].join()).join();
-  if (panel === 'inv') return JSON.stringify([S.pen, S.inv, sortBy, selecting, [...picked], S.blocks, S.weapons, S.weapon]);
-  if (panel === 'shop') return JSON.stringify([Object.values(LUCKY_BLOCKS).filter(b => !b.admin).map(b => b.packs.map(k => S.coins >= k.cost)), S.blocks, S.weapons, S.coins >= WEAPON_BUNDLE_COST, S.coins >= CLOVER_COST, S.clover]);
+  if (panel === 'inv') return JSON.stringify([S.pen, S.inv, sortBy, selecting, [...picked], S.blocks, S.weapons, S.weapon, S.pets, S.pet, S.canes, S.shards, S.eggs]);
+  if (panel === 'shop') return JSON.stringify([Object.values(LUCKY_BLOCKS).filter(b => !b.admin && !b.axe).map(b => b.packs.map(k => S.coins >= k.cost)), S.blocks, S.canes, S.weapons, S.coins >= WEAPON_BUNDLE_COST, S.coins >= CLOVER_COST, S.clover]);
   if (panel === 'bulk') return JSON.stringify([S.pen.length, S.inv.length, penIsBest(), bulkGot.length]);
   if (panel === 'dex') return JSON.stringify([S.dex, on('luck')]);
   if (panel === 'code') return JSON.stringify(codeMsg);
@@ -167,7 +170,7 @@ function refreshPanel() {
   for (const id in keep) if ($(id)) { $(id).value = keep[id]; if (focusId === id) $(id).focus(); }
 }
 function row(title, desc, ...buttons) { const r = el('div', 'row'), d = el('div', '', title); d.append(el('small', '', desc)); r.append(d, ...buttons); return r; }
-function pic(it, kind) { const i = el('img'); i.src = spriteURL(it.id, kind || (it.gold ? 'gold' : 'main')); i.alt = ''; i.draggable = false; return i; }
+function pic(it, kind) { const i = el('img'); i.src = spriteURL(it.id, kind || (it.gold ? 'gold' : it.traits && it.traits.includes('eclipse') ? 'ecl' : 'main')); i.alt = ''; i.draggable = false; return i; }
 function badges(it) {
   const s = el('span', 'traits');
   for (const k of traitsOf(it)) { const i = el('img'); i.src = iconURL('t_' + k); i.alt = TRAITS[k].name; i.title = `${TRAITS[k].name}: 수익 ${TRAITS[k].mul}배`; s.append(i); }
@@ -249,6 +252,26 @@ function weaponRows() {
   }
   return [el('h3', '', `무기${S.weapon ? ' · ' + WEAPONS[S.weapon].name + ' 장착 중' : ''}`), g];
 }
+// 업데이트 5: 펫 장착(1마리) + 캔디 케인 / 알 조각 / 알 개수
+function winterRows() {
+  const out = [], owned = Object.keys(PETS).filter(id => (S.pets || {})[id]);
+  if (S.canes || S.shards || S.eggs) {
+    const g = el('div', 'win-have');
+    for (const [ic, n, name] of [['cane', S.canes, '캔디 케인'], ['shard', S.shards, '알 조각'], ['egg', S.eggs, '알']]) { if (!n) continue; const d = el('span', ''), im = el('img'); im.src = iconURL(ic); im.alt = ''; d.append(im, el('b', '', `${name} ${n}`)); g.append(d); }
+    out.push(g);
+  }
+  if (!owned.length) return out;
+  const g = el('div', 'wp-row');
+  for (const id of owned) {
+    const b = btn('', () => { equipPet(id); sfx('click'); panelSig = ''; refreshPanel(); }, false, 'wp' + (S.pet === id ? ' eq' : ''));
+    const im = el('img'); im.src = iconURL('pet_' + id); im.alt = '';
+    b.append(im, el('small', '', `${PETS[id].name}${S.pets[id] > 1 ? ' x' + S.pets[id] : ''}`), el('em', '', S.pet === id ? '장착 중' : '장착'));
+    b.title = PETS[id].desc; b.setAttribute('aria-pressed', String(S.pet === id)); g.append(b);
+  }
+  out.push(el('h3', '', `펫${S.pet ? ' · ' + PETS[S.pet].name + ' 장착 중 (' + PETS[S.pet].desc + ')' : ''}`), g);
+  return out;
+}
+let spinning = false, wheelAngle = 0;
 function blockRows() {
   return Object.entries(LUCKY_BLOCKS).filter(([id]) => blocksOf(id) > 0).map(([id, b]) => {
     const row = el('div', 'lb-row'), img = el('img'), full = S.inv.length >= BALANCE.invSlots;
@@ -355,34 +378,41 @@ function traitAdminRows() {
   return [d];
 }
 // 트리버스터 콜라보 탭: 지형 생성(열기)/닫기 + 스냅3
+// 트리버스터 탭: 지형 열기 / 이벤트 타일(누르면 켜짐, 다시 누르면 꺼짐) / 자동 시간표 / 룰렛 / 스냅 / 컷신
+const TB_ADMIN_EVENTS = [['eclipse', 15, '이클립스 변이', 'x4 · 맵이 우주로'], ['wing', 10, '날개 특성', 'x2.5'], ['snowy', 10, '눈 특성', 'x2'], ['candy', 10, '캔디 케인', '1분에 15개'], ['eggs', 10, '알 조각', '나무에서 20%'], ['tbspeed', 10, '나무 캐기 단축', '40% 빨리'], ['concert', CONCERT_MIN, '콘서트', '일반 숲 무대']];
 function tbAdminRows() {
   const open = tbOpen(), d = el('div', 'lv-card');
-  d.append(el('b', 'lv-sub', '트리버스터 지형 (일반 · 불꽃 · 썩은 · 전기 · 얼음)'),
+  d.append(el('b', 'lv-sub', '트리버스터 지형'),
     btn(open ? '트리버스터 지형 닫기' : '트리버스터 지형 생성! (모두에게)', async () => { const e = await NET.setEvent('treebuster', open ? 0 : 43200); toast(e || (open ? '트리버스터 지형을 닫았어요' : '트리버스터 지형 생성! 모두의 기지에 나무 포탈이 생겼어요')); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel(); }, false, open ? 'on wide' : 'go wide tb-btn'),
-    el('small', '', open ? '열려 있어요. 닫으면 나무 포탈이 사라지고 안에 있던 사람은 기지로 돌아와요' : '기지 왼쪽에 나무 포탈이 생겨요. 도끼 상점에서 도끼를 강화해 나무를 흔들고, 떨어진 캐릭터를 가져와요'));
-  // 나무 캐기 40% 단축 (트리버스터 전용 이벤트)
-  const sp = el('div', 'lv-card'), spOn = LIVE.events.tbspeed > NET.now(), times = el('div', 'lv-times');
-  for (const [m, label] of [[10, '10분'], [30, '30분'], [60, '1시간'], [120, '2시간']]) times.append(btn(label, () => setLive('tbspeed', m, label), false, 'go'));
-  if (spOn) times.append(btn('끄기', () => setLive('tbspeed', 0), false, 'on'));
-  const spt = el('small', '', ''); spt.id = 'lv-tbspeed';   // 남은 시간은 refreshLiveTimes가 글자만 바꿈 (패널을 다시 그리지 않음)
-  sp.append(el('b', 'lv-sub', '나무 캐기 40% 단축'), spt, times, el('small', '', '트리버스터 지형에서 나무를 40% 빨리 흔들어요. 트리버스터 안에서만 전용 HUD가 보여요'));
-  // 콘서트
-  const cc = el('div', 'lv-card'), ccOn = LIVE.events.concert > NET.now();
-  cc.append(el('b', 'lv-sub', '콘서트'), btn(ccOn ? '콘서트 끝내기' : '콘서트 열기! (10분)', async () => { const e = await NET.setEvent('concert', ccOn ? 0 : CONCERT_MIN); toast(e || (ccOn ? '콘서트를 끝냈어요' : '콘서트 시작! 트리버스터 일반 숲에 무대가 열렸어요')); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel(); }, false, ccOn ? 'on wide' : 'go wide concert-btn'), el('small', '', '트리버스터 일반 숲에 무대가 생기고 농부와 대장장이가 노래에 맞춰 춤춰요. 콘서트 중에는 캐기가 25% 빨라져요'));
-  // 트리버스터 스냅 / 비밀!
-  const ts = el('div', 'lv-card');
-  ts.append(el('b', 'lv-sub', '트리버스터 스냅 · 비밀!'),
-    btn(R.snap ? '스냅 진행 중...' : '트리버스터 스냅 (대장장이)', async () => { const e = await NET.sendSnap(5, { where: 'tb' }); toast(e || 'FORGE TREE SNAP! 트리버스터에 있는 사람에게 보냈어요'); if (e) sfx('bad'); refreshPanel(); }, !!R.snap, 'sell wide'),
-    el('small', '', '대장장이가 불꽃 숲에서 일반 숲으로 내려와 망치를 찍어요. 특성 이벤트 3개(무작위) 5분, 그동안 나무에서 떨어지는 캐릭터에 그 특성이 붙을 수 있어요'),
-    btn(R.snap ? '스냅 진행 중...' : '비밀!', async () => { const e = await NET.sendSnap(4, { where: 'tb' }); toast(e || 'MAGIC SNAP! 트리버스터에 있는 사람에게 보냈어요'); if (e) sfx('bad'); refreshPanel(); }, !!R.snap, 'secret-btn wide'),
-    el('small', '', '마법사가 일반 숲에 나타나 빔을 쏘는 스냅이에요. 나무 캐기 40% 단축 + 2배럭 5분'));
-  // 오프닝 컷신 (모두에게) + 트리버스터 숲 퓨즈 실루엣
-  const cs = el('div', 'lv-card');
-  cs.append(el('b', 'lv-sub', '업데이트 4 오프닝 컷신'), btn('오프닝 컷신 모두에게 재생', async () => { const e = await NET.sendCutscene(); toast(e || '컷신 재생! 접속한 모두의 화면에 오프닝 영상이 떠요'); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel(); }, false, 'go wide cut-btn'),
-    el('small', '', tbFuseShown() ? '트리버스터 마을에 퓨즈 실루엣이 이미 있어요. 다시 누르면 영상만 다시 재생돼요' : '장소 선택과 상관없이 접속한 모두에게 재생돼요. 처음 누르면 트리버스터 마을에 검은 퓨즈 실루엣이 영구로 생겨요'));
-  const s3 = el('div', 'lv-card');
-  s3.append(el('b', 'lv-sub', '스냅3 · 트리버스터 스냅'), btn(R.snap ? '스냅 진행 중...' : '스냅3 · 나무꾼이 도끼로 찍기 (모두에게)', () => sendSnapUI(3), !!R.snap, 'tb-btn wide'), el('small', '', `나무꾼이 하늘에서 내려와 도끼로 땅을 찍어요. ${SNAP3_EVENTS.map(id => EVENTS[id].short).join(', ')} 5분`));
-  return [d, cs, sp, cc, ts, s3];
+    el('small', '', open ? '열려 있어요. 닫으면 나무 포탈이 사라지고 안에 있던 사람은 기지로 돌아와요' : '기지 왼쪽에 나무 포탈이 생겨요'));
+  // 이벤트 타일
+  const ev = el('div', 'lv-card'), grid = el('div', 'tb-evs');
+  for (const [id, m, name, sub] of TB_ADMIN_EVENTS) {
+    const on = LIVE.events[id] > NET.now(), auto = !on && eventOn(id), t = btn('', () => (on ? setLive(id, 0) : setLive(id, m, m + '분')), false, 'tb-ev' + (on || auto ? ' on' : ''));
+    const ic = el('img'); ic.src = iconURL(id); ic.alt = '';
+    const st = el('small', 'tb-st', ''); st.id = 'lv-' + id;
+    t.append(ic, el('b', '', name), el('em', '', `${sub} · ${m}분`), st);
+    t.setAttribute('aria-pressed', String(on));
+    grid.append(t);
+  }
+  ev.append(el('b', 'lv-sub', '이벤트 켜기'), el('small', '', '누르면 모두에게 켜지고, 켜진 것을 다시 누르면 꺼져요. 트리버스터 안에서만 효과가 있어요'), grid);
+  // 자동 시간표
+  const au = el('div', 'lv-card'), stop = LIVE.events.u5stop > NET.now();
+  au.append(el('b', 'lv-sub', '자동 시간표 ' + (stop ? '(꺼짐)' : '(켜짐)')),
+    el('small', '', '이클립스: 매시 정각부터 15분 (룰렛 1회) · 캔디 케인: 매시 30분부터 10분 · 알 조각: 2시간마다 40분부터 10분'),
+    btn(stop ? '자동 시간표 켜기' : '자동 시간표 끄기', () => setLive('u5stop', stop ? 0 : 43200, '30일'), false, stop ? 'go wide' : 'on wide'));
+  // 룰렛 + 스냅 + 컷신
+  const ex = el('div', 'lv-card'), snaps = el('div', 'lv-times');
+  snaps.append(
+    btn('트리버스터 스냅', async () => { const e = await NET.sendSnap(5, { where: 'tb' }); toast(e || 'FORGE TREE SNAP! 트리버스터에 있는 사람에게 보냈어요'); if (e) sfx('bad'); refreshPanel(); }, !!R.snap, 'sell'),
+    btn('비밀!', async () => { const e = await NET.sendSnap(4, { where: 'tb' }); toast(e || 'MAGIC SNAP! 트리버스터에 있는 사람에게 보냈어요'); if (e) sfx('bad'); refreshPanel(); }, !!R.snap, 'secret-btn'),
+    btn('스냅3 나무꾼', () => sendSnapUI(3), !!R.snap, 'tb-btn'));
+  ex.append(el('b', 'lv-sub', '룰렛 · 스냅 · 컷신'),
+    btn('모든 유저에게 이클립스 룰렛 1회 주기', async () => { const e = await NET.sendSpin(); toast(e || '룰렛 1회를 모두에게 줬어요!'); sfx(e ? 'bad' : 'win'); }, false, 'go wide'),
+    snaps,
+    el('small', '', '트리버스터 스냅: 특성 3개 5분 · 비밀!: 나무 캐기 단축 + 2배럭 5분 · 스냅3: 모두에게 ' + SNAP3_EVENTS.map(id => EVENTS[id].short).join(', ')),
+    btn('오프닝 컷신 모두에게 재생', async () => { const e = await NET.sendCutscene(); toast(e || '컷신 재생! 접속한 모두의 화면에 오프닝 영상이 떠요'); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel(); }, false, 'wide cut-btn'));
+  return [d, ev, au, ex];
 }
 let adminTab = 'events';
 // "1m", "5b", "2500" -> 숫자
@@ -482,13 +512,13 @@ async function setLive(id, minutes, label) {
   toast(!id ? '이벤트를 전부 껐어요' : minutes ? `${nm} ${label} 켰어요` : `${nm} 껐어요`); sfx('click');
   refreshPanel();
 }
-const TB_EVENT_NAMES = { tbspeed: '나무 캐기 40% 단축', concert: '콘서트', treebuster: '트리버스터 지형' };
+const TB_EVENT_NAMES = { tbspeed: '나무 캐기 40% 단축', concert: '콘서트', treebuster: '트리버스터 지형', u5stop: '자동 시간표 멈춤' };
 function refreshLiveTimes() {
   for (const id of LIVE_IDS) {
     const n = $('lv-' + id);
     if (!n) continue;
     const mine = LIVE.events[id] - NET.now();
-    setText('lv-' + id, mine > 0 ? `켜짐 · ${clockText(mine)} 남음` : eventOn(id) ? `예약/스냅으로 켜짐 · ${clockText(eventLeft(id))}` : '꺼짐');
+    setText('lv-' + id, mine > 0 ? `켜짐 · ${clockText(mine)} 남음` : eventOn(id) ? `${Object.hasOwn(U5_AUTO, id) ? '자동' : '예약/스냅'}으로 켜짐 · ${clockText(eventLeft(id))}` : '꺼짐');
   }
 }
 
@@ -549,7 +579,7 @@ function onTradeDone(r) {
 const BUILD = {
   shop() {
     const out = [el('h3', 'shop-h', '럭키블럭')];
-    for (const [id, b] of Object.entries(LUCKY_BLOCKS).filter(([, b]) => !b.admin)) {
+    for (const [id, b] of Object.entries(LUCKY_BLOCKS).filter(([, b]) => !b.admin && !b.axe)) {
       const card = el('div', 'lb'), art = el('div', 'lb-art'), img = el('img'), main = el('div', 'lb-main'), drops = el('div', 'lb-drops'), buys = el('div', 'lb-buys');
       img.src = iconURL(b.icon); img.alt = b.name;
       art.append(el('span', 'lb-new', 'NEW'), img);
@@ -570,6 +600,12 @@ const BUILD = {
         bt.append(el('b', '', fmt(k.cost)));
         buys.append(bt);
       });
+      if (b.canes) {   // 업데이트 5: 캔디 케인으로 사기
+        const bt = btn('', () => { const e = buyCaneBlock(); toast(e || `${b.name}을 샀어요! 인벤토리에서 깔 수 있어요`); if (e) sfx('bad'); panelSig = ''; refreshPanel(); }, (S.canes || 0) < b.canes, 'lb-buy cane');
+        const ci = el('img'); ci.src = iconURL('cane'); ci.alt = '';
+        bt.append(el('small', '', '1x 럭키블럭'), ci, el('b', '', `캔디 케인 ${b.canes}개`));
+        buys.append(bt, el('small', 'muted center', `가진 캔디 케인: ${S.canes || 0}개 · 트리버스터 캔디 케인 이벤트 때 주워요`));
+      }
       main.append(el('b', 'lb-title', b.title), drops);
       card.append(art, main, buys);
       out.push(card, el('p', 'muted center', `가진 ${b.name}: ${blocksOf(id)}개 · 인벤토리에서 "럭블 까기"`));
@@ -854,7 +890,7 @@ const BUILD = {
     const d = el('p', 'desc'); d.append('가지고 있는 코드를 적으면', el('br'), '숨겨진 보상을 받을 수 있어요!');
     return [d, f];
   },
-  inv() { return [...blockRows(), ...weaponRows(), ...BUILD.invList()]; },
+  inv() { return [...blockRows(), ...winterRows(), ...weaponRows(), ...BUILD.invList()]; },
   bulk() {
     const list = [...bulkGot].sort((a, b) => itemIncome(b.it) - itemIncome(a.it)), top = list[0];
     const secrets = list.filter(g => defOf(g.it).rarity === 'secret').length, fresh = list.filter(g => g.first).length;
@@ -902,12 +938,56 @@ const BUILD = {
     head.append(ic, el('b', '', lv ? `${AXE_NAMES[lv - 1]} (${lv}단계)` : '도끼 없음'), el('small', 'muted', lv >= AXE_COSTS.length ? '모든 숲의 나무를 흔들 수 있어요!' : `다음: ${AXE_NAMES[lv]} → ${ZONES[TB_FORESTS[lv]].name} 나무`));
     const out = [head, c === null ? el('p', 'ok center', '최고 단계예요') : btn(`${AXE_NAMES[lv]}로 강화 · ${fmt(c)}`, () => { const e = buyAxe(); toast(e || `${AXE_NAMES[S.axeLv - 1]}! 이제 ${ZONES[TB_FORESTS[S.axeLv - 1]].name} 나무를 흔들 수 있어요`); if (e) sfx('bad'); panelSig = ''; refreshPanel(); }, S.coins < c, 'go wide')];
     out.push(el('p', 'muted', '나무 옆에서 들기(E)를 누르고 가만히 있으면 흔들려요. 떨어진 캐릭터는 들고 나무 포탈로 기지에 가져가세요. 흔든 나무는 20초 쉬어요.'));
+    // 업데이트 5: 이클립스 럭키블럭 (20억)
+    { const b = LUCKY_BLOCKS.eclipse, k = b.packs[0], box = el('div', 'axe-row ecl-row'), h = el('b', '', `${b.name} · ${fmt(k.cost)}`), g = el('div', 'axe-drops ecl-drops'), ic = el('img');
+      ic.src = iconURL(b.icon); ic.alt = ''; ic.className = 'ecl-ic'; h.prepend(ic);
+      for (const [id, w] of b.drops) { const d = ITEM_BY_ID[id], t = el('div', 'lb-drop sec'); t.style.setProperty('--r', '#ffb02a'); t.title = `${d.name} · 초당 ${fmt(d.income)}`; t.append(pic({ id }, 'main'), el('em', '', pct(w))); g.append(t); }
+      box.append(h, g, btn(`이클립스 럭키블럭 사기 · ${fmt(k.cost)}`, () => { if (buyBlocks('eclipse', 0)) { sfx('buy'); toast('이클립스 럭키블럭을 샀어요! 인벤토리에서 깔 수 있어요'); } else { sfx('bad'); toast('코인이 부족해요'); } panelSig = ''; refreshPanel(); }, S.coins < k.cost, 'go wide'), el('small', 'muted', `본게임 비밀 캐릭터의 행성 모습 4종 · 가진 개수 ${blocksOf('eclipse')}개`));
+      out.push(box); }
     for (const k of TB_FORESTS) {
       const A = TB_AREAS[k], ok = lv >= A.lv, r = el('div', 'axe-row' + (ok ? ' ok' : '')), g = el('div', 'axe-drops');
       for (const [id, w] of A.drops) { const d = ITEM_BY_ID[id], t = el('div', 'lb-drop' + (d.rarity === 'secret' ? ' sec' : '')); t.style.setProperty('--r', RARITY[d.rarity].color); t.title = `${d.name} · ${RARITY[d.rarity].name} · 초당 ${fmt(d.income)}`; t.append(pic({ id }, 'main'), el('em', '', pct(w))); g.append(t); }
       const h = el('b', '', `${A.tree} · ${AXE_NAMES[A.lv - 1]} 필요`); h.append(el('span', ok ? 'ok' : 'no', ok ? ' 흔들 수 있음' : ' 잠김'));
       r.append(h, g); out.push(r);
     }
+    return out;
+  },
+  // 업데이트 5: 이클립스 룰렛 (판이 돌고 멈춘 칸이 상품)
+  spin() {
+    const wrap = el('div', 'wheel-wrap'), cv2 = wheelCanvas(300), ptr = el('i', 'wheel-ptr');
+    cv2.className = 'wheel'; cv2.style.transform = `rotate(${wheelAngle}deg)`;
+    wrap.append(cv2, ptr);
+    const go = btn(spinning ? '돌아가는 중...' : S.spins ? '돌리기! (1회)' : '돌릴 수 있는 횟수가 없어요', () => {
+      const k = spinWheel(); if (k === null) return;
+      spinning = true; sfx('click'); panelSig = ''; refreshPanel();
+      const seg = 360 / WHEEL.length, target = 360 * 5 + (360 - (k + 0.5) * seg) - (wheelAngle % 360);
+      wheelAngle += target;
+      const w = document.querySelector('.wheel'); if (w) { w.style.transition = 'transform 3.2s cubic-bezier(.12,.7,.15,1)'; w.style.transform = `rotate(${wheelAngle}deg)`; }
+      setTimeout(() => { spinning = false; const p = WHEEL[k]; toast(p.coins ? `이클립스 룰렛: ${p.name} 코인!` : `이클립스 룰렛: ${p.name}! 인벤토리에서 까세요`); sfx(p.block ? 'abuse' : 'win'); burst(SPIN_AT.x, SPIN_AT.y - 80, p.color, 40); panelSig = ''; refreshPanel(); }, calmMotion ? 300 : 3300);
+    }, !S.spins || spinning, 'go wide');
+    const table = el('div', 'wheel-odds');
+    for (const w of WHEEL) { const d = el('span', ''); d.style.setProperty('--c', w.color); d.append(el('b', '', w.name), el('em', '', w.pct + '%')); table.append(d); }
+    return [wrap, go, el('p', 'muted center', '이클립스가 매시 정각에 열릴 때마다 1회(쌓이지 않음). 관리자가 모두에게 줄 때도 1회'), table];
+  },
+  eggtower() {
+    const n = S.shards || 0, bar = el('div', 'egg-bar'), fill = el('i');
+    fill.style.width = Math.min(100, n / SHARD_PER_EGG * 100) + '%'; bar.append(fill);
+    const head = el('div', 'axe-head'), ic = el('img'); ic.src = iconURL('egg'); ic.alt = '';
+    head.append(ic, el('b', '', `알 조각 ${n} / ${SHARD_PER_EGG}`), el('small', 'muted', `가진 크리스마스 알: ${S.eggs || 0}개`));
+    return [head, bar, btn(`조각 ${SHARD_PER_EGG}개로 알 만들기`, () => { const e = makeEgg(); toast(e || '크리스마스 알 완성! 얼음 숲의 펫 부화기에서 부화시키세요'); if (e) sfx('bad'); panelSig = ''; refreshPanel(); }, n < SHARD_PER_EGG, 'go wide'),
+      el('p', 'muted', '알 조각 이벤트(2시간마다 10분) 동안 나무를 흔들면 20% 확률로 알 조각이 나와요. 눈사람 펫을 장착하면 +5%p')];
+  },
+  incub() {
+    const out = [], left = hatchLeft(), ready = S.hatch && left <= 0;
+    const head = el('div', 'axe-head'), ic = el('img'); ic.src = iconURL('egg'); ic.alt = '';
+    head.append(ic, el('b', '', ready ? '부화 완료!' : S.hatch ? '부화 중' : `크리스마스 알 ${S.eggs || 0}개`), el('small', 'muted', S.hatch && !ready ? '' : '알 1개 → 5분 → 펫 1마리'));
+    const tm = el('small', 'muted'); tm.id = 'hatch-time'; if (S.hatch && !ready) head.append(tm);
+    out.push(head);
+    if (ready) out.push(btn('펫 받기!', () => { const id = collectHatch(); if (id) toast(`${PETS[id].name}이(가) 태어났어요! (${PETS[id].desc}) 인벤토리에서 장착하세요`); panelSig = ''; refreshPanel(); }, false, 'go wide'));
+    else if (!S.hatch) out.push(btn('알 넣고 부화 시작', () => { const e = startHatch(); toast(e || '부화 시작! 5분 뒤에 펫이 나와요'); if (e) sfx('bad'); panelSig = ''; refreshPanel(); }, !S.eggs, 'go wide'));
+    const g = el('div', 'pet-odds');
+    for (const [id, d] of Object.entries(PETS)) { const c = el('div', ''), im = el('img'); im.src = iconURL('pet_' + id); im.alt = ''; c.append(im, el('b', '', d.name), el('em', '', d.pct + '%'), el('small', '', d.desc)); g.append(c); }
+    out.push(el('h3', '', '나오는 펫'), g);
     return out;
   },
   speed() {
@@ -1160,7 +1240,7 @@ function refreshHud() {
   if ($('tm-time') && S.trait) { setText('tm-time', fuseTime(traitLeft())); $('tm-fill').style.width = `${(1 - traitLeft() / TRAIT_MS) * 100}%`; }   // 트레이트 남은 시간: 글자와 막대만
   setText('h-income', `초당 ${fmt(totalIncome())}`);
   refreshAcct(); setText('h-speed', String(Math.floor(speedStat())));
-  setText('grab-t', R.player.block ? '까기' : R.player.carry ? '놓기' : !R.nearest && typeof nearTree === 'function' && nearTree() ? (R.tbShake ? '흔드는 중' : '흔들기') : !R.nearest && R.nearBuild ? { speed: '상점', fuse: '퓨즈', axe: '도끼', trait: '트레이트' }[R.nearBuild] : '들기');
+  setText('grab-t', R.player.block ? '까기' : R.player.carry ? '놓기' : !R.nearest && typeof nearTree === 'function' && nearTree() ? (R.tbShake ? '흔드는 중' : '흔들기') : !R.nearest && R.nearBuild ? { speed: '상점', fuse: '퓨즈', axe: '도끼', trait: '트레이트', spin: '룰렛', eggtower: '알 제작', incub: '부화기' }[R.nearBuild] : '들기');
   $('holdtip').hidden = !R.player.block;
   setText('inv-n', String(S.inv.length)); $('inv-n').hidden = !S.inv.length;
   const list = COMMANDS.filter(c => on(c.id)), key = list.map(c => c.id + Math.ceil(R.effects[c.id])).join();
@@ -1171,6 +1251,8 @@ function refreshHud() {
   refreshEvents();
   refreshReq();
   refreshPanel();
+  if (panel === 'incub' && $('hatch-time')) setText('hatch-time', `남은 시간 ${clockText(hatchLeft())}`);
+  if (panel === 'incub' && S.hatch && hatchLeft() <= 0 && $('hatch-time')) { panelSig = ''; refreshPanel(); }
   if (panel === 'fuse' && $('fuse-time')) { setText('fuse-time', fuseTime(fuseLeft())); $('fuse-fill').style.width = (1 - fuseLeft() / BALANCE.fuseMs) * 100 + '%'; }
 }
 let last = 0, hudT = 0, frameErr = false;

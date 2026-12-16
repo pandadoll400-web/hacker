@@ -44,8 +44,14 @@ const VAREAS = {
   [-4]: { col: -1, row: 1, zone: { name: '얼음 호수', terrain: 'v_lake', color: '#cfefff', owner: VIL_OWNER } },
   [-5]: { col: 1, row: 1, zone: { name: '장난감 공장', terrain: 'v_toys', color: '#ffe0d8', owner: VIL_OWNER } },
   [-6]: { col: 0, row: 2, zone: { name: '눈 숲', terrain: 'v_forest', color: '#e4f2ea', owner: VIL_OWNER } },
+  // 업데이트 5: 귀퉁이 4칸을 더해 3x3 (pool: 이 칸에 나오는 캐릭터는 옆 칸 것을 같이 씀)
+  [-7]: { col: -1, row: 0, pool: -2, zone: { name: '진저브레드 집', terrain: 'v_ginger', color: '#c8803a', owner: VIL_OWNER } },
+  [-8]: { col: 1, row: 0, pool: -3, zone: { name: '썰매 정류장', terrain: 'v_sled', color: '#cfe8ff', owner: VIL_OWNER } },
+  [-9]: { col: -1, row: 2, pool: -4, zone: { name: '선물 창고', terrain: 'v_gift', color: '#ff8a9a', owner: VIL_OWNER } },
+  [-20]: { col: 1, row: 2, pool: -5, zone: { name: '캔디 케인 밭', terrain: 'v_candy', color: '#fff0f4', owner: VIL_OWNER } },
 };
-const VIL_IDS = [-2, -3, -4, -5, -6];
+const VIL_IDS = [-2, -3, -4, -5, -6, -7, -8, -9, -20];
+const zonePool = i => (VAREAS[i] && VAREAS[i].pool) ?? i;
 const isVil = z => VIL_IDS.includes(z);
 for (const k of VIL_IDS) ZONES[k] = VAREAS[k].zone;
 const VILLAGE_TOP = WORLD.h + 400;
@@ -55,27 +61,30 @@ const VILLAGE_BOTTOM = VILLAGE_TOP + WORLD.zoneH * 3;
 const TB_OWNER = { name: '없음', ai: 'walk', req: 0, calm: true };
 const TB_HUB = -10;
 const TB_AREAS = {
-  [-10]: { row: 6, zone: { name: '트리버스터 마을', terrain: 'tb_hub', color: '#6fbf5a', owner: TB_OWNER } },
-  [-11]: { row: 5, lv: 1, zone: { name: '일반 숲', terrain: 'tb_normal', color: '#4fae4a', owner: TB_OWNER }, tree: '일반 나무', drops: [['gridtree', 40], ['acorn', 30], ['owl', 18], ['fox', 10], ['spirit', 2]] },
-  [-12]: { row: 4, lv: 2, zone: { name: '불꽃 숲', terrain: 'tb_fire', color: '#7a2a1c', owner: TB_OWNER }, tree: '불꽃 나무', drops: [['popcorn', 40], ['firefolder', 30], ['toaster', 18], ['cablesnake', 10], ['bsdevil', 2]] },
-  [-13]: { row: 3, lv: 3, zone: { name: '썩은 숲', terrain: 'tb_rotten', color: '#4a3a52', owner: TB_OWNER }, tree: '썩은 나무', drops: [['crackeye', 40], ['nullstar', 30], ['holedonut', 18], ['loopwhale', 10], ['jelly', 2]] },
-  [-14]: { row: 2, lv: 4, zone: { name: '전기 숲', terrain: 'tb_electric', color: '#24305a', owner: TB_OWNER }, tree: '전기 나무', drops: [['battery', 40], ['router', 30], ['cpu', 18], ['rootkey', 10], ['exadmin', 2]] },
-  [-15]: { row: 1, lv: 5, zone: { name: '얼음 숲', terrain: 'tb_ice', color: '#bfe6f5', owner: TB_OWNER }, tree: '얼음 나무', drops: [['icecursor', 40], ['dupduck', 30], ['mammoth', 18], ['mirrorpeng', 10], ['yeti', 2]] },
+  [-10]: { row: 7, zone: { name: '트리버스터 마을', terrain: 'tb_hub', color: '#6fbf5a', owner: TB_OWNER } },
+  [-11]: { row: 6, lv: 1, zone: { name: '일반 숲', terrain: 'tb_normal', color: '#4fae4a', owner: TB_OWNER }, tree: '일반 나무', drops: [['gridtree', 40], ['acorn', 30], ['owl', 18], ['fox', 10], ['spirit', 2]] },
+  [-12]: { row: 5, lv: 2, zone: { name: '불꽃 숲', terrain: 'tb_fire', color: '#7a2a1c', owner: TB_OWNER }, tree: '불꽃 나무', drops: [['popcorn', 40], ['firefolder', 30], ['toaster', 18], ['cablesnake', 10], ['bsdevil', 2]] },
+  [-13]: { row: 4, lv: 3, zone: { name: '썩은 숲', terrain: 'tb_rotten', color: '#4a3a52', owner: TB_OWNER }, tree: '썩은 나무', drops: [['crackeye', 40], ['nullstar', 30], ['holedonut', 18], ['loopwhale', 10], ['jelly', 2]] },
+  [-14]: { row: 3, lv: 4, zone: { name: '전기 숲', terrain: 'tb_electric', color: '#24305a', owner: TB_OWNER }, tree: '전기 나무', drops: [['battery', 40], ['router', 30], ['cpu', 18], ['rootkey', 10], ['exadmin', 2]] },
+  [-15]: { row: 2, lv: 5, zone: { name: '얼음 숲', terrain: 'tb_ice', color: '#bfe6f5', owner: TB_OWNER }, tree: '얼음 나무', drops: [['icecursor', 40], ['dupduck', 30], ['mammoth', 18], ['mirrorpeng', 10], ['yeti', 2]] },
   // 맨 위 방사능 숲 (도끼 6단계). 보기만 다르고 효과는 없음
-  [-16]: { row: 0, lv: 6, zone: { name: '방사능 숲', terrain: 'tb_radio', color: '#1f3a14', owner: TB_OWNER }, tree: '방사능 나무', drops: [['thermal', 40], ['hdd', 30], ['fwbrick', 18], ['wiredeer', 10], ['f_shuttle', 2]] },
+  [-16]: { row: 1, lv: 6, zone: { name: '방사능 숲', terrain: 'tb_radio', color: '#1f3a14', owner: TB_OWNER }, tree: '방사능 나무', drops: [['thermal', 40], ['hdd', 30], ['fwbrick', 18], ['wiredeer', 10], ['f_shuttle', 2]] },
+  // 업데이트 5: 방사능 위 바다 숲 (도끼 7단계 바다 도끼). 산호 나무
+  [-17]: { row: 0, lv: 7, zone: { name: '바다 숲', terrain: 'tb_ocean', color: '#1a6aa8', owner: TB_OWNER }, tree: '산호 나무', drops: [['seal', 40], ['dupduck', 30], ['holedonut', 18], ['loopwhale', 10], ['jelly', 2]] },
 };
-const TB_IDS = [-10, -11, -12, -13, -14, -15, -16];
-const TB_FORESTS = [-11, -12, -13, -14, -15, -16];
+const TB_IDS = [-10, -11, -12, -13, -14, -15, -16, -17];
+const TB_FORESTS = [-11, -12, -13, -14, -15, -16, -17];
+const TB_ROWS = 8;
 const isTB = z => TB_IDS.includes(z);
 for (const k of TB_IDS) ZONES[k] = TB_AREAS[k].zone;
 const TB_TOP = VILLAGE_BOTTOM + 800;
-const TB_BOTTOM = TB_TOP + WORLD.zoneH * 7;
+const TB_BOTTOM = TB_TOP + WORLD.zoneH * TB_ROWS;
 // 나무 자리 (지형 왼쪽 위 기준): 지형마다 3그루
 const TB_TREE_POS = [[130, 250], [470, 250], [300, 470]];
 const TB_COOLDOWN = 20;                // 흔든 나무가 쉬는 시간(초)
 // 도끼: 하나를 강화. n단계면 n번째 숲(일반=1 ... 얼음=5)까지 흔들 수 있고, 위 단계일수록 빨리 흔듦
-const AXE_COSTS = [100000, 2000000, 20000000, 200000000, 2000000000, 20000000000];
-const AXE_NAMES = ['나무 도끼', '불꽃 도끼', '썩은 도끼', '전기 도끼', '얼음 도끼', '방사능 도끼'];
+const AXE_COSTS = [100000, 2000000, 20000000, 200000000, 2000000000, 20000000000, 200000000000];
+const AXE_NAMES = ['나무 도끼', '불꽃 도끼', '썩은 도끼', '전기 도끼', '얼음 도끼', '방사능 도끼', '바다 도끼'];
 // 트리버스터 전용 이벤트 (관리자 트리버스터 탭): tbspeed = 나무 캐기 40% 단축, concert = 일반 숲 콘서트(캐기 25% 더 빠름)
 const TB_SPEED_MUL = 0.6, CONCERT_MUL = 0.75, CONCERT_MIN = 10;
 const shakeBase = (axeLv, treeLv) => Math.max(1.2, 3 - (axeLv - treeLv) * 0.45);
@@ -84,7 +93,33 @@ const shakeTime = (axeLv, treeLv) => shakeBase(axeLv, treeLv) * (typeof eventOn 
 const TB_TRAIT_EVENTS = { fire: 'fire', ufo: 'alien', storm: 'bolt', rainbow: 'rainbow', blizzard: 'frost', blackhole: 'hole', triobeam: 'trio' };
 // 비밀!(마법사 스냅)이 끝나면 켜지는 것
 const WIZ_EVENTS = ['tbspeed', 'luck2'];
-const TB_ONLY_EVENTS = ['tbspeed', 'concert'];
+const TB_ONLY_EVENTS = ['tbspeed', 'concert', 'eclipse', 'wing', 'snowy', 'candy', 'eggs'];
+// ---------- 업데이트 5: 트리버스터 겨울 ----------
+// 날개 / 눈 특성 이벤트: 켜진 동안 나무에서 떨어지는 캐릭터에 그 특성이 붙을 수 있음
+const U5_TRAIT_EVENTS = { wing: 'wing', snowy: 'snowy' };
+// 이클립스 변이: 켜진 동안 새로 생기는 캐릭터(나무, 퓨즈, 럭키블럭)에 15% 확률로 붙음 (x4, 행성 모습)
+const ECLIPSE_CHANCE = 15;
+// 자동 시간표 (서버 시각 기준, 매 period마다 offset부터 len분). 관리자가 끌 수 있음 (live/events/u5stop)
+const U5_AUTO = { eclipse: { period: 60, offset: 0, len: 15 }, candy: { period: 60, offset: 30, len: 10 }, eggs: { period: 120, offset: 40, len: 10 } };
+// 캔디 케인: 트리버스터 숲에 1분에 15개씩 떨어짐. 100개로 캔디 산타 럭키블럭 1개
+const CANE_PER_MIN = 15, CANE_BLOCK_COST = 100, CANE_MAX = 40;
+// 알: 알 조각 이벤트 중 나무를 흔들면 20%로 조각. 50개로 알 1개, 펫 부화기에서 5분
+const SHARD_CHANCE = 20, SHARD_PER_EGG = 50, HATCH_MS = 5 * 60 * 1000;
+const PETS = {
+  rudolph: { name: '루돌프', pct: 60, desc: '나무 흔들기 15% 빨라짐' },
+  snowpet: { name: '눈사람 펫', pct: 30, desc: '알 조각 확률 +5%p' },
+  sledelf: { name: '황금 썰매 요정', pct: 10, desc: '버는 돈 x1.5' },
+};
+const RUDOLPH_MUL = 0.85, SNOWPET_BONUS = 5, SLED_MUL = 1.5;
+// 이클립스 룰렛: 이클립스가 자동으로 열릴 때마다 1회 (안 쌓임), 관리자가 모두에게 1회 줄 수 있음
+const WHEEL = [
+  { name: '1K', pct: 50, coins: 1000, color: '#5fd25a' },
+  { name: '10K', pct: 25, coins: 10000, color: '#7ad8ff' },
+  { name: '100K', pct: 10, coins: 100000, color: '#b07aff' },
+  { name: '1M', pct: 8, coins: 1000000, color: '#ffd23f' },
+  { name: '산타 럭블', pct: 5, block: 'candy', color: '#ff5a6a' },
+  { name: '이클립스 럭블', pct: 2, block: 'eclipse', color: '#2a1a5a' },
+];
 try {
   const z9 = localStorage.getItem(ZONE_KEY2);
   if (localStorage.getItem(ZONE_KEY) || z9) ZONES.push(NEW_ZONE);
@@ -290,6 +325,20 @@ const ITEMS = [
   { id: 'hs_santa', zone: -1, kind: 'holy', rarity: 'secret', chance: 0, name: '홀리 산타', income: 500000 },
   // 업데이트 3 상점 캐릭터: 사면 1번 지형에 떨어지고 가져갈 때까지 사라지지 않음. 특성은 최대 4개 (그림은 art-shop.js)
   { id: 'clover', zone: -1, kind: 'shop', rarity: 'secret', chance: 0, name: '클로버', income: 350000, maxTraits: 4 },
+  // 업데이트 5: 캔디 산타 럭키블럭 (캔디 케인 100개). 그림은 art-winter.js
+  { id: 'sl_reindeer', zone: -1, kind: 'lucky', rarity: 'common', chance: 0, name: '썰매 순록 기둥', income: 3000 },
+  { id: 'sl_sunmoon', zone: -1, kind: 'lucky', rarity: 'uncommon', chance: 0, name: '달과 해', income: 30000 },
+  { id: 'sl_candy', zone: -1, kind: 'lucky', rarity: 'uncommon', chance: 0, name: '사탕과 지팡이', income: 45000 },
+  { id: 'sl_tree', zone: -1, kind: 'lucky', rarity: 'rare', chance: 0, name: '트리와 꼬마 순록', income: 100000 },
+  { id: 'sl_starhat', zone: -1, kind: 'lucky', rarity: 'rare', chance: 0, name: '별과 산타모자', income: 150000 },
+  { id: 'sl_mitten', zone: -1, kind: 'lucky', rarity: 'epic', chance: 0, name: '장갑과 편지', income: 300000 },
+  { id: 'sl_cocoa', zone: -1, kind: 'lucky', rarity: 'epic', chance: 0, name: '페퍼민트와 핫초코', income: 400000 },
+  { id: 'sl_cookie', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '초코칩 쿠키 대장', income: 2000000 },
+  // 업데이트 5: 이클립스 럭키블럭 (도끼 상점 20억). 본게임 비밀 캐릭터의 행성 모습
+  { id: 'ec_spirit', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '이클립스 숲 정령', income: 60000 },
+  { id: 'ec_bsdevil', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '이클립스 블루스크린 악마', income: 120000 },
+  { id: 'ec_jelly', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '이클립스 원점 해파리', income: 250000 },
+  { id: 'ec_exadmin', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '이클립스 전 어드민 유령', income: 600000 },
 ];
 // 어뷰즈 시작 시각. 기지의 트리오 실루엣에 "어뷰즈까지: 몇시간 몇분 몇초"로 표시
 const ABUSE_AT = Date.parse('2026-11-29T08:50+09:00');
@@ -307,6 +356,9 @@ const TRAITS = {
   xmas:    { name: '크리스마스', mul: 3, chance: 20, color: '#ff4a5a' },   // 크리스마스 한정: 산타 썰매가 지나가면 붙음
   snow:    { name: '눈싸움', mul: 2, chance: 25, color: '#9fdcff' },       // 크리스마스 한정: 눈싸움 눈덩이에 맞으면 붙음
   santa:   { name: '산타',   mul: 3.5, chance: 0, color: '#ff4a5a' },      // 트레이트 머신에서만 나옴 (700K 넘는 재료 8%)
+  eclipse: { name: '이클립스', mul: 4, chance: 0, color: '#ffb02a' },       // 업데이트 5: 이클립스 변이 (행성 모습)
+  wing:    { name: '날개',   mul: 2.5, chance: 15, color: '#e8f0ff' },     // 업데이트 5: 날개 특성 이벤트
+  snowy:   { name: '눈',     mul: 2, chance: 15, color: '#dff4ff' },       // 업데이트 5: 눈 특성 이벤트
 };
 // short: 아래 알림 줄에 쓰는 짧은 이름 ("Forge가 2배럭을 활성화 했다!")
 const EVENTS = {
@@ -327,6 +379,12 @@ const EVENTS = {
   // 트리버스터 전용 (관리자 트리버스터 탭): 오른쪽 아래 HUD에는 트리버스터 안에서만 보임
   tbspeed:  { name: '나무 캐기 40% 단축', short: '나무 캐기 40% 단축' },
   concert:  { name: '콘서트',        short: '콘서트' },
+  // 업데이트 5 (트리버스터 전용)
+  eclipse:  { name: '이클립스 변이', short: '이클립스' },
+  wing:     { name: '날개 특성',     short: '날개 특성' },
+  snowy:    { name: '눈 특성',       short: '눈 특성' },
+  candy:    { name: '캔디 케인',     short: '캔디 케인' },
+  eggs:     { name: '알 조각',       short: '알 조각' },
 };
 // 타이탄 포지 스냅을 하면 켜지는 이벤트
 const SNAP_EVENTS = ['fuseluck', 'fire', 'ufo', 'luck2'];
@@ -410,6 +468,18 @@ const LUCKY_BLOCKS = {
     name: '산타 럭키블럭', title: 'Santa Lucky Blocks', icon: 'santablock',
     drops: [['sb_cookie', 40], ['sb_elf', 30], ['sb_stocking', 20.5], ['sb_bear', 8.5], ['sb_goldsled', 1]],
     packs: [{ n: 1, cost: 250000 }, { n: 3, cost: 699000, was: 750000 }, { n: 10, cost: 2200000, was: 2500000 }],
+  },
+  // 업데이트 5: 캔디 케인 100개로 사는 산타 럭키블럭 (canes: 캔디 케인 값, 코인 묶음 없음)
+  candy: {
+    name: '캔디 산타 럭키블럭', title: 'Candy Santa Lucky Blocks', icon: 'candyblock', canes: CANE_BLOCK_COST,
+    drops: [['sl_reindeer', 30], ['sl_sunmoon', 22], ['sl_candy', 18], ['sl_tree', 12], ['sl_starhat', 9], ['sl_mitten', 5], ['sl_cocoa', 3], ['sl_cookie', 1]],
+    packs: [],
+  },
+  // 업데이트 5: 트리버스터 도끼 상점에서만 팖 (axe: true는 기지 상점에 안 나옴)
+  eclipse: {
+    name: '이클립스 럭키블럭', title: 'Eclipse Lucky Blocks', icon: 'eclipseblock', axe: true,
+    drops: [['ec_spirit', 50], ['ec_bsdevil', 30], ['ec_jelly', 15], ['ec_exadmin', 5]],
+    packs: [{ n: 1, cost: 2000000000 }],
   },
   // admin: 상점에 없음. weqwxe3 관리자 패널의 라이브 스폰으로만 얻음
   admin: {

@@ -263,7 +263,8 @@ function sprite(id, kind = 'main') {
   const key = id + '/' + kind;
   if (spriteCache[key]) return spriteCache[key];
   let out;
-  if (kind === 'main') out = finish(layer(SPR, SPR, c => { c.translate(SPR / 2, SPR / 2); c.scale(SPR_UNIT, SPR_UNIT); ITEM_ART[id](mkPen(c)); }));
+  if (kind === 'main') { out = finish(layer(SPR, SPR, c => { c.translate(SPR / 2, SPR / 2); c.scale(SPR_UNIT, SPR_UNIT); ITEM_ART[id](mkPen(c)); })); if (typeof ECLIPSE_BASE !== 'undefined' && ECLIPSE_BASE[id]) out = eclipseSprite(out); }
+  else if (kind === 'ecl') out = eclipseSprite(sprite(id));   // 업데이트 5: 이클립스 변이 (행성 모습)
   else if (kind === 'gold') out = layer(SPR, SPR, c => {
     const m = sprite(id);
     c.drawImage(m, 0, 0); c.globalCompositeOperation = 'color'; c.fillStyle = '#ffbe0a'; c.fillRect(0, 0, SPR, SPR);
@@ -283,15 +284,17 @@ function glow(c, x, y, r, color, a = 1, ry = r) {
 }
 function shadow(c, x, y, r, a = 0.5) { glow(c, x, y, r * 1.35, '#0a0420', a, r * 0.5); }
 
-// size는 화면에 보일 칸 크기 (그림은 그 안에 약 85%)
+// size는 화면에 보일 칸 크기 (그림은 그 안에 약 85%). gold: true(황금) / 'ecl'(이클립스 변이 모습) / false
+// 캐릭터 그림 종류: 황금이 먼저, 아니면 이클립스 변이면 행성 모습
+const lookOf = it => (it.gold ? true : it.traits && it.traits.includes('eclipse') ? 'ecl' : false);
 function drawItem(c, id, gold, x, y, size, t, seed = 0) {
-  const m = MOTION[ITEM_MOTION[id] || 'breathe'](t + seed * 1.7), k = size / SPR, main = sprite(id, gold ? 'gold' : 'main');
+  const m = MOTION[ITEM_MOTION[id] || 'breathe'](t + seed * 1.7), k = size / SPR, main = sprite(id, gold === 'ecl' ? 'ecl' : gold ? 'gold' : 'main');
   c.save();
   c.translate(x + m[0], y + m[1] + size * 0.36); c.scale(m[3], m[4]); c.translate(0, -size * 0.36); c.rotate(m[2]); c.scale(k, k); c.globalAlpha *= m[5];
   if (Math.sin(t * 2.3 + seed * 7) > 0.93) { const a = c.globalAlpha; c.globalAlpha = a * 0.65; c.drawImage(sprite(id, 'cyan'), -SPR / 2 - 14, -SPR / 2); c.drawImage(sprite(id, 'pink'), -SPR / 2 + 14, -SPR / 2); c.globalAlpha = a; }
   c.drawImage(main, -SPR / 2, -SPR / 2);
   c.restore();
-  if (gold) for (let i = 0; i < 3; i++) { const f = (t * 0.7 + i / 3 + seed * 0.13) % 1, a = i * 2.4 + seed, s = Math.sin(f * Math.PI) * 5; star(c, x + Math.cos(a) * size * 0.32, y + Math.sin(a) * size * 0.3 - f * 10, s, '#fff7c0'); }
+  if (gold === true) for (let i = 0; i < 3; i++) { const f = (t * 0.7 + i / 3 + seed * 0.13) % 1, a = i * 2.4 + seed, s = Math.sin(f * Math.PI) * 5; star(c, x + Math.cos(a) * size * 0.32, y + Math.sin(a) * size * 0.3 - f * 10, s, '#fff7c0'); }
 }
 function star(c, x, y, s, color) { c.fillStyle = color; c.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? s * 0.3 : s, a = i * Math.PI / 4; c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } c.fill(); }
 
