@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>업데이트 5: 트리버스터 겨울</title>
+<style>
+/* 업데이트 4: 오프닝 영상 */
+*{box-sizing:border-box}
+:root{--bg:#0b0720;--card:#1b1538;--card2:#241c4a;--line:#3d3270;--txt:#f5f2ff;--dim:#b5acdc;--cy:#7dff9a;--pk:#ff4fa3;--yl:#ffe14a;--rd:#ff5a4a;--gold:#ffcf33}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(circle at 50% 0,#2a1f5c,var(--bg) 60%) fixed;color:var(--txt);font:500 16px/1.65 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+main{max-width:980px;margin:auto;padding:28px 18px 80px}
+h1{font-size:clamp(28px,6vw,44px);line-height:1.2;margin:0 0 6px;text-wrap:balance}
+h1 small{display:block;font-size:16px;color:var(--cy);letter-spacing:.08em;margin-bottom:6px}
+h2{font-size:26px;margin:56px 0 14px;display:flex;align-items:center;gap:10px}
+h2 b{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--cy);color:#06261f;font-size:17px;flex:none}
+h3{font-size:19px;margin:28px 0 10px}
+p{margin:0 0 12px;max-width:68ch}
+.lead{color:var(--dim);font-size:17px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 8px}
+nav a{color:var(--txt);text-decoration:none;background:var(--card);border:1px solid var(--line);padding:6px 12px;border-radius:999px;font-size:14px}
+nav a:hover{border-color:var(--cy)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.two{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}
+.tag{display:inline-block;font-size:12px;font-weight:800;padding:1px 9px;border-radius:999px;vertical-align:middle}
+.fix{background:#123f36;color:var(--cy);border:1px solid #1f7a66}
+.ask{background:#4a3a08;color:var(--yl);border:1px solid #8a6a10}
+.mine{background:#3a1440;color:#ff9dcd;border:1px solid #7a2a6a}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-size:14px;font-weight:700}
+td.n,th.n{text-align:right}
+.scroll{overflow-x:auto}
+.char{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.char video{display:block;width:100%;aspect-ratio:1;background:#0b0720}
+.char div{padding:10px 12px}
+.char b{font-size:17px}
+.char div>span{display:block;color:var(--dim);font-size:14px}
+.char em{font-style:normal;color:var(--yl);font-weight:800}
+figure{margin:0}
+figure img{display:block;width:100%;border-radius:14px;border:1px solid var(--line)}
+figcaption{color:var(--dim);font-size:14px;margin-top:6px}
+.note{border-left:4px solid var(--yl);background:#2a2208;padding:12px 14px;border-radius:0 12px 12px 0;margin:14px 0}
+.note.red{border-color:var(--rd);background:#2e0e14}
+.sum{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-top:18px}
+.sum div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.sum b{display:block;font-size:18px}
+.sum span{color:var(--dim);font-size:14px}
+ol.q li{margin-bottom:10px}
+/* 게임 창 미리보기 */
+.ui{width:100%;max-width:380px;margin:auto;border-radius:18px;overflow:hidden;background:linear-gradient(#2a2156,#150f2e);border:3px solid #ffcf33;box-shadow:0 14px 40px #000a}
+.ui header{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 16px;background:linear-gradient(100deg,#7a3ad0,#c08a1c);font-weight:900;font-size:20px}
+.ui header i{font-style:normal;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#0006;font-size:20px}
+.ui .body{padding:14px}
+.slots4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.slot{aspect-ratio:1;border:2px dashed #8a6ac8;border-radius:12px;background:#0c0820;display:grid;place-items:center;color:#8a7ab8;font-size:24px}
+.slot img{width:88%}
+.res{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.res div{text-align:center;background:#0c0820aa;border:2px solid var(--rc,#6a5ab8);border-radius:12px;padding:4px 2px}
+.res img{width:100%;max-width:70px}
+.res b{display:block;font-size:15px;color:var(--yl)}
+.res small{display:block;font-size:11px;color:var(--dim);line-height:1.2}
+.btn{display:block;text-align:center;font-weight:900;font-size:18px;padding:11px;border-radius:12px;background:linear-gradient(#5dffd8,#18c9a4);color:#04302a}
+.ui.trio{border-color:#48ffd2}
+.ui.trio header{background:linear-gradient(100deg,#1f6e74,#2f6a8a)}
+.row3{display:grid;grid-template-columns:1.1fr 1fr;gap:10px;align-items:center;padding:10px;border:2px solid #3d3270;border-radius:14px;margin-bottom:10px;background:#0c0820aa}
+.row3 .pic{position:relative;text-align:center}
+.row3 .pic img{width:100%;max-width:140px}
+.row3 .pic em{position:absolute;right:0;top:0;font-style:normal;font-weight:900;color:var(--yl);background:#140d2ce6;border-radius:8px;padding:0 7px;font-size:14px}
+.row3 b{display:block;font-size:15px;margin-bottom:4px}
+.row3 .s3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:6px}
+.row3 .s3 span{aspect-ratio:1;border:2px dashed #3fa08a;border-radius:9px;background:#08051a;display:grid;place-items:center}
+.row3 .s3 img{width:90%}
+.row3 .btn{font-size:15px;padding:6px}
+.ui.code{border-color:#f7a01e;background:#141826}
+.ui.code header{background:linear-gradient(100deg,#d9540a,#f7a01e)}
+.codein{height:52px;border:2px solid #f7a01e;border-radius:12px;background:#0a0d16;display:grid;place-items:center;font-weight:800;font-size:18px;margin-bottom:10px}
+.sold{text-align:center;font-weight:900;font-size:30px;color:#ff4a5a;letter-spacing:.06em;transform:rotate(-4deg);border:4px solid #ff4a5a;border-radius:12px;padding:2px 10px;width:max-content;margin:0 auto 12px;text-shadow:0 2px 0 #000}
+.cbtn{display:grid;grid-template-columns:1.7fr 1fr;gap:10px}
+.cbtn span{text-align:center;padding:11px;border-radius:12px;font-weight:800;background:linear-gradient(100deg,#ef7d1c,#f9a41c)}
+.cbtn span+span{background:#2a303c}
+code{font-family:Consolas,monospace;background:#0c0820;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--cy)}
+.kfmt td:last-child{font-weight:900;color:var(--yl)}
+footer{margin-top:60px;color:var(--dim);font-size:14px}
+.ui.holy{border-color:#ff5a6a}
+.ui.holy header{background:linear-gradient(100deg,#b81e30,#1f7a44)}
+.ui.holy .slot{border-color:#3fa060}
+.btn.red{background:linear-gradient(#ff7a8a,#d42a3c);color:#fff}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;text-align:center}
+.vs img{width:100%;max-width:200px;border-radius:14px;border:1px solid var(--line);background:#0b0720}
+.vs i{font-style:normal;font-size:28px;color:var(--dim)}
+.ui.trait{border-color:#b07aff}
+.ui.trait header{background:linear-gradient(100deg,#6a2ad0,#d42a3c)}
+.tslots{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;text-align:center}
+.tslots small{display:block;font-weight:800;color:var(--txt);margin-bottom:4px}
+.tslots .slot{font-size:34px}
+.tslots .slot.sec{border-color:#ff5a6a}
+.tslots em{display:block;font-style:normal;font-size:12px;color:var(--dim);margin-top:4px;line-height:1.3}
+.ui.admin{border-color:#c8c8d8;background:linear-gradient(#232038,#121020)}
+.ui.admin header{background:linear-gradient(100deg,#3a3a5a,#6a6a8a)}
+.inp{flex:1;min-height:34px;border:2px solid #4a4470;border-radius:9px;background:#0a0818;color:var(--dim);font-size:13px;display:flex;align-items:center;padding:0 9px}
+.send{flex:none;display:grid;place-items:center;padding:0 12px;min-height:34px;border-radius:9px;background:linear-gradient(#5dffd8,#18c9a4);color:#04302a;font-weight:900;font-size:14px}
+.send.tall{writing-mode:vertical-rl;padding:8px 4px}
+.arow{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.av{width:34px;height:34px;border-radius:50%;border:2px solid #4a4470;background:#0a0818;flex:none}
+.poll{display:flex;gap:8px;margin-bottom:12px}.poll>div{flex:1;display:grid;gap:6px}
+.tabs4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.tabs4 span{aspect-ratio:1;border:2px solid #4a4470;border-radius:10px;background:#0a0818;display:flex;align-items:flex-end;justify-content:center;padding:4px;font-size:12px;font-weight:800;text-align:center;line-height:1.2}
+.addrow{font-size:14px;margin-bottom:8px}.pick{display:inline-block;border:2px solid #4a4470;border-radius:8px;padding:1px 8px;margin:0 4px;background:#0a0818;color:var(--yl);font-weight:800}
+.arow.code{font-weight:800;margin-top:10px}
+.wbtn{display:block;text-align:center;border:2px solid #4a4470;border-radius:10px;padding:9px;margin-top:8px;font-weight:800;background:#1a1630}
+.ui.shop{border-color:#ffcf33}
+.ui.shop header{background:linear-gradient(100deg,#e06a00,#ffcf33);color:#2a1400}
+.sh-sec{border:2px solid #3d3270;border-radius:12px;padding:8px;margin-bottom:10px;background:#0c0820aa}
+.sh-sec>small{display:block;font-weight:800;color:var(--dim);margin-bottom:6px;font-size:12px}
+.sh-sec>em{display:block;font-style:normal;font-size:12px;color:var(--dim);margin-top:6px}
+.lbrow{display:flex;gap:8px;align-items:center}.lbic{width:70px;flex:none}
+.g8{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.g8 i{aspect-ratio:1;border:2px solid #4a4470;border-radius:7px;background:#08051a}
+.skin{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.flag{flex:1;padding:12px;background:linear-gradient(90deg,#3a2a7a,#5a3ab0);clip-path:polygon(0 0,100% 0,92% 50%,100% 100%,0 100%);font-weight:800}
+.ax3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}.ax3 img{width:100%}.ax3 b{display:block;font-size:12px}
+.clv{display:flex;gap:10px;align-items:center}.clv img{width:96px}.clv b{display:block;font-size:17px}.clv span{display:block;color:var(--yl);font-weight:900}.clv .send{display:inline-grid;margin-top:6px;color:#04302a}
+.ui ul,.two ul{padding-left:20px}
+.movie{width:100%;border-radius:16px;border:1px solid var(--line);background:#000;display:block;aspect-ratio:16/9}
+.shots{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.shots figure img{aspect-ratio:16/9;object-fit:cover}
+.lines td:nth-child(2){font-family:"Arial Black",Arial,sans-serif;color:#cfe6ff}
+.lines td:nth-child(3){color:var(--yl)}
+
+.phones{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.phones figure img{aspect-ratio:390/844;object-fit:cover;background:#0b0720}
+.sk{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.sk img{background:#fff}
+.hud{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;padding:14px;border-radius:14px;background:#0b0720;border:1px solid var(--line)}
+.hud div{width:92px;text-align:center}.hud img{width:72px;height:72px;display:block;margin:0 auto -6px}
+.hud b{display:block;font-size:17px;color:#fff;-webkit-text-stroke:4px #120a24;paint-order:stroke fill;font-variant-numeric:tabular-nums}
+.hud small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+.ba{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.ba figure{margin:0;text-align:center}.ba .pair{display:flex;align-items:center;justify-content:center;background:#0b0720;border-radius:12px;padding:6px}
+.ba .pair img{width:46%;aspect-ratio:1}.ba .pair i{color:var(--yl);font-style:normal;font-weight:900}
+.time{position:relative;height:auto;border-radius:12px;background:#0b0720;border:1px solid var(--line);padding:10px 12px}
+.time .row{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+.time .bar{position:relative;height:18px;border-radius:9px;background:#1a1240}
+.time .bar span{position:absolute;top:0;height:18px;border-radius:9px}
+.time .ticks{display:grid;grid-template-columns:96px repeat(4,1fr);font-size:11px;color:var(--muted)}
+.big{max-width:520px;margin:0 auto;display:block}
+.two .grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+.two .char span{font-size:12px}
+</style>
+</head>
+<body>
+<main>
+  <h1><small>서버 터뜨리기 · 업데이트 5 (정리)</small>트리버스터 겨울 업데이트: 이클립스 · 바다 숲 · 펫 · 캔디 케인</h1>
+  <p class="lead">손그림 3장과 요청을 정리한 기획서예요. <b>아직 게임에는 넣지 않았고</b>, 아래 "게임에 들어갈 모습"은 지금 게임 화면 위에 새 그림을 얹어서 미리 찍은 사진이에요. 크리스마스 마을 9칸을 빼면 전부 <b style="color:var(--yl)">트리버스터 콜라보 맵에서만</b> 적용돼요. <span class="tag mine">제안</span>이 붙은 숫자는 제가 정한 값이라 바꿔도 돼요.</p>
+  <nav><a href="#s0">손그림</a><a href="#s1">1. 이클립스 변이</a><a href="#s2">2. 날개·눈 특성</a><a href="#s3">3. 캔디 케인 + 산타 럭블</a><a href="#s4">4. 도끼 상점 + 이클립스 럭블</a><a href="#s5">5. 바다 숲</a><a href="#s6">6. 알과 펫</a><a href="#s7">7. 이클립스 룰렛</a><a href="#s8">8. 크리스마스 마을 9칸</a><a href="#s9">9. 관리자 패널</a><a href="#s10">시간표</a><a href="#s11">확인할 것</a></nav>
+
+  <h2 id="s0"><b>✎</b>손그림 (원본)</h2>
+  <div class="sk">
+    <figure><img src="사진/sketch/sketch1.png" alt="손그림 1"><figcaption>1. 산타 럭키블럭 캐릭터 8종과 초당 수익</figcaption></figure>
+    <figure><img src="사진/sketch/sketch2.png" alt="손그림 2"><figcaption>2. 변이·특성 HUD 4개, 이클립스 룰렛(6칸), 새 도끼(?)</figcaption></figure>
+    <figure><img src="사진/sketch/sketch3.png" alt="손그림 3"><figcaption>3. 이클립스 룰렛 기계, 날개 특성 HUD 아이콘</figcaption></figure>
+  </div>
+
+  <h2>한눈에 보기</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>무엇</th><th>언제</th><th>효과</th><th>켜는 곳</th></tr></thead>
+    <tbody>
+      <tr><td>이클립스 변이</td><td>1시간마다 15분</td><td>새로 생기는 캐릭터에 15% 확률로 붙음, x4, 행성 모습, 맵이 우주로</td><td>자동 + 관리자</td></tr>
+      <tr><td>날개 특성</td><td>10분</td><td>x2.5</td><td>관리자</td></tr>
+      <tr><td>눈 특성</td><td>10분</td><td>x2</td><td>관리자</td></tr>
+      <tr><td>캔디 케인</td><td>1시간마다 10분</td><td>1분에 15개씩 맵에 떨어짐 → 상점에서 산타 럭블</td><td>자동 + 관리자</td></tr>
+      <tr><td>알 조각</td><td>2시간마다 10분</td><td>나무를 흔들면 20%로 알 조각, 50개 → 알</td><td>자동 + 관리자</td></tr>
+      <tr><td>이클립스 룰렛</td><td>이클립스가 자동으로 열릴 때마다 1회</td><td>6칸 룰렛</td><td>자동 + 관리자 "모두에게 1회"</td></tr>
+      <tr><td>바다 숲</td><td>항상</td><td>방사능 숲 위 7번째 숲, 바다 도끼(7단계) 필요</td><td>-</td></tr>
+      <tr><td>펫 부화기</td><td>항상</td><td>얼음 숲, 알 → 펫 3종, 인벤에서 장착</td><td>-</td></tr>
+      <tr><td>크리스마스 마을 9칸</td><td>마을이 열려 있을 때</td><td>십자 5칸 → 3×3 9칸, 스냅하면 가운데 칸에 등장</td><td>관리자(지금처럼)</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>HUD (오른쪽 아래, 트리버스터 안에서만)</h2>
+  <div class="hud">
+    <div><img src="사진/art/ic_eclipse.png" alt="이클립스 변이 · x4"><b>15:00</b><small>이클립스 변이 · x4</small></div>
+    <div><img src="사진/art/ic_wing.png" alt="날개 특성 · x2.5"><b>10:00</b><small>날개 특성 · x2.5</small></div>
+    <div><img src="사진/art/ic_snow.png" alt="눈 특성 · x2"><b>10:00</b><small>눈 특성 · x2</small></div>
+    <div><img src="사진/art/ic_candy.png" alt="캔디 케인"><b>10:00</b><small>캔디 케인</small></div>
+    <div><img src="사진/art/ic_egg.png" alt="알 조각"><b>10:00</b><small>알 조각</small></div>
+  </div>
+  <p class="muted">손그림 2의 모양 그대로: 이클립스(금 간 해 + 달), 날개(손그림 3의 날개 달린 이클립스), 눈사람, 캔디 케인. 알 조각 아이콘은 제가 디자인했어요. 켜지면 피드에 "Forge가 이클립스를 활성화 했다!"처럼 떠요.</p>
+
+  <h2 id="s1"><b>1</b>이클립스 변이 <span class="tag mine">x4</span></h2>
+  <ul>
+    <li><b>1시간마다 15분</b> 자동으로 열려요. 관리자 패널 트리버스터 탭에서 바로 켤 수도 있어요.</li>
+    <li>켜진 동안 <b>새로 생기는 캐릭터</b>(나무에서 떨어지는 것, <b>퓨즈에서 나오는 것, 럭키블럭에서 나오는 것</b> 포함)에 <b>15% 확률</b>로 "이클립스" 변이가 붙어요. 배율 <b>x4</b>.</li>
+    <li>변이가 붙은 캐릭터는 <b>행성처럼</b> 바뀌어요: 보랏빛 밤 그림자, 금빛 가장자리, 고리, 도는 작은 달, 별가루.</li>
+    <li>켜져 있는 동안 <b>트리버스터 맵이 우주 느낌</b>으로 바뀌어요(어두운 남보라 하늘, 별, 하늘에 이클립스와 고리 행성).</li>
+  </ul>
+  <div class="two">
+    <figure><img src="사진/game/space.png" alt="이클립스 중 우주 맵" class="big"><figcaption>게임에 들어갈 모습: 이클립스 중 일반 숲 (우주 맵 + HUD 5개)</figcaption></figure>
+    <div>
+      <h3>변이 전 → 후</h3>
+      <div class="ba">
+        <figure><div class="pair"><img src="사진/ecl/gridtree.png" alt=""><i>→</i><img src="사진/ecl/gridtree_ecl.png" alt=""></div></figure>
+        <figure><div class="pair"><img src="사진/ecl/popcorn.png" alt=""><i>→</i><img src="사진/ecl/popcorn_ecl.png" alt=""></div></figure>
+        <figure><div class="pair"><img src="사진/ecl/owl.png" alt=""><i>→</i><img src="사진/ecl/owl_ecl.png" alt=""></div></figure>
+        <figure><div class="pair"><img src="사진/ecl/thermal.png" alt=""><i>→</i><img src="사진/ecl/thermal_ecl.png" alt=""></div></figure>
+      </div>
+    </div>
+  </div>
+
+  <h2 id="s2"><b>2</b>날개 특성 · 눈 특성</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>HUD</th><th>특성</th><th>배율</th><th>시간</th></tr></thead>
+    <tbody>
+      <tr><td><img src="사진/art/ic_wing.png" alt="" style="width:56px"></td><td>날개 특성</td><td><b>x2.5</b></td><td>10:00</td></tr>
+      <tr><td><img src="사진/art/ic_snow.png" alt="" style="width:56px"></td><td>눈 특성</td><td><b>x2</b></td><td>10:00</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">지금 트리버스터 특성 이벤트처럼 켜진 동안 나무에서 떨어지는 캐릭터에 특성이 붙어요. 관리자 패널에서 켜요.</p>
+
+  <h2 id="s3"><b>3</b>캔디 케인 이벤트 + 산타 럭키블럭</h2>
+  <ul>
+    <li><b>1시간마다 10분</b>. 맵에 캔디 케인이 <b>1분에 15개씩</b> 떨어져요(한 번에 최대 150개). 다가가면 주워요.</li>
+    <li>모은 캔디 케인으로 <b>상점에서 산타 럭키블럭</b>을 사요: <b>캔디 케인 100개</b> <span class="tag mine">제안</span>.</li>
+    <li>산타 럭키블럭에서는 손그림 1의 8종이 나와요.</li>
+  </ul>
+  <div class="two">
+    <figure><img src="사진/game/candy.png" alt="캔디 케인 이벤트" class="big"><figcaption>게임에 들어갈 모습: 일반 숲에 캔디 케인이 떨어짐</figcaption></figure>
+    <div>
+      <h3>산타 럭키블럭 8종 <span class="tag mine">확률 제안</span></h3>
+      <div class="grid">
+    <div class="char"><img src="사진/art/sl_reindeer.png" alt="썰매 순록 기둥" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>썰매 순록 기둥</b><span>초당 <em>3K</em> · 30%</span></div></div>
+    <div class="char"><img src="사진/art/sl_sunmoon.png" alt="달과 해" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>달과 해</b><span>초당 <em>30K</em> · 22%</span></div></div>
+    <div class="char"><img src="사진/art/sl_candy.png" alt="사탕과 지팡이" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>사탕과 지팡이</b><span>초당 <em>45K</em> · 18%</span></div></div>
+    <div class="char"><img src="사진/art/sl_tree.png" alt="트리와 꼬마 순록" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>트리와 꼬마 순록</b><span>초당 <em>100K</em> · 12%</span></div></div>
+    <div class="char"><img src="사진/art/sl_starhat.png" alt="별과 산타모자" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>별과 산타모자</b><span>초당 <em>150K</em> · 9%</span></div></div>
+    <div class="char"><img src="사진/art/sl_mitten.png" alt="장갑과 편지" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>장갑과 편지</b><span>초당 <em>300K</em> · 5%</span></div></div>
+    <div class="char"><img src="사진/art/sl_cocoa.png" alt="페퍼민트와 핫초코" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>페퍼민트와 핫초코</b><span>초당 <em>400K</em> · 3%</span></div></div>
+    <div class="char"><img src="사진/art/sl_cookie.png" alt="초코칩 쿠키 대장" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>초코칩 쿠키 대장</b><span>초당 <em>2M</em> · 1%</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <h2 id="s4"><b>4</b>도끼 상점 리메이크 + 이클립스 럭키블럭</h2>
+  <ul>
+    <li>도끼 상점 창 맨 위에 <b>이클립스 럭키블럭</b> 칸이 생겨요: <b>20억 코인</b> <span class="tag mine">제안</span>. 이클립스 중에만 팔지는 확인할 것에 적었어요.</li>
+    <li>나오는 캐릭터 4종: <b>본게임 비밀 캐릭터를 우주 모습으로 바꾸고 수익을 새로</b> 정했어요.</li>
+    <li>새 도끼 <b>7단계 "바다 도끼"</b>(손그림 2 오른쪽 아래: 금 간 그루터기에 꽂힌 도끼): 바다 숲 나무를 흔들 수 있어요. <b>200B</b> <span class="tag mine">제안</span>.</li>
+  </ul>
+  <div class="two">
+    <figure><img src="사진/game/axe.png" alt="리메이크 도끼 상점" class="big"><figcaption>게임에 들어갈 모습: 도끼 상점 창</figcaption></figure>
+    <div>
+      <h3>이클립스 럭키블럭 4종 <span class="tag mine">제안</span></h3>
+      <div class="grid">
+    <div class="char"><img src="사진/ecl/spirit_ecl.png" alt="이클립스 숲 정령" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>이클립스 숲 정령</b><span>초당 <em>60K</em> · 50% · 원래: 원본 없는 숲 정령 5K</span></div></div>
+    <div class="char"><img src="사진/ecl/bsdevil_ecl.png" alt="이클립스 블루스크린 악마" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>이클립스 블루스크린 악마</b><span>초당 <em>120K</em> · 30% · 원래: 블루스크린 악마 45K</span></div></div>
+    <div class="char"><img src="사진/ecl/jelly_ecl.png" alt="이클립스 원점 해파리" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>이클립스 원점 해파리</b><span>초당 <em>250K</em> · 15% · 원래: 원점 해파리 110K</span></div></div>
+    <div class="char"><img src="사진/ecl/exadmin_ecl.png" alt="이클립스 전 어드민 유령" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>이클립스 전 어드민 유령</b><span>초당 <em>600K</em> · 5% · 원래: 전 어드민 유령 180K</span></div></div>
+      </div>
+      <h3>바다 도끼 (7단계)</h3>
+      <img src="사진/art/axe7.png" alt="바다 도끼" style="width:180px;background:#0b0720;border-radius:12px">
+    </div>
+  </div>
+
+  <h2 id="s5"><b>5</b>바다 숲 (방사능 숲 위, 7번째)</h2>
+  <p>물결 바닥 + 모래 길 + 조개, <b>산호 나무 3그루</b>(게임과 같은 자리). 바다 도끼가 있어야 흔들 수 있어요. 떨어지는 캐릭터 5종은 지금 숲처럼 본게임 캐릭터로 정해요 <span class="tag mine">제안: 고급~비밀</span>.</p>
+  <figure><img src="사진/game/ocean.png" alt="바다 숲" class="big"><figcaption>게임에 들어갈 모습: 바다 숲 (아래는 얼음 숲)</figcaption></figure>
+
+  <h2 id="s6"><b>6</b>알과 펫</h2>
+  <ol>
+    <li><b>알 조각 이벤트</b>: <b>2시간마다 10분</b>. 이 동안 나무를 흔들면 <b>20%</b> 확률로 알 조각이 함께 나와요.</li>
+    <li><b>알 제작 타워</b>(나무 옆): 조각 <b>50개</b>를 누르면 <b>크리스마스 알</b> 1개로 바꿔요.</li>
+    <li><b>펫 부화기</b>(얼음 숲): 알을 넣으면 부화해요 <span class="tag mine">제안: 5분</span>.</li>
+    <li>펫은 <b>인벤에서 장착</b>해요(1마리). 장착하면 플레이어를 따라다녀요.</li>
+  </ol>
+  <div class="two">
+    <figure><img src="사진/game/ice.png" alt="얼음 숲 펫 부화기" class="big"><figcaption>게임에 들어갈 모습: 얼음 숲의 펫 부화기, 알 제작 타워, 알 조각</figcaption></figure>
+    <div>
+      <h3>크리스마스 알 · 조각 · 건물</h3>
+      <div class="grid">
+    <div class="char"><img src="사진/art/egg.png" alt="크리스마스 알" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>크리스마스 알</b><span>조각 50개로 제작</span></div></div>
+    <div class="char"><img src="사진/art/shard.png" alt="알 조각" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>알 조각</b><span>알 조각 이벤트 때 20%</span></div></div>
+    <div class="char"><img src="사진/art/tower.png" alt="알 제작 타워" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>알 제작 타워</b><span>나무 옆, 50 → 1</span></div></div>
+    <div class="char"><img src="사진/art/incubator.png" alt="펫 부화기" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>펫 부화기</b><span>얼음 숲</span></div></div>
+      </div>
+      <h3>펫 3종 <span class="tag mine">확률·효과 제안</span></h3>
+      <div class="grid">
+    <div class="char"><img src="사진/art/pet_rudolph.png" alt="루돌프" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>루돌프</b><span>60% · 나무 흔들기 15% 빨라짐</span></div></div>
+    <div class="char"><img src="사진/art/pet_snowman.png" alt="눈사람 펫" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>눈사람 펫</b><span>30% · 나무에서 알 조각 확률 +5%p</span></div></div>
+    <div class="char"><img src="사진/art/pet_sled.png" alt="황금 썰매 요정" style="display:block;width:100%;aspect-ratio:1;background:#0b0720"><div><b>황금 썰매 요정</b><span>10% · 버는 돈 x1.5</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <h2 id="s7"><b>7</b>이클립스 룰렛</h2>
+  <ul>
+    <li>트리버스터 마을의 <b>퓨즈(지금 실루엣) 바로 밑</b>에 놓아요. 손그림 3의 받침대 위 금 간 해 지구본 모양이에요.</li>
+    <li><b>이클립스가 1시간마다 자동으로 열릴 때마다 1회</b> 돌릴 수 있어요(쌓이지 않음).</li>
+    <li>관리자 패널의 <b>[모든 유저에게 룰렛 1회 주기]</b>로도 줄 수 있어요.</li>
+  </ul>
+  <div class="two">
+    <figure><img src="사진/game/hub.png" alt="트리버스터 마을 룰렛" class="big"><figcaption>게임에 들어갈 모습: 퓨즈 실루엣 밑의 이클립스 룰렛</figcaption></figure>
+    <div>
+      <img src="사진/art/wheel.png" alt="룰렛" style="width:100%;max-width:420px;display:block;margin:0 auto">
+      <div class="scroll"><table>
+        <thead><tr><th>칸</th><th>확률 <span class="tag mine">제안</span></th></tr></thead>
+        <tbody><tr><td>1K 코인</td><td>50%</td></tr><tr><td>10K 코인</td><td>25%</td></tr><tr><td>100K 코인</td><td>10%</td></tr><tr><td>1M 코인</td><td>8%</td></tr><tr><td>산타 럭키블럭</td><td>5%</td></tr><tr><td>이클립스 럭키블럭</td><td>2%</td></tr></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <h2 id="s8"><b>8</b>크리스마스(산타) 마을 9칸</h2>
+  <p>지금 십자 모양 5칸(광장, 오로라 언덕, 얼음 호수, 장난감 공장, 눈 숲)에 <b>귀퉁이 4칸</b>을 더해 <b>3×3</b>으로 만들어요. 새 칸 이름은 제안이에요. 마을에서 스냅하면 스냅 캐릭터가 <b>가운데 칸(광장)에 나타나서 돌아다녀요</b>.</p>
+  <img src="사진/scene/village9.png" alt="산타 마을 9칸" style="width:100%;max-width:760px;display:block;margin:0 auto;border-radius:14px">
+
+  <h2 id="s9"><b>9</b>관리자 패널 · 트리버스터 콜라보! 탭에 추가</h2>
+  <ul>
+    <li>이클립스 변이 켜기(15분) · 날개 특성 켜기(10분) · 눈 특성 켜기(10분)</li>
+    <li>캔디 케인 켜기(10분) · 알 조각 켜기(10분)</li>
+    <li>모든 유저에게 이클립스 룰렛 1회 주기</li>
+    <li>자동 시간표(1시간·2시간 주기) 켜기/끄기</li>
+  </ul>
+
+  <h2 id="s10">시간표 (4시간 예시)</h2>
+  <div class="time">
+    <div class="ticks"><span></span><span>0:00</span><span>1:00</span><span>2:00</span><span>3:00</span></div>
+      <div class="row"><b>이클립스</b><div class="bar"><span style="left:0%;width:6.25%;background:#ffb02a"></span><span style="left:25%;width:6.25%;background:#ffb02a"></span><span style="left:50%;width:6.25%;background:#ffb02a"></span><span style="left:75%;width:6.25%;background:#ffb02a"></span></div></div>
+      <div class="row"><b>룰렛 1회</b><div class="bar"><span style="left:0%;width:1.25%;background:#ff9ae0"></span><span style="left:25%;width:1.25%;background:#ff9ae0"></span><span style="left:50%;width:1.25%;background:#ff9ae0"></span><span style="left:75%;width:1.25%;background:#ff9ae0"></span></div></div>
+      <div class="row"><b>캔디 케인</b><div class="bar"><span style="left:12.5%;width:4.166666666666666%;background:#ff5a6a"></span><span style="left:37.5%;width:4.166666666666666%;background:#ff5a6a"></span><span style="left:62.5%;width:4.166666666666666%;background:#ff5a6a"></span><span style="left:87.5%;width:4.166666666666666%;background:#ff5a6a"></span></div></div>
+      <div class="row"><b>알 조각</b><div class="bar"><span style="left:16.666666666666664%;width:4.166666666666666%;background:#ffe9a8"></span><span style="left:66.66666666666666%;width:4.166666666666666%;background:#ffe9a8"></span></div></div>
+  </div>
+  <p class="muted">이클립스와 캔디 케인이 겹치지 않게 30분 엇갈려 두는 것을 제안해요.</p>
+
+  <h2 id="s11">확인할 것</h2>
+  <ol class="q">
+    <li>산타 럭블 8종 이름(손그림을 보고 붙임)과 확률, 가격(캔디 케인 100개)</li>
+    <li>이클립스 럭블: 가격 20억, 이클립스 중에만 팔지 항상 팔지, 4종 수익</li>
+    <li>이클립스 변이가 다른 특성과 같이 붙을 수 있는지(지금 특성 최대 개수에 포함할지)</li>
+    <li>바다 도끼 가격 200B, 바다 숲에서 떨어지는 캐릭터</li>
+    <li>펫 3종 효과, 부화 시간 5분, 펫은 1마리만 장착</li>
+    <li>룰렛 1회가 쌓이는지(지금 제안: 안 쌓임)</li>
+    <li>크리스마스 마을 새 칸 4개 이름</li>
+  </ol>
+  <footer>업데이트 5 · 정리 · 그림은 게임 그림 코드(update5-art.txt)로 그렸고, "게임에 들어갈 모습"은 지금 게임 화면 위에 새 그림을 얹어 찍은 미리보기예요</footer>
+</main>
+</body>
+</html>
