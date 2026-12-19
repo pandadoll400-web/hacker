@@ -133,14 +133,14 @@ function signature() {
   if (panel === 'traitpick') return JSON.stringify([NET.admin, LIVE.traitAdd]);
   if (panel === 'axe') return JSON.stringify([S.axeLv, axeCost() !== null && S.coins >= axeCost(), S.coins >= LUCKY_BLOCKS.eclipse.packs[0].cost, blocksOf('eclipse'), eventOn('eclipse')]);
   if (panel === 'spin') return JSON.stringify([S.spins, spinning]);
-  if (panel === 'eggtower') return JSON.stringify([S.shards, S.eggs]);
-  if (panel === 'incub') return JSON.stringify([S.eggs, !!S.hatch, S.hatch && hatchLeft() <= 0, S.pets, S.pet]);
+  if (panel === 'eggtower') return JSON.stringify([S.shards, S.eggs, eventOn('limegg')]);
+  if (panel === 'incub') return JSON.stringify([S.eggs, S.hatchEgg, !!S.hatch, S.hatch && hatchLeft() <= 0, S.pets, S.pet]);
   if (panel === 'speed') return [S.speedLv, on('speed'), ...[1, 5, 10].map(n => { const c = speedPackCost(n); return c !== null && S.coins >= c; })].join();
   if (panel === 'tbfuse') return JSON.stringify([S.inv, fusePick, S.tbfuse && S.tbfuse.id, !!S.tbfuse && tbFuseLeft() <= 0, tbFuseOpen()]);
   if (panel === 'fuse') return JSON.stringify([fuseKind(), S.inv, fusePick, S.fuse && S.fuse.id, !!S.fuse && fuseLeft() <= 0, eventOn('fuseluck')]);
   if (panel === 'admin') return S.ap + COMMANDS.map(c => [S.steals >= c.unlock, S.ap >= c.cost, on(c.id)].join()).join();
   if (panel === 'inv') return JSON.stringify([S.pen, S.inv, sortBy, selecting, [...picked], S.blocks, S.weapons, S.weapon, S.pets, S.pet, S.canes, S.shards, S.eggs]);
-  if (panel === 'shop') return JSON.stringify([Object.values(LUCKY_BLOCKS).filter(b => !b.admin && !b.axe).map(b => b.packs.map(k => S.coins >= k.cost)), S.blocks, S.canes, S.weapons, S.coins >= WEAPON_BUNDLE_COST, S.coins >= CLOVER_COST, S.clover]);
+  if (panel === 'shop') return JSON.stringify([S.blocks, S.canes, S.skins, S.penSkin, S.weapons, S.coins >= WEAPON_BUNDLE_COST, S.coins >= CLOVER_COST, S.clover]);
   if (panel === 'bulk') return JSON.stringify([S.pen.length, S.inv.length, penIsBest(), bulkGot.length]);
   if (panel === 'dex') return JSON.stringify([S.dex, on('luck')]);
   if (panel === 'code') return JSON.stringify(codeMsg);
@@ -259,9 +259,9 @@ function weaponRows() {
 // 업데이트 5: 펫 장착(1마리) + 캔디 케인 / 알 조각 / 알 개수
 function winterRows() {
   const out = [], owned = Object.keys(PETS).filter(id => (S.pets || {})[id]);
-  if (S.canes || S.shards || S.eggs) {
+  if (S.canes || S.shards || totalEggs()) {
     const g = el('div', 'win-have');
-    for (const [ic, n, name] of [['cane', S.canes, '캔디 케인'], ['shard', S.shards, '알 조각'], ['egg', S.eggs, '알']]) { if (!n) continue; const d = el('span', ''), im = el('img'); im.src = iconURL(ic); im.alt = ''; d.append(im, el('b', '', `${name} ${n}`)); g.append(d); }
+    for (const [ic, n, name] of [['cane', S.canes, '캔디 케인'], ['shard', S.shards, '알 조각'], ...Object.entries(EGGS).map(([id, e]) => ['egg_' + id, eggsOf(id), e.name])]) { if (!n) continue; const d = el('span', ''), im = el('img'); im.src = iconURL(ic); im.alt = ''; d.append(im, el('b', '', `${name} ${n}`)); g.append(d); }
     out.push(g);
   }
   if (!owned.length) return out;
@@ -276,6 +276,9 @@ function winterRows() {
   return out;
 }
 let spinning = false, wheelAngle = 0;
+// 우리 스킨 미리보기 (울타리 한 줄)
+const skinURLs = {};
+const skinPreview = id => skinURLs[id] || (skinURLs[id] = layer(280, 40, c => { c.scale(0.5, 0.5); c.translate(-(PEN.x - 14), -(PEN.y - 34)); drawFence(c, mkPen(c), PEN.y - 10, true, id); if (id === 'lights') drawFenceBulbs(c, PEN.y - 10, 0); }).toDataURL());
 function blockRows() {
   return Object.entries(LUCKY_BLOCKS).filter(([id]) => blocksOf(id) > 0).map(([id, b]) => {
     const row = el('div', 'lb-row'), img = el('img'), full = S.inv.length >= BALANCE.invSlots;
@@ -383,7 +386,7 @@ function traitAdminRows() {
 }
 // 트리버스터 콜라보 탭: 지형 생성(열기)/닫기 + 스냅3
 // 트리버스터 탭: 지형 열기 / 이벤트 타일(누르면 켜짐, 다시 누르면 꺼짐) / 자동 시간표 / 룰렛 / 스냅 / 컷신
-const TB_ADMIN_EVENTS = [['eclipse', 15, '이클립스 변이', 'x4 · 맵이 우주로'], ['wing', 10, '날개 특성', 'x2.5'], ['snowy', 10, '눈 특성', 'x2'], ['candy', 10, '캔디 케인', '1분에 15개'], ['eggs', 10, '알 조각', '나무에서 20%'], ['tbspeed', 10, '나무 캐기 단축', '40% 빨리'], ['concert', CONCERT_MIN, '콘서트', '일반 숲 무대']];
+const TB_ADMIN_EVENTS = [['eclipse', 15, '이클립스 변이', 'x4 · 맵이 우주로'], ['wing', 10, '날개 특성', 'x2.5'], ['snowy', 10, '눈 특성', 'x2'], ['candy', 10, '캔디 케인', '1분에 15개'], ['eggs', 10, '알 조각', '나무에서 20%'], ['limegg', LIMEGG_MIN, '한정판 알', '이클립스 알 제작'], ['tbspeed', 10, '나무 캐기 단축', '40% 빨리'], ['concert', CONCERT_MIN, '콘서트', '일반 숲 무대']];
 let tbFuseArm = false;
 function tbAdminRows() {
   const open = tbOpen(), d = el('div', 'lv-card');
@@ -594,7 +597,7 @@ function onTradeDone(r) {
 const BUILD = {
   shop() {
     const out = [el('h3', 'shop-h', '럭키블럭')];
-    for (const [id, b] of Object.entries(LUCKY_BLOCKS).filter(([, b]) => !b.admin && !b.axe)) {
+    for (const [id, b] of Object.entries(LUCKY_BLOCKS).filter(([, b]) => b.canes)) {   // 상점 럭키블럭은 캔디 산타 럭키블럭만 (나머지는 룰렛·관리자 스폰)
       const card = el('div', 'lb'), art = el('div', 'lb-art'), img = el('img'), main = el('div', 'lb-main'), drops = el('div', 'lb-drops'), buys = el('div', 'lb-buys');
       img.src = iconURL(b.icon); img.alt = b.name;
       art.append(el('span', 'lb-new', 'NEW'), img);
@@ -626,8 +629,18 @@ const BUILD = {
       out.push(card, el('p', 'muted center', `가진 ${b.name}: ${blocksOf(id)}개 · 인벤토리에서 "럭블 까기"`));
     }
     // 업데이트 3: 베이스 스킨(곧 출시), 무기고(3개 묶음), 캐릭터(클로버)
-    out.push(el('h3', 'shop-h', '베이스 스킨'));
-    { const sk = el('div', 'sh-skin'); sk.append(el('b', '', '우리 스킨'), el('span', 'sh-soon', '곧 출시')); out.push(sk); }
+    // 크리스마스 우리 스킨 (캔디 케인)
+    out.push(el('h3', 'shop-h', '크리스마스 우리 스킨'));
+    { const box = el('div', 'skin-list');
+      for (const [id, k] of Object.entries(PEN_SKINS)) {
+        const own = !!(S.skins || {})[id], on = S.penSkin === id, d = el('div', 'skin' + (on ? ' on' : '')), im = el('img');
+        im.src = skinPreview(id); im.alt = '';
+        const b = own ? btn(on ? '장착 중 (누르면 해제)' : '장착', () => { equipPenSkin(id); sfx('click'); panelSig = ''; refreshPanel(); }, false, on ? 'on' : 'go')
+          : btn('', () => { const e = buyPenSkin(id); toast(e || `${k.name}! 기지 우리에 장착했어요`); if (e) sfx('bad'); panelSig = ''; refreshPanel(); }, (S.canes || 0) < k.cost, 'go');
+        if (!own) { const ci = el('img', 'cane-ic'); ci.src = iconURL('cane'); ci.alt = ''; b.append(ci, `캔디 케인 ${k.cost}개`); }
+        d.append(im, el('b', '', k.name), b); box.append(d);
+      }
+      out.push(box, el('p', 'muted center', `가진 캔디 케인: ${S.canes || 0}개 · 트리버스터 캔디 케인 이벤트 때 주워요`)); }
     out.push(el('h3', 'shop-h', '무기고'));
     { const wb = el('div', 'sh-weap'), arts = el('div', 'sh-ax');
       for (const [id, w] of Object.entries(WEAPONS)) { const d = el('div'), im = el('img'); im.src = weaponURL(id); im.alt = ''; d.append(im, el('small', '', w.name)); arts.append(d); }
@@ -985,24 +998,43 @@ const BUILD = {
     return [wrap, go, el('p', 'muted center', '이클립스가 매시 정각에 열릴 때마다 1회(쌓이지 않음). 관리자가 모두에게 줄 때도 1회'), table];
   },
   eggtower() {
-    const n = S.shards || 0, bar = el('div', 'egg-bar'), fill = el('i');
-    fill.style.width = Math.min(100, n / SHARD_PER_EGG * 100) + '%'; bar.append(fill);
-    const head = el('div', 'axe-head'), ic = el('img'); ic.src = iconURL('egg'); ic.alt = '';
-    head.append(ic, el('b', '', `알 조각 ${n} / ${SHARD_PER_EGG}`), el('small', 'muted', `가진 크리스마스 알: ${S.eggs || 0}개`));
-    return [head, bar, btn(`조각 ${SHARD_PER_EGG}개로 알 만들기`, () => { const e = makeEgg(); toast(e || '크리스마스 알 완성! 얼음 숲의 펫 부화기에서 부화시키세요'); if (e) sfx('bad'); panelSig = ''; refreshPanel(); }, n < SHARD_PER_EGG, 'go wide'),
-      el('p', 'muted', '알 조각 이벤트(2시간마다 10분) 동안 나무를 흔들면 20% 확률로 알 조각이 나와요. 눈사람 펫을 장착하면 +5%p')];
+    const n = S.shards || 0, out = [];
+    const head = el('div', 'axe-head'), ic = el('img'); ic.src = iconURL('shard'); ic.alt = '';
+    head.append(ic, el('b', '', `알 조각 ${n}개`), el('small', 'muted', '알 조각 이벤트(2시간마다 10분) 동안 나무를 흔들면 20% 확률로 나와요'));
+    out.push(head);
+    for (const [id, e] of Object.entries(EGGS)) {
+      const open = eggOpen(id);
+      if (e.limited && !open) continue;   // 한정판 알: 관리자가 켠 10분 동안만 보임
+      const d = el('div', 'egg-row' + (e.limited ? ' lim' : '')), im = el('img'), info = el('div', ''), bar = el('div', 'egg-bar'), fill = el('i');
+      im.src = iconURL('egg_' + id); im.alt = '';
+      fill.style.width = Math.min(100, n / e.cost * 100) + '%'; bar.append(fill);
+      const pets = el('div', 'egg-pets');
+      for (const pid of e.pets) { const pi = el('img'); pi.src = iconURL('pet_' + pid); pi.alt = PETS[pid].name; pi.title = `${PETS[pid].name} ${PETS[pid].pct}% · ${PETS[pid].desc}`; pets.append(pi); }
+      const tm = el('small', 'lim-t'); if (e.limited) tm.id = 'lv-limegg-tower';
+      info.append(el('b', '', e.name + (e.limited ? ' · 한정판!' : '')), el('small', 'muted', `조각 ${e.cost}개 · 가진 알 ${eggsOf(id)}개`), ...(e.limited ? [tm] : []), bar, pets);
+      d.append(im, info, btn('만들기', () => { const er = makeEgg(id); toast(er || `${e.name} 완성! 얼음 숲의 펫 부화기에서 부화시키세요`); if (er) sfx('bad'); panelSig = ''; refreshPanel(); }, n < e.cost || !open, 'go'));
+      out.push(d);
+    }
+    out.push(el('p', 'muted', '펫 효과는 장착한 펫 하나만 적용돼요. 펫 이름을 길게 보면 확률과 효과가 나와요'));
+    return out;
   },
   incub() {
     const out = [], left = hatchLeft(), ready = S.hatch && left <= 0;
-    const head = el('div', 'axe-head'), ic = el('img'); ic.src = iconURL('egg'); ic.alt = '';
-    head.append(ic, el('b', '', ready ? '부화 완료!' : S.hatch ? '부화 중' : `크리스마스 알 ${S.eggs || 0}개`), el('small', 'muted', S.hatch && !ready ? '' : '알 1개 → 5분 → 펫 1마리'));
+    const head = el('div', 'axe-head'), ic = el('img'); ic.src = iconURL('egg_' + (S.hatch ? S.hatchEgg || 'xmas' : 'xmas')); ic.alt = '';
+    head.append(ic, el('b', '', ready ? '부화 완료!' : S.hatch ? `${EGGS[S.hatchEgg || 'xmas'].name} 부화 중` : `가진 알 ${totalEggs()}개`), el('small', 'muted', S.hatch && !ready ? '' : '알 1개 → 5분 → 펫 1마리'));
     const tm = el('small', 'muted'); tm.id = 'hatch-time'; if (S.hatch && !ready) head.append(tm);
     out.push(head);
     if (ready) out.push(btn('펫 받기!', () => { const id = collectHatch(); if (id) toast(`${PETS[id].name}이(가) 태어났어요! (${PETS[id].desc}) 인벤토리에서 장착하세요`); panelSig = ''; refreshPanel(); }, false, 'go wide'));
-    else if (!S.hatch) out.push(btn('알 넣고 부화 시작', () => { const e = startHatch(); toast(e || '부화 시작! 5분 뒤에 펫이 나와요'); if (e) sfx('bad'); panelSig = ''; refreshPanel(); }, !S.eggs, 'go wide'));
-    const g = el('div', 'pet-odds');
-    for (const [id, d] of Object.entries(PETS)) { const c = el('div', ''), im = el('img'); im.src = iconURL('pet_' + id); im.alt = ''; c.append(im, el('b', '', d.name), el('em', '', d.pct + '%'), el('small', '', d.desc)); g.append(c); }
-    out.push(el('h3', '', '나오는 펫'), g);
+    else if (!S.hatch) {
+      const owned = Object.keys(EGGS).filter(id => eggsOf(id));
+      if (!owned.length) out.push(el('p', 'muted center', '알이 없어요. 알 제작 타워에서 만드세요'));
+      for (const id of owned) out.push(btn(`${EGGS[id].name} 넣고 부화 (${eggsOf(id)}개)`, () => { const e = startHatch(id); toast(e || '부화 시작! 5분 뒤에 펫이 나와요'); if (e) sfx('bad'); panelSig = ''; refreshPanel(); }, false, 'go wide'));
+    }
+    for (const [eid, e] of Object.entries(EGGS)) {
+      const g = el('div', 'pet-odds');
+      for (const id of e.pets) { const d = PETS[id], c = el('div', ''), im = el('img'); im.src = iconURL('pet_' + id); im.alt = ''; c.append(im, el('b', '', d.name), el('em', '', d.pct + '%'), el('small', '', d.desc)); g.append(c); }
+      out.push(el('h3', '', `${e.name}에서 나오는 펫${e.limited ? ' (한정판)' : ''}`), g);
+    }
     return out;
   },
   speed() {
@@ -1293,6 +1325,7 @@ function refreshHud() {
   refreshEvents();
   refreshReq();
   refreshPanel();
+  if (panel === 'eggtower' && $('lv-limegg-tower')) setText('lv-limegg-tower', `남은 시간 ${clockText(eventLeft('limegg'))}`);
   if (panel === 'incub' && $('hatch-time')) setText('hatch-time', `남은 시간 ${clockText(hatchLeft())}`);
   if (panel === 'incub' && S.hatch && hatchLeft() <= 0 && $('hatch-time')) { panelSig = ''; refreshPanel(); }
   if (panel === 'tbfuse' && $('tbfuse-time')) { setText('tbfuse-time', fuseTime(tbFuseLeft())); $('tbfuse-fill').style.width = (1 - tbFuseLeft() / BALANCE.fuseMs) * 100 + '%'; if (tbFuseLeft() <= 0) { panelSig = ''; refreshPanel(); } }

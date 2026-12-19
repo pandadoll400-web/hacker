@@ -10,10 +10,14 @@ const TB_COLORS = {
   5: { leaf: '#cfefff', dark: '#6ab8e0', trunk: '#7a6a8a', glow: '#e8f8ff' },
   6: { leaf: '#9cff3a', dark: '#2f6a14', trunk: '#3a3a2a', glow: '#b8ff4a' },
   7: { leaf: '#ff7a9a', dark: '#1a6aa8', trunk: '#a88a4a', glow: '#4ad8ff' },   // 업데이트 5 바다 숲 (산호 나무)
+  8: { leaf: '#b07aff', dark: '#4a4a5a', trunk: '#7a7a8a', glow: '#d8b0ff' },   // 암석 숲 (수정 바위 나무)
+  9: { leaf: '#2f9a58', dark: '#1a6a3a', trunk: '#7a4a24', glow: '#ffd23f' },   // 크리스마스 숲 (크리스마스 트리)
 };
 // 나무 한 그루 (바닥 가운데가 0,0). lv 1~5 = 일반, 불꽃, 썩은, 전기, 얼음. sway: 흔들림(라디안)
 function tbTreeArt(p, lv, sway = 0, t = 0) {
   if (lv === 7) { coralTreeArt(p, sway); return; }   // 바다 숲: 산호 나무 (art-winter.js)
+  if (lv === 8) { crystalTreeArt(p, sway); return; }   // 암석 숲: 수정 바위 나무
+  if (lv === 9) { xmasTreeArt(p, sway, t); return; }   // 크리스마스 숲: 크리스마스 트리
   const C = TB_COLORS[lv];
   shadow(p.c, 0, 2, 54, 0.6);
   p.path(q => { q.moveTo(-14, 0); q.quadraticCurveTo(-10, -40, -12, -78); q.lineTo(12, -78); q.quadraticCurveTo(10, -40, 16, 0); q.closePath(); }, C.trunk, 2.6, [-16, -78, 32, 78]);
@@ -78,7 +82,7 @@ function axeShopArt(p) {
 BUILD_ART.axeshop = { draw: axeShopArt, box: [-80, -170, 160, 178] };
 // 도끼 아이콘 (단계별 날 색)
 function axeIconArt(p, lv) {
-  const head = ['#c8ccd8', '#ff8a3a', '#9a6ac8', '#ffe14a', '#8fd8ff', '#9cff3a', '#2ab8e0'][lv - 1];
+  const head = ['#c8ccd8', '#ff8a3a', '#9a6ac8', '#ffe14a', '#8fd8ff', '#9cff3a', '#2ab8e0', '#b07aff', '#d42a3c'][lv - 1];
   p.rect(-4, -30, 8, 62, '#8a5a30', 3, 2.2);
   p.path(q => { q.moveTo(2, -28); q.quadraticCurveTo(30, -32, 28, -4); q.quadraticCurveTo(16, -10, 2, -6); q.closePath(); }, head, 2.4, [2, -32, 28, 28]);
   p.gloss(14, -22, 4, 1.6);

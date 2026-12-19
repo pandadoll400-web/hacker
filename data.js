@@ -61,20 +61,24 @@ const VILLAGE_BOTTOM = VILLAGE_TOP + WORLD.zoneH * 3;
 const TB_OWNER = { name: '없음', ai: 'walk', req: 0, calm: true };
 const TB_HUB = -10;
 const TB_AREAS = {
-  [-10]: { row: 7, zone: { name: '트리버스터 마을', terrain: 'tb_hub', color: '#6fbf5a', owner: TB_OWNER } },
-  [-11]: { row: 6, lv: 1, zone: { name: '일반 숲', terrain: 'tb_normal', color: '#4fae4a', owner: TB_OWNER }, tree: '일반 나무', drops: [['gridtree', 40], ['acorn', 30], ['owl', 18], ['fox', 10], ['spirit', 2]] },
-  [-12]: { row: 5, lv: 2, zone: { name: '불꽃 숲', terrain: 'tb_fire', color: '#7a2a1c', owner: TB_OWNER }, tree: '불꽃 나무', drops: [['popcorn', 40], ['firefolder', 30], ['toaster', 18], ['cablesnake', 10], ['bsdevil', 2]] },
-  [-13]: { row: 4, lv: 3, zone: { name: '썩은 숲', terrain: 'tb_rotten', color: '#4a3a52', owner: TB_OWNER }, tree: '썩은 나무', drops: [['crackeye', 40], ['nullstar', 30], ['holedonut', 18], ['loopwhale', 10], ['jelly', 2]] },
-  [-14]: { row: 3, lv: 4, zone: { name: '전기 숲', terrain: 'tb_electric', color: '#24305a', owner: TB_OWNER }, tree: '전기 나무', drops: [['battery', 40], ['router', 30], ['cpu', 18], ['rootkey', 10], ['exadmin', 2]] },
-  [-15]: { row: 2, lv: 5, zone: { name: '얼음 숲', terrain: 'tb_ice', color: '#bfe6f5', owner: TB_OWNER }, tree: '얼음 나무', drops: [['icecursor', 40], ['dupduck', 30], ['mammoth', 18], ['mirrorpeng', 10], ['yeti', 2]] },
+  [-10]: { row: 8, zone: { name: '트리버스터 마을', terrain: 'tb_hub', color: '#6fbf5a', owner: TB_OWNER } },
+  [-11]: { row: 7, lv: 1, zone: { name: '일반 숲', terrain: 'tb_normal', color: '#4fae4a', owner: TB_OWNER }, tree: '일반 나무', drops: [['gridtree', 40], ['acorn', 30], ['owl', 18], ['fox', 10], ['spirit', 2]] },
+  [-12]: { row: 6, lv: 2, zone: { name: '불꽃 숲', terrain: 'tb_fire', color: '#7a2a1c', owner: TB_OWNER }, tree: '불꽃 나무', drops: [['popcorn', 40], ['firefolder', 30], ['toaster', 18], ['cablesnake', 10], ['bsdevil', 2]] },
+  [-13]: { row: 5, lv: 3, zone: { name: '썩은 숲', terrain: 'tb_rotten', color: '#4a3a52', owner: TB_OWNER }, tree: '썩은 나무', drops: [['crackeye', 40], ['nullstar', 30], ['holedonut', 18], ['loopwhale', 10], ['jelly', 2]] },
+  [-14]: { row: 4, lv: 4, zone: { name: '전기 숲', terrain: 'tb_electric', color: '#24305a', owner: TB_OWNER }, tree: '전기 나무', drops: [['battery', 40], ['router', 30], ['cpu', 18], ['rootkey', 10], ['exadmin', 2]] },
+  [-15]: { row: 3, lv: 5, zone: { name: '얼음 숲', terrain: 'tb_ice', color: '#bfe6f5', owner: TB_OWNER }, tree: '얼음 나무', drops: [['icecursor', 40], ['dupduck', 30], ['mammoth', 18], ['mirrorpeng', 10], ['yeti', 2]] },
   // 맨 위 방사능 숲 (도끼 6단계). 보기만 다르고 효과는 없음
-  [-16]: { row: 1, lv: 6, zone: { name: '방사능 숲', terrain: 'tb_radio', color: '#1f3a14', owner: TB_OWNER }, tree: '방사능 나무', drops: [['thermal', 40], ['hdd', 30], ['fwbrick', 18], ['wiredeer', 10], ['f_shuttle', 2]] },
+  [-16]: { row: 2, lv: 6, zone: { name: '방사능 숲', terrain: 'tb_radio', color: '#1f3a14', owner: TB_OWNER }, tree: '방사능 나무', drops: [['thermal', 40], ['hdd', 30], ['fwbrick', 18], ['wiredeer', 10], ['f_shuttle', 2]] },
   // 업데이트 5: 방사능 위 바다 숲 (도끼 7단계 바다 도끼). 산호 나무
-  [-17]: { row: 0, lv: 7, zone: { name: '바다 숲', terrain: 'tb_ocean', color: '#1a6aa8', owner: TB_OWNER }, tree: '산호 나무', drops: [['seal', 40], ['dupduck', 30], ['holedonut', 18], ['loopwhale', 10], ['jelly', 2]] },
+  [-17]: { row: 1, lv: 7, zone: { name: '바다 숲', terrain: 'tb_ocean', color: '#1a6aa8', owner: TB_OWNER }, tree: '산호 나무', drops: [['seal', 40], ['dupduck', 30], ['holedonut', 18], ['loopwhale', 10], ['jelly', 2]] },
+  // 바다 위 암석 숲 (도끼 8단계 암석 도끼). 수정 바위 나무
+  [-18]: { row: 0, lv: 8, zone: { name: '암석 숲', terrain: 'tb_rock', color: '#6a6a7a', owner: TB_OWNER }, tree: '수정 바위 나무', drops: [['crackeye', 40], ['rootkey', 30], ['mammoth', 18], ['yeti', 10], ['exadmin', 2]] },
+  // 트리버스터 마을 밑 크리스마스 숲 (도끼 9단계 크리스마스 도끼). 산타 마을 캐릭터가 떨어짐
+  [-19]: { row: 9, lv: 9, zone: { name: '크리스마스 숲', terrain: 'tb_xmas', color: '#e8f4ff', owner: TB_OWNER }, tree: '크리스마스 트리', drops: [['v_fawn', 40], ['v_polar', 30], ['v_golem', 18], ['v_santabot', 10], ['v_aurorafox', 2]] },
 };
-const TB_IDS = [-10, -11, -12, -13, -14, -15, -16, -17];
-const TB_FORESTS = [-11, -12, -13, -14, -15, -16, -17];
-const TB_ROWS = 8;
+const TB_IDS = [-10, -11, -12, -13, -14, -15, -16, -17, -18, -19];
+const TB_FORESTS = [-11, -12, -13, -14, -15, -16, -17, -18, -19];   // 도끼 단계 순서
+const TB_ROWS = 10;
 const isTB = z => TB_IDS.includes(z);
 for (const k of TB_IDS) ZONES[k] = TB_AREAS[k].zone;
 const TB_TOP = VILLAGE_BOTTOM + 800;
@@ -83,8 +87,8 @@ const TB_BOTTOM = TB_TOP + WORLD.zoneH * TB_ROWS;
 const TB_TREE_POS = [[130, 250], [470, 250], [300, 470]];
 const TB_COOLDOWN = 20;                // 흔든 나무가 쉬는 시간(초)
 // 도끼: 하나를 강화. n단계면 n번째 숲(일반=1 ... 얼음=5)까지 흔들 수 있고, 위 단계일수록 빨리 흔듦
-const AXE_COSTS = [100000, 2000000, 20000000, 200000000, 2000000000, 20000000000, 200000000000];
-const AXE_NAMES = ['나무 도끼', '불꽃 도끼', '썩은 도끼', '전기 도끼', '얼음 도끼', '방사능 도끼', '바다 도끼'];
+const AXE_COSTS = [100000, 2000000, 20000000, 200000000, 2000000000, 20000000000, 200000000000, 2e12, 2e13];
+const AXE_NAMES = ['나무 도끼', '불꽃 도끼', '썩은 도끼', '전기 도끼', '얼음 도끼', '방사능 도끼', '바다 도끼', '암석 도끼', '크리스마스 도끼'];
 // 트리버스터 전용 이벤트 (관리자 트리버스터 탭): tbspeed = 나무 캐기 40% 단축, concert = 일반 숲 콘서트(캐기 25% 더 빠름)
 const TB_SPEED_MUL = 0.6, CONCERT_MUL = 0.75, CONCERT_MIN = 10;
 const shakeBase = (axeLv, treeLv) => Math.max(1.2, 3 - (axeLv - treeLv) * 0.45);
@@ -93,7 +97,7 @@ const shakeTime = (axeLv, treeLv) => shakeBase(axeLv, treeLv) * (typeof eventOn 
 const TB_TRAIT_EVENTS = { fire: 'fire', ufo: 'alien', storm: 'bolt', rainbow: 'rainbow', blizzard: 'frost', blackhole: 'hole', triobeam: 'trio' };
 // 비밀!(마법사 스냅)이 끝나면 켜지는 것
 const WIZ_EVENTS = ['tbspeed', 'luck2'];
-const TB_ONLY_EVENTS = ['tbspeed', 'concert', 'eclipse', 'wing', 'snowy', 'candy', 'eggs'];
+const TB_ONLY_EVENTS = ['tbspeed', 'concert', 'eclipse', 'wing', 'snowy', 'candy', 'eggs', 'limegg'];
 // ---------- 업데이트 5: 트리버스터 겨울 ----------
 // 날개 / 눈 특성 이벤트: 켜진 동안 나무에서 떨어지는 캐릭터에 그 특성이 붙을 수 있음
 const U5_TRAIT_EVENTS = { wing: 'wing', snowy: 'snowy' };
@@ -105,10 +109,34 @@ const U5_AUTO = { eclipse: { period: 60, offset: 0, len: 15 }, candy: { period: 
 const CANE_PER_MIN = 15, CANE_BLOCK_COST = 100, CANE_MAX = 40;
 // 알: 알 조각 이벤트 중 나무를 흔들면 20%로 조각. 50개로 알 1개, 펫 부화기에서 5분
 const SHARD_CHANCE = 20, SHARD_PER_EGG = 50, HATCH_MS = 5 * 60 * 1000;
+// 펫 효과 fx: shake(나무 흔드는 시간 배수) / shard(알 조각 확률 +%p) / money(버는 돈 배수). pct는 자기 알 안에서의 확률
 const PETS = {
-  rudolph: { name: '루돌프', pct: 60, desc: '나무 흔들기 15% 빨라짐' },
-  snowpet: { name: '눈사람 펫', pct: 30, desc: '알 조각 확률 +5%p' },
-  sledelf: { name: '황금 썰매 요정', pct: 10, desc: '버는 돈 x1.5' },
+  rudolph: { name: '루돌프', pct: 60, desc: '나무 흔들기 15% 빨라짐', fx: { shake: 0.85 } },
+  snowpet: { name: '눈사람 펫', pct: 30, desc: '알 조각 확률 +5%p', fx: { shard: 5 } },
+  sledelf: { name: '황금 썰매 요정', pct: 10, desc: '버는 돈 x1.5', fx: { money: 1.5 } },
+  penguin: { name: '얼음 펭귄', pct: 55, desc: '나무 흔들기 20% 빨라짐', fx: { shake: 0.8 } },
+  polarcub: { name: '아기 북극곰', pct: 35, desc: '알 조각 확률 +8%p', fx: { shard: 8 } },
+  aurorafox: { name: '오로라 여우', pct: 10, desc: '버는 돈 x1.8', fx: { money: 1.8 } },
+  meteor: { name: '별똥별 펫', pct: 55, desc: '나무 흔들기 25% 빨라짐', fx: { shake: 0.75 } },
+  moonbun: { name: '달토끼', pct: 35, desc: '알 조각 확률 +12%p', fx: { shard: 12 } },
+  galaxywhale: { name: '은하 고래', pct: 10, desc: '버는 돈 x2.2', fx: { money: 2.2 } },
+  eclbat: { name: '일식 박쥐', pct: 50, desc: '나무 흔들기 30% 빨라짐', fx: { shake: 0.7 } },
+  planetturtle: { name: '행성 거북', pct: 35, desc: '알 조각 확률 +15%p', fx: { shard: 15 } },
+  ecldragon: { name: '이클립스 드래곤', pct: 15, desc: '버는 돈 x3', fx: { money: 3 } },
+};
+// 알 제작 타워에서 만드는 알 (cost = 알 조각). limited: 관리자가 [한정판 알]을 켠 10분 동안만 만들 수 있음 (live/events/limegg)
+const EGGS = {
+  xmas: { name: '크리스마스 알', cost: SHARD_PER_EGG, pets: ['rudolph', 'snowpet', 'sledelf'], look: ['#f4f0e8', '#d42a3c', '#2f9a58', '#7ad8ff'] },
+  ice: { name: '얼음 알', cost: 120, pets: ['penguin', 'polarcub', 'aurorafox'], look: ['#e8f8ff', '#5ab8e8', '#ffffff', '#3a8ad8'] },
+  star: { name: '별빛 알', cost: 250, pets: ['meteor', 'moonbun', 'galaxywhale'], look: ['#3a2a7a', '#ffd23f', '#b07aff', '#ffffff'] },
+  limited: { name: '이클립스 한정 알', cost: 30, limited: true, pets: ['eclbat', 'planetturtle', 'ecldragon'], look: ['#1a0a3a', '#ffb02a', '#7a5aff', '#ffd23f'] },
+};
+const LIMEGG_MIN = 10;
+// ---------- 크리스마스 우리 스킨 (캔디 케인으로 삼) ----------
+const PEN_SKINS = {
+  candy: { name: '캔디 케인 울타리', cost: 50 },
+  snow: { name: '눈 울타리', cost: 150 },
+  lights: { name: '트리 전구 울타리', cost: 300 },
 };
 const RUDOLPH_MUL = 0.85, SNOWPET_BONUS = 5, SLED_MUL = 1.5;
 // 이클립스 룰렛: 이클립스가 자동으로 열릴 때마다 1회 (안 쌓임), 관리자가 모두에게 1회 줄 수 있음
@@ -402,6 +430,7 @@ const EVENTS = {
   snowy:    { name: '눈 특성',       short: '눈 특성' },
   candy:    { name: '캔디 케인',     short: '캔디 케인' },
   eggs:     { name: '알 조각',       short: '알 조각' },
+  limegg:   { name: '한정판 알',     short: '한정판 알' },
 };
 // 타이탄 포지 스냅을 하면 켜지는 이벤트
 const SNAP_EVENTS = ['fuseluck', 'fire', 'ufo', 'luck2'];

@@ -179,7 +179,8 @@ function baseGround() {
   }));
 }
 // 앞쪽 울타리 (물건보다 앞에 그림)
-function drawFence(c, p, y, back) {
+function drawFence(c, p, y, back, skin) {
+  if (skin && typeof skinFence === 'function') { skinFence(c, p, y, back, skin); return; }   // 크리스마스 우리 스킨
   for (const k of back ? [-2, 10] : [0, 13]) p.rect(PEN.x - 6, y + k, PEN.w + 12, 7, '#c98a4c', 3, 2);
   for (let x = PEN.x - 4; x <= PEN.x + PEN.w + 4; x += 41.2) { p.rect(x - 5, y - 10, 10, 36, '#e0a262', 4, 2.2); p.poly([x - 5, y - 8, x, y - 16, x + 5, y - 8], '#f0b878', 2); }
 }
@@ -246,6 +247,8 @@ GROUND.tb_ice = (c, p, rnd, w, h) => tbGround(c, p, rnd, w, h, 5);
 GROUND.tb_radio = (c, p, rnd, w, h) => tbGround(c, p, rnd, w, h, 6);
 // 업데이트 5: 바다 숲, 산타 마을 귀퉁이 4칸 (그림은 art-winter.js)
 GROUND.tb_ocean = (c, p, rnd, w, h) => oceanGroundArt(c, p, rnd, w, h);
+GROUND.tb_rock = (c, p, rnd, w, h) => rockGroundArt(c, p, rnd, w, h);
+GROUND.tb_xmas = (c, p, rnd, w, h) => xmasGroundArt(c, p, rnd, w, h);
 GROUND.v_ginger = (c, p, rnd, w, h) => winterCellGround('ginger', c, p, rnd, w, h);
 GROUND.v_sled = (c, p, rnd, w, h) => winterCellGround('sled', c, p, rnd, w, h);
 GROUND.v_gift = (c, p, rnd, w, h) => winterCellGround('gift', c, p, rnd, w, h);

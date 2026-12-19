@@ -98,7 +98,9 @@ const defOf = it => ITEM_BY_ID[it.id];
 const rarOf = it => RARITY[ITEM_BY_ID[it.id].rarity];
 const itemIncome = it => defOf(it).income * (it.gold ? BALANCE.goldMul : 1) * traitMul(it);
 const sellPrice = it => itemIncome(it) * rarOf(it).sell;
-const totalIncome = () => S.pen.reduce((a, it) => a + itemIncome(it), 0) * (S.pet === 'sledelf' ? SLED_MUL : 1);   // 황금 썰매 요정 펫: x1.5
+// 장착한 펫 효과: shake(흔드는 시간 배수) / shard(알 조각 +%p) / money(돈 배수)
+const petFx = (k, none) => { const d = typeof S !== 'undefined' && S.pet && PETS[S.pet]; return d && d.fx[k] !== undefined ? d.fx[k] : none; };
+const totalIncome = () => S.pen.reduce((a, it) => a + itemIncome(it), 0) * petFx('money', 1);   // 썰매 요정 x1.5, 오로라 여우 x1.8 ...
 const itemName = it => (it.gold ? '황금 ' : '') + traitsOf(it).map(k => TRAITS[k].name + ' ').join('') + defOf(it).name;
 
 // ---------- 물건 ----------
@@ -329,7 +331,7 @@ const treeRest = tr => Math.max(0, ((R.tbCd || {})[tr.key] || 0) - R.time);
 function startShake(tr) {
   if (S.axeLv < tr.lv) { toast(`${AXE_NAMES[tr.lv - 1]}(도끼 ${tr.lv}단계)가 필요해요. 트리버스터 마을 도끼 상점에서 강화하세요`); sfx('bad'); return false; }
   if (treeRest(tr) > 0) { toast(`나무가 쉬는 중이에요 (${Math.ceil(treeRest(tr))}초)`); return false; }
-  R.tbShake = { tr, t: 0, need: shakeTime(S.axeLv, tr.lv) * (S.pet === 'rudolph' ? RUDOLPH_MUL : 1), x: R.player.x, y: R.player.y };
+  R.tbShake = { tr, t: 0, need: shakeTime(S.axeLv, tr.lv) * petFx('shake', 1), x: R.player.x, y: R.player.y };
   sfx('grab');
   return true;
 }
@@ -338,7 +340,7 @@ function updateShake(dt) {
   if (!q) return;
   if (dist(p, q) > 30 || p.carry || R.snap) { R.tbShake = null; toast('흔들기를 멈췄어요'); return; }
   q.t += dt;
-  if (Math.random() < dt * 10) burst(q.tr.x + (Math.random() - 0.5) * 80, q.tr.y - 90 - Math.random() * 40, ['#4fae4a', '#ff8a3a', '#9a6ac8', '#ffe14a', '#bfe6f5', '#9cff3a', '#4ad8ff'][q.tr.lv - 1], 2);
+  if (Math.random() < dt * 10) burst(q.tr.x + (Math.random() - 0.5) * 80, q.tr.y - 90 - Math.random() * 40, ['#4fae4a', '#ff8a3a', '#9a6ac8', '#ffe14a', '#bfe6f5', '#9cff3a', '#4ad8ff', '#b07aff', '#ff5a6a'][q.tr.lv - 1], 2);
   if (q.t < q.need) return;
   R.tbShake = null;
   const tr = q.tr, id = weighted(TB_AREAS[tr.k].drops), it = spawnItem(tr.k, id, 0.6);
@@ -347,7 +349,7 @@ function updateShake(dt) {
   for (const [ev, trait] of Object.entries(TB_TRAIT_EVENTS)) if (eventOn(ev)) rollTrait(it, trait);   // 트리버스터 스냅 특성
   for (const [ev, trait] of Object.entries(U5_TRAIT_EVENTS)) if (eventOn(ev)) rollTrait(it, trait);    // 업데이트 5: 날개 / 눈 특성
   rollEclipse(it, true);
-  if (eventOn('eggs') && Math.random() * 100 < SHARD_CHANCE + (S.pet === 'snowpet' ? SNOWPET_BONUS : 0)) { S.shards = (S.shards || 0) + 1; float(tr.x, tr.y - 150, `알 조각 +1 (${S.shards}/${SHARD_PER_EGG})`, '#ffe9a8'); }
+  if (eventOn('eggs') && Math.random() * 100 < SHARD_CHANCE + petFx('shard', 0)) { S.shards = (S.shards || 0) + 1; float(tr.x, tr.y - 150, `알 조각 +1 (${S.shards}/${SHARD_PER_EGG})`, '#ffe9a8'); }
   R.tbCd[tr.key] = R.time + TB_COOLDOWN;
   R.shake = 0.25; burst(tr.x, tr.y - 80, rarOf(it).color, 26); sfx('win');
   toast(`${TB_AREAS[tr.k].tree}에서 ${iga(defOf(it).name)} 떨어졌어요! 들고 나무 포탈로 가져가세요`);
@@ -409,31 +411,47 @@ function buyCaneBlock() {
   return '';
 }
 // 알 조각 50개 -> 크리스마스 알 1개
-function makeEgg() {
-  if ((S.shards || 0) < SHARD_PER_EGG) return `알 조각이 ${SHARD_PER_EGG}개 필요해요 (지금 ${S.shards || 0}개)`;
-  S.shards -= SHARD_PER_EGG; S.eggs = (S.eggs || 0) + 1;
+const eggsOf = id => (S.eggs && S.eggs[id]) || 0;
+const totalEggs = () => Object.keys(EGGS).reduce((a, id) => a + eggsOf(id), 0);
+const eggOpen = id => !!EGGS[id] && (!EGGS[id].limited || eventOn('limegg'));   // 한정판 알은 관리자가 켠 10분 동안만
+function makeEgg(id = 'xmas') {
+  const e = EGGS[id];
+  if (!e) return '없는 알이에요';
+  if (!eggOpen(id)) return '한정판 알은 지금 만들 수 없어요';
+  if ((S.shards || 0) < e.cost) return `알 조각이 ${e.cost}개 필요해요 (지금 ${S.shards || 0}개)`;
+  S.shards -= e.cost; S.eggs = { ...(S.eggs || {}), [id]: eggsOf(id) + 1 };
   burst(EGG_TOWER.x, EGG_TOWER.y - 100, '#ffe9a8', 30); sfx('win'); writeSave();
   return '';
 }
 // 펫 부화기: 알 1개를 넣으면 5분. 다 되면 펫 3종 중 하나
 const hatchLeft = () => (S.hatch ? Math.max(0, S.hatch - Date.now()) : 0);
-function startHatch() {
+function startHatch(id = Object.keys(EGGS).find(k => eggsOf(k))) {
   if (S.hatch) return '이미 부화 중이에요';
-  if (!S.eggs) return '알이 없어요. 알 조각 50개를 모아 알 제작 타워에서 만드세요';
-  S.eggs--; S.hatch = Date.now() + HATCH_MS;
+  if (!id || !eggsOf(id)) return '알이 없어요. 알 조각을 모아 알 제작 타워에서 만드세요';
+  S.eggs = { ...S.eggs, [id]: eggsOf(id) - 1 }; S.hatch = Date.now() + HATCH_MS; S.hatchEgg = id;
   burst(INCUB.x, INCUB.y - 70, '#ffb04a', 26); sfx('grab'); writeSave();
   return '';
 }
-const rollPet = () => weighted(Object.entries(PETS).map(([id, d]) => [id, d.pct]));
+const rollPet = (egg = 'xmas') => weighted((EGGS[egg] || EGGS.xmas).pets.map(id => [id, PETS[id].pct]));
 function collectHatch() {
   if (!S.hatch || hatchLeft() > 0) return null;
-  const id = rollPet();
-  S.hatch = 0; S.pets = { ...(S.pets || {}), [id]: ((S.pets || {})[id] || 0) + 1 };
+  const id = rollPet(S.hatchEgg);
+  S.hatch = 0; S.hatchEgg = null; S.pets = { ...(S.pets || {}), [id]: ((S.pets || {})[id] || 0) + 1 };
   if (!S.pet) S.pet = id;
   burst(INCUB.x, INCUB.y - 70, '#ffd23f', 40); R.shake = 0.3; sfx('win'); writeSave();
   return id;
 }
 function equipPet(id) { S.pet = S.pet === id || !(S.pets || {})[id] ? null : id; writeSave(); }
+// 크리스마스 우리 스킨: 캔디 케인으로 사면 바로 장착. 같은 것을 다시 누르면 기본 울타리
+function buyPenSkin(id) {
+  const k = PEN_SKINS[id];
+  if (!k) return '없는 스킨이에요';
+  if ((S.skins || {})[id]) return '이미 가지고 있어요';
+  if ((S.canes || 0) < k.cost) return `캔디 케인이 ${k.cost}개 필요해요 (지금 ${S.canes || 0}개)`;
+  S.canes -= k.cost; S.skins = { ...(S.skins || {}), [id]: true }; S.penSkin = id; sfx('buy'); writeSave();
+  return '';
+}
+function equipPenSkin(id) { if (id && !(S.skins || {})[id]) return; S.penSkin = !id || S.penSkin === id ? null : id; writeSave(); }
 // 이클립스 룰렛 1회: 결과 칸 번호를 돌려줌
 function spinWheel() {
   if (!S.spins) return null;

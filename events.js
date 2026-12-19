@@ -719,9 +719,14 @@ Object.assign(ICON_ART, {
   eclipse: p => WINTER_ART.ic_eclipse(p), wing: p => WINTER_ART.ic_wing(p), snowy: p => WINTER_ART.ic_snow(p), candy: p => WINTER_ART.ic_candy(p), eggs: p => WINTER_ART.ic_egg(p),
   candyblock: candyBlockArt, eclipseblock: eclipseBlockArt, cane: p => WINTER_ART.candycane(p), shard: p => WINTER_ART.shard(p), egg: p => WINTER_ART.egg(p), axe7: p => WINTER_ART.axe7(p),
   pet_rudolph: p => WINTER_ART.pet_rudolph(p), pet_snowpet: p => WINTER_ART.pet_snowman(p), pet_sledelf: p => WINTER_ART.pet_sled(p), spinner: p => WINTER_ART.ic_spin(p),
+  // 인벤토리 특성 배지 (없어서 인벤토리가 안 열리던 버그)
+  t_eclipse: p => WINTER_ART.ic_eclipse(p), t_wing: p => WINTER_ART.ic_wing(p), t_snowy: p => WINTER_ART.ic_snow(p),
+  limegg: p => { glow(p.c, 0, 0, 40, '#ffb02a', 0.5); eggArt(p, 1.25, EGGS.limited.look); p.text('10', 20, 24, 12, '#ffd23f'); },
 });
+for (const [id, d] of Object.entries(EGGS)) ICON_ART['egg_' + id] = p => eggArt(p, 1.25, d.look);
+for (const id of Object.keys(PETS)) if (!ICON_ART['pet_' + id]) ICON_ART['pet_' + id] = p => PET_ART[id](p);
 const iconCache = {}, iconURLs = {};
-const icon = id => iconCache[id] || (iconCache[id] = finish(layer(192, 192, c => { c.translate(96, 96); c.scale(2.5, 2.5); ICON_ART[id](mkPen(c)); }), 5));
+const icon = id => iconCache[id] || (iconCache[id] = finish(layer(192, 192, c => { c.translate(96, 96); c.scale(2.5, 2.5); const p = mkPen(c); if (typeof ICON_ART[id] === 'function') ICON_ART[id](p); else { p.circ(0, 0, 22, '#3d3270', 2.4); p.text('?', 0, 8, 26, '#ffffff'); } }), 5));
 const iconURL = id => iconURLs[id] || (iconURLs[id] = icon(id).toDataURL());
 
 // 특성이 붙은 캐릭터 둘레 효과

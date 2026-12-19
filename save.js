@@ -4,7 +4,7 @@ const SAVE_KEY = 'bug-thief-admin';
 const SAVE_VERSION = 2;
 
 function freshSave() {
-  return { v: SAVE_VERSION, coins: 0, ap: BALANCE.startAp, steals: 0, speedLv: 0, pen: [], inv: [], dex: {}, codes: [], fuse: null, sound: true, snapEnd: 0, snap2End: 0, blocks: {}, at: 0, trade: null, field: [], weapons: false, weapon: null, axeLv: 0, snap3End: 0, clover: false, trait: null, wizEnd: 0, tbSnapEnd: 0, tbSnapEvents: [], tbfuse: null, canes: 0, shards: 0, eggs: 0, hatch: 0, pets: {}, pet: null, spins: 0, spinHour: -1, spinGift: '' };
+  return { v: SAVE_VERSION, coins: 0, ap: BALANCE.startAp, steals: 0, speedLv: 0, pen: [], inv: [], dex: {}, codes: [], fuse: null, sound: true, snapEnd: 0, snap2End: 0, blocks: {}, at: 0, trade: null, field: [], weapons: false, weapon: null, axeLv: 0, snap3End: 0, clover: false, trait: null, wizEnd: 0, tbSnapEnd: 0, tbSnapEvents: [], tbfuse: null, canes: 0, shards: 0, eggs: {}, hatch: 0, hatchEgg: null, skins: {}, penSkin: null, pets: {}, pet: null, spins: 0, spinHour: -1, spinGift: '' };
 }
 // 코인은 1e30까지 (예전엔 1e15=1Qa에서 잘려서 1Qa 넘게 벌면 되돌아감)
 const num = (v, max = 1e15) => (Number.isFinite(v) && v > 0 ? Math.min(v, max) : 0);
@@ -69,7 +69,12 @@ function parseSave(raw) {
   s.tbSnapEnd = Math.min(num(d.tbSnapEnd), Date.now() + BALANCE.snapMinutes * 60000);
   s.tbSnapEvents = Array.isArray(d.tbSnapEvents) ? [...new Set(d.tbSnapEvents.filter(k => Object.hasOwn(TB_TRAIT_EVENTS, k)))].slice(0, 3) : [];
   // 업데이트 5: 캔디 케인, 알 조각, 알, 부화 중(끝나는 시각), 펫, 룰렛
-  s.canes = Math.floor(num(d.canes, 1e6)); s.shards = Math.floor(num(d.shards, 1e6)); s.eggs = Math.floor(num(d.eggs, 9999));
+  s.canes = Math.floor(num(d.canes, 1e6)); s.shards = Math.floor(num(d.shards, 1e6)); // 알: 예전엔 숫자(크리스마스 알) -> 종류별 { xmas, ice, star, limited }
+  if (typeof d.eggs === 'number') { const n = Math.floor(num(d.eggs, 9999)); if (n) s.eggs.xmas = n; }
+  else if (d.eggs && typeof d.eggs === 'object') for (const id of Object.keys(EGGS)) { const n = Math.floor(num(d.eggs[id], 9999)); if (n) s.eggs[id] = n; }
+  s.hatchEgg = Object.hasOwn(EGGS, d.hatchEgg) ? d.hatchEgg : 'xmas';
+  for (const id of Object.keys(PEN_SKINS)) if (d.skins && d.skins[id] === true) s.skins[id] = true;
+  s.penSkin = typeof d.penSkin === 'string' && s.skins[d.penSkin] ? d.penSkin : null;
   s.hatch = Math.min(num(d.hatch), Date.now() + HATCH_MS);
   for (const id of Object.keys(PETS)) { const n = Math.floor(num(d.pets && d.pets[id], 9999)); if (n) s.pets[id] = n; }
   s.pet = typeof d.pet === 'string' && s.pets[d.pet] ? d.pet : null;

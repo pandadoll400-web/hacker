@@ -14,14 +14,16 @@ function candyCaneArt(p, h = 40, w = 3.6) {
   p.c.beginPath(); path(p.c); p.c.lineWidth = w * 2; p.c.strokeStyle = '#ffffff'; p.c.stroke();
   p.c.setLineDash([4, 5]); p.c.beginPath(); path(p.c); p.c.lineWidth = w * 2; p.c.strokeStyle = '#e8283a'; p.c.stroke(); p.c.restore();
 }
-function eggArt(p, s = 1) {   // 크리스마스 알: 빨강 + 초록 줄무늬, 눈꽃
+// 알: look = [바탕, 띠1, 띠2, 장식] (EGGS[id].look). 기본은 크리스마스 알 (빨강 + 초록 줄무늬, 눈꽃)
+function eggArt(p, s = 1, look = ['#f4f0e8', '#d42a3c', '#2f9a58', '#7ad8ff']) {
+  const [base, b1, b2, deco] = look;
   p.move(0, 0, () => {
-    glow(p.c, 0, 0, 34, '#ffd23f', 0.3);
+    glow(p.c, 0, 0, 34, b1, 0.3);
     const egg = q => { q.moveTo(0, -26); q.bezierCurveTo(18, -26, 22, 6, 20, 12); q.bezierCurveTo(16, 26, -16, 26, -20, 12); q.bezierCurveTo(-22, 6, -18, -26, 0, -26); q.closePath(); };
-    p.path(egg, '#f4f0e8', 2.6, [-22, -26, 44, 50]);
-    p.clip(egg, () => { p.flat(q => q.rect(-24, -6, 48, 7), '#d42a3c'); p.flat(q => q.rect(-24, 6, 48, 5), '#2f9a58'); for (let x = -20; x < 22; x += 8) p.flat(q => { q.moveTo(x, -6); q.lineTo(x + 4, -10); q.lineTo(x + 8, -6); }, '#d42a3c'); });
+    p.path(egg, base, 2.6, [-22, -26, 44, 50]);
+    p.clip(egg, () => { p.flat(q => q.rect(-24, -6, 48, 7), b1); p.flat(q => q.rect(-24, 6, 48, 5), b2); for (let x = -20; x < 22; x += 8) p.flat(q => { q.moveTo(x, -6); q.lineTo(x + 4, -10); q.lineTo(x + 8, -6); }, b1); });
     p.path(egg, null, 2.6, [-22, -26, 44, 50]);
-    for (let k = 0; k < 3; k++) p.line([-7 + Math.cos(k * Math.PI / 3) * 5, -15 + Math.sin(k * Math.PI / 3) * 5, -7 - Math.cos(k * Math.PI / 3) * 5, -15 - Math.sin(k * Math.PI / 3) * 5], '#7ad8ff', 1.6);
+    for (let k = 0; k < 3; k++) p.line([-7 + Math.cos(k * Math.PI / 3) * 5, -15 + Math.sin(k * Math.PI / 3) * 5, -7 - Math.cos(k * Math.PI / 3) * 5, -15 - Math.sin(k * Math.PI / 3) * 5], deco, 1.6);
     p.gloss(8, -14, 4, 7, 0.3, 0.55); star(p.c, 20, -22, 3.6, '#fff6c0');
   }, 0, s);
 }
@@ -272,6 +274,141 @@ function eclipseBlockArt(p) {
 }
 // 펫 (발이 아래, 가운데 0,0): 플레이어를 따라다님
 const PET_ART = { rudolph: p => WINTER_ART.pet_rudolph(p), snowpet: p => WINTER_ART.pet_snowman(p), sledelf: p => WINTER_ART.pet_sled(p) };
+// 새 펫 9종 (얼음 알 / 별빛 알 / 이클립스 한정 알)
+Object.assign(PET_ART, {
+  penguin(p) {
+    shadow(p.c, 0, 24, 18, 0.4);
+    p.oval(0, 4, 16, 20, '#1a2440', 2.4); p.oval(0, 8, 10, 14, '#ffffff', 0);
+    p.eyes(0, -6, 4, 1.7); p.poly([-4, -1, 4, -1, 0, 4], '#ffb02a', 1.2);
+    for (const s of [-1, 1]) p.oval(s * 16, 6, 4, 10, '#1a2440', 2, s * 0.4);
+    for (const s of [-1, 1]) p.oval(s * 6, 24, 6, 3, '#ffb02a', 1.4);
+    p.rect(-12, 0, 24, 5, '#5ab8e8', 2, 1.6); star(p.c, 18, -20, 3.4, '#dff4ff');
+  },
+  polarcub(p) {
+    shadow(p.c, 0, 24, 22, 0.4);
+    p.oval(0, 8, 20, 15, '#ffffff', 2.4); for (const x of [-12, 12]) p.oval(x, 20, 6, 5, '#f4f8ff', 2);
+    p.circ(0, -10, 13, '#ffffff', 2.4); for (const s of [-1, 1]) p.circ(s * 10, -20, 5, '#ffffff', 2);
+    p.eyes(0, -11, 4.4, 1.8); p.oval(0, -4, 4, 3, INK, 0);
+    p.rect(-10, 2, 20, 5, '#3a8ad8', 2, 1.6); p.circ(14, -26, 3, '#7ad8ff', 1.2);
+  },
+  aurorafox(p) {
+    glow(p.c, 0, 0, 34, '#7dff9a', 0.4);
+    p.path(q => { q.moveTo(14, 8); q.quadraticCurveTo(38, 0, 30, -20); q.quadraticCurveTo(26, -4, 12, 0); q.closePath(); }, '#7dffd2', 2, [12, -20, 26, 28]);
+    p.oval(0, 8, 16, 12, '#e8f8ff', 2.4); p.circ(-6, -8, 12, '#e8f8ff', 2.4);
+    for (const s of [-1, 1]) p.poly([-6 + s * 4, -16, -6 + s * 10, -28, -6 + s * 12, -12], '#e8f8ff', 2);
+    p.eyes(-6, -9, 4, 1.6); p.circ(-14, -4, 2, INK, 0);
+    for (const [x, y, c] of [[-20, -26, '#7dff9a'], [22, -28, '#b07aff'], [26, 14, '#7ad8ff']]) star(p.c, x, y, 3.4, c);
+  },
+  meteor(p) {
+    glow(p.c, 0, 0, 36, '#ffd23f', 0.5);
+    for (const [y, w] of [[-6, 3], [2, 4], [10, 3]]) p.line([4, y, 34, y + 14], ['#ff8a3a', '#ffd23f', '#ff5a6a'][Math.abs(y) % 3], w);
+    p.circ(-4, 0, 16, '#ffd23f', 2.6); p.eyes(-4, -2, 4.4, 1.8); p.smile(-4, 5, 3);
+    star(p.c, -24, -20, 4, '#ffffff');
+  },
+  moonbun(p) {
+    shadow(p.c, 0, 24, 18, 0.4);
+    glow(p.c, 0, -10, 30, '#fff6c0', 0.35);
+    for (const s of [-1, 1]) p.oval(s * 6, -26, 5, 13, '#ffffff', 2.2, s * 0.2);
+    p.oval(0, 10, 16, 13, '#ffffff', 2.4); p.circ(0, -8, 12, '#ffffff', 2.4);
+    p.eyes(0, -9, 4, 1.6); p.circ(-8, -4, 2.4, '#ffb0bc', 0); p.circ(8, -4, 2.4, '#ffb0bc', 0);
+    p.path(q => { q.arc(20, -22, 9, 0.6, 5.4); q.arc(24, -22, 7, 5.0, 1.0, true); q.closePath(); }, '#ffd23f', 1.6, [11, -31, 18, 18]);
+  },
+  galaxywhale(p) {
+    glow(p.c, 0, 0, 40, '#7a5aff', 0.45);
+    p.path(q => { q.moveTo(-30, 0); q.quadraticCurveTo(-26, -20, 4, -18); q.quadraticCurveTo(26, -16, 24, 4); q.quadraticCurveTo(14, 18, -10, 16); q.quadraticCurveTo(-26, 14, -30, 0); q.closePath(); }, '#3a2a8a', 2.6, [-30, -20, 56, 38]);
+    p.path(q => { q.moveTo(22, 0); q.lineTo(36, -12); q.lineTo(34, 4); q.lineTo(38, 14); q.closePath(); }, '#3a2a8a', 2.2, [22, -12, 16, 26]);
+    for (const [x, y] of [[-14, -8], [0, -12], [8, 2], [-6, 6], [14, -6]]) star(p.c, x, y, 2.4, '#ffffff');
+    p.eyes(-18, -2, 3.4, 1.4); p.line([-4, -20, -6, -30], '#7ad8ff', 2); p.circ(-6, -32, 3, '#7ad8ff', 1.2);
+  },
+  eclbat(p) {
+    glow(p.c, 0, 0, 34, '#ffb02a', 0.4);
+    for (const s of [-1, 1]) p.path(q => { q.moveTo(s * 8, -4); q.quadraticCurveTo(s * 30, -22, s * 34, 0); q.quadraticCurveTo(s * 26, -4, s * 22, 6); q.quadraticCurveTo(s * 16, 0, s * 8, 6); q.closePath(); }, '#2a1a5a', 2.2, [-34, -22, 68, 28]);
+    p.circ(0, 0, 12, '#2a1a5a', 2.4); for (const s of [-1, 1]) p.poly([s * 4, -10, s * 9, -20, s * 10, -8], '#2a1a5a', 2);
+    p.eyes(0, -1, 4, 1.6); p.move(0, -26, () => eclipseArt(p, 6, false));
+  },
+  planetturtle(p) {
+    shadow(p.c, 0, 22, 24, 0.4);
+    for (const x of [-16, 16]) p.oval(x, 16, 6, 5, '#5fd25a', 2);
+    p.circ(-26, 6, 8, '#5fd25a', 2.2); p.eyes(-27, 5, 3, 1.3);
+    p.circ(0, 0, 18, '#7a5aff', 2.6); for (const [x, y, r] of [[-6, -6, 4], [6, 4, 5], [8, -8, 3]]) p.circ(x, y, r, '#5a3ad8', 0);
+    p.c.save(); p.c.rotate(-0.25); p.c.beginPath(); p.c.ellipse(0, 0, 30, 7, 0, 0, TAU); p.c.lineWidth = 3; p.c.strokeStyle = '#ffd23f'; p.c.stroke(); p.c.restore();
+  },
+  ecldragon(p) {
+    glow(p.c, 0, -4, 40, '#ffb02a', 0.5);
+    for (const s of [-1, 1]) p.path(q => { q.moveTo(s * 6, -6); q.lineTo(s * 30, -26); q.lineTo(s * 26, -8); q.lineTo(s * 34, -4); q.lineTo(s * 12, 6); q.closePath(); }, '#ffb02a', 2.2, [-34, -26, 68, 32]);
+    p.oval(0, 8, 14, 14, '#1a0a3a', 2.4); p.circ(0, -12, 11, '#1a0a3a', 2.4);
+    for (const s of [-1, 1]) p.poly([s * 4, -20, s * 8, -32, s * 10, -18], '#ffd23f', 1.8);
+    p.eyes(0, -12, 4, 1.7); p.circ(0, 8, 6, '#ffb02a', 1.6); star(p.c, 24, 18, 3.6, '#ffffff');
+  },
+});
+// 숲 2개: 수정 바위 나무 / 크리스마스 트리 (lv 8, 9)
+function crystalTreeArt(p, sway) {
+  shadow(p.c, 0, 2, 54, 0.6);
+  p.path(q => { q.moveTo(-26, 0); q.lineTo(-20, -40); q.lineTo(-8, -64); q.lineTo(10, -60); q.lineTo(22, -34); q.lineTo(28, 0); q.closePath(); }, '#7a7a8a', 2.8, [-26, -64, 54, 64]);
+  for (const [a, b, c2, d] of [[-14, -10, -6, -34], [6, -20, 14, -40]]) p.line([a, b, c2, d], '#5a5a6a', 2);
+  p.move(0, -64, () => {
+    glow(p.c, 0, -40, 70, '#d8b0ff', 0.35);
+    const xs = [[-30, -10, 14, 46, '#b07aff'], [0, -30, 16, 62, '#7ad8ff'], [28, -8, 13, 44, '#e080ff'], [-12, -2, 10, 30, '#cfefff'], [14, 0, 9, 28, '#b07aff']];
+    for (const [x, y, w, h, col] of xs) { p.poly([x, y - h, x + w, y - h * 0.35, x + w * 0.6, y, x - w * 0.6, y, x - w, y - h * 0.35], col, 2.4); p.line([x, y - h, x, y], '#ffffff88', 1.6); }
+    star(p.c, 0, -98, 5, '#ffffff'); star(p.c, -34, -60, 3.4, '#ffffff');
+  }, sway);
+}
+function xmasTreeArt(p, sway, t = 0) {
+  shadow(p.c, 0, 2, 50, 0.6);
+  p.rect(-10, -24, 20, 26, '#7a4a24', 3, 2.4);
+  p.move(0, -20, () => {
+    for (const [y, w] of [[0, 62], [-38, 50], [-72, 38], [-102, 26]]) p.poly([-w, y, 0, y - 52, w, y], '#2f9a58', 2.6);
+    for (const [y, w] of [[0, 62], [-38, 50], [-72, 38]]) p.line([-w * 0.8, y - 4, w * 0.8, y - 12], '#ffffff', 3);
+    const cols = ['#ff4a5a', '#ffd23f', '#7ad8ff', '#ff8ad8'];
+    [[-30, -12], [24, -20], [-14, -48], [18, -56], [-6, -84], [10, -24], [-36, -2], [36, -4]].forEach(([x, y], i) => { p.circ(x, y, 5, cols[i % 4], 1.6); p.gloss(x - 1.5, y - 1.5, 1.6, 1.6, 0, 0.6); });
+    glow(p.c, 0, -152, 26, '#ffd23f', 0.6); star(p.c, 0, -152, 12, '#ffd23f');
+  }, sway);
+  for (const [x, c] of [[-38, '#d42a3c'], [34, '#3a8ad8']]) { p.rect(x - 10, -14, 20, 16, c, 3, 2); p.rect(x - 2, -14, 4, 16, '#ffd23f', 0, 0); }
+}
+// 숲 바닥 2개
+function rockGroundArt(c, p, rnd, w, h) {
+  c.fillStyle = vgrad(c, h, '#7a7a8a', '#4a4a5a'); c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 26; i++) blot(c, rnd() * w, rnd() * h, 50 + rnd() * 80, i % 2 ? '#9a9aaa' : '#2a2a3a', 0.25);
+  c.strokeStyle = '#2a2a3a88'; c.lineWidth = 2.4; for (let i = 0; i < 12; i++) { let x = rnd() * w, y = rnd() * h; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (rnd() - 0.5) * 70; y += rnd() * 40; c.lineTo(x, y); } c.stroke(); }
+  const path = []; for (let y = -30; y <= h + 60; y += 70) path.push(w / 2 + Math.sin(y / 120) * 40, y);
+  c.lineCap = 'round'; strokeCurve(c, path, '#3a3a4a', 76); strokeCurve(c, path, '#a8a8b8', 62);
+  for (let i = 0; i < 22; i++) p.oval(rnd() * w, rnd() * h, 6 + rnd() * 10, 4 + rnd() * 6, ['#8a8a9a', '#6a6a7a', '#b0a8c8'][i % 3], 1.6, rnd() * 3);
+  for (let i = 0; i < 8; i++) { const x = rnd() * w, y = rnd() * h; p.poly([x, y - 16, x + 7, y - 4, x, y + 2, x - 7, y - 4], ['#b07aff', '#7ad8ff'][i % 2], 1.6); }
+}
+function xmasGroundArt(c, p, rnd, w, h) {
+  c.fillStyle = vgrad(c, h, '#f4faff', '#cfe4f5'); c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 26; i++) blot(c, rnd() * w, rnd() * h, 50 + rnd() * 80, i % 2 ? '#ffffff' : '#a8cce8', 0.3);
+  const path = []; for (let y = -30; y <= h + 60; y += 70) path.push(w / 2 + Math.sin(y / 120) * 40, y);
+  c.lineCap = 'round'; strokeCurve(c, path, '#c8a070', 76); strokeCurve(c, path, '#ffe8c0', 62);
+  for (let i = 0; i < 8; i++) { const x = 40 + rnd() * (w - 80), y = 40 + rnd() * (h - 80), s = 16 + rnd() * 10, cc = ['#d42a3c', '#2f9a58', '#3a8ad8', '#ffd23f'][i % 4]; p.rect(x - s, y - s, s * 2, s * 1.6, cc, 4, 2.2); p.rect(x - 3, y - s, 6, s * 1.6, '#ffffff', 0, 0); }
+  for (let i = 0; i < 6; i++) p.move(rnd() * w, rnd() * h, () => candyCaneArt(p, 50, 5), (rnd() - 0.5) * 0.6);
+  for (let i = 0; i < 70; i++) { c.globalAlpha = 0.7; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(rnd() * w, rnd() * h, 1.4 + rnd() * 2.4, 0, TAU); c.fill(); c.globalAlpha = 1; }
+}
+// 크리스마스 우리 스킨 울타리 (scenery.js drawFence가 부름). back: 뒤쪽 울타리
+function skinFence(c, p, y, back, skin) {
+  const x0 = PEN.x - 6, w = PEN.w + 12, rails = back ? [-2, 10] : [0, 13];
+  if (skin === 'candy') {
+    for (const k of rails) { p.rect(x0, y + k, w, 7, '#ffffff', 3, 2); p.clip(q => q.rect(x0, y + k, w, 7), () => { for (let x = x0; x < x0 + w; x += 12) p.flat(q => { q.moveTo(x, y + k + 7); q.lineTo(x + 6, y + k); q.lineTo(x + 10, y + k); q.lineTo(x + 4, y + k + 7); }, '#e8283a'); }); }
+    for (let x = PEN.x - 4; x <= PEN.x + PEN.w + 4; x += 41.2) p.move(x, y + 26, () => candyCaneArt(p, 44, 5));
+  } else if (skin === 'snow') {
+    for (const k of rails) { p.rect(x0, y + k, w, 7, '#e8f4ff', 3, 2); p.rect(x0, y + k - 4, w, 5, '#ffffff', 3, 0); }
+    for (let x = PEN.x - 4; x <= PEN.x + PEN.w + 4; x += 41.2) { p.rect(x - 5, y - 10, 10, 36, '#dff0ff', 4, 2.2); p.oval(x, y - 12, 8, 5, '#ffffff', 2); for (const d of [-3, 3]) p.poly([x + d - 2, y + 26, x + d + 2, y + 26, x + d, y + 34], '#bfe6f5', 1); }
+  } else if (skin === 'lights') {
+    for (const k of rails) p.rect(x0, y + k, w, 7, '#2f9a58', 3, 2);
+    for (let x = PEN.x - 4; x <= PEN.x + PEN.w + 4; x += 41.2) { p.rect(x - 5, y - 10, 10, 36, '#1a6a3a', 4, 2.2); star(p.c, x, y - 14, 6, '#ffd23f'); }
+    c.strokeStyle = '#1a2a1a'; c.lineWidth = 1.6; c.beginPath(); for (let x = x0; x <= x0 + w; x += 6) c.lineTo(x, y - 2 + Math.sin(x / 20.6 * Math.PI) * 5); c.stroke();
+  }
+}
+// 전구 울타리: 반짝이는 전구 (매 프레임, 구운 울타리 위에)
+const FENCE_BULBS = ['#ff4a5a', '#ffd23f', '#7ad8ff', '#7dff9a', '#ff8ad8'];
+function drawFenceBulbs(c, y, t) {
+  for (let i = 0, x = PEN.x - 6; x <= PEN.x + PEN.w + 6; x += 20.6, i++) {
+    const on = calmMotion || (Math.floor(t * 3) + i) % 3 !== 0, by = y - 2 + Math.sin(x / 20.6 * Math.PI) * 5 + 5, col = FENCE_BULBS[i % 5];
+    if (on) glow(c, x, by, 10, col, 0.7);
+    c.fillStyle = INK; c.beginPath(); c.arc(x, by, 4.2, 0, TAU); c.fill(); c.fillStyle = on ? col : '#4a4a5a'; c.beginPath(); c.arc(x, by, 3, 0, TAU); c.fill();
+  }
+}
+
 // 등록: 캐릭터 그림, 움직임, 아이콘, 건물
 for (const id of ['sl_reindeer', 'sl_sunmoon', 'sl_candy', 'sl_tree', 'sl_starhat', 'sl_mitten', 'sl_cocoa', 'sl_cookie']) ITEM_ART[id] = WINTER_ART[id];
 Object.assign(ITEM_MOTION, { sl_reindeer: 'wobble', sl_sunmoon: 'hover', sl_candy: 'hop', sl_tree: 'breathe', sl_starhat: 'hop', sl_mitten: 'wobble', sl_cocoa: 'breathe', sl_cookie: 'hover' });

@@ -90,7 +90,7 @@ function render(dt = 0.016) {
   ZONES.forEach((z, i) => { if (z.terrain === 'trees') FEATURES[i].forEach((f, n) => { if (vis(f.y, 170)) list.push([f.y + f.r * 0.5, () => drawTree(f, n, t)]); }); });
   if (vis(SHOP.y, 180)) list.push([SHOP.y, () => drawShop(t)], [FUSE.y, () => { if (fuseVisible()) drawFuse(t); else drawHolyShadow(); }], [TRIO_AT.y, () => drawTraitShadow(t)]);
   if (vis(PEN.y, 260)) {
-    list.push([PEN.y - 4, () => baked('fenceB', PEN.x - 14, PEN.y - 30, PEN.w + 28, 60, q => drawFence(q.c, q, PEN.y - 10, true))], [PEN.y + PEN.h + 6, () => baked('fenceF', PEN.x - 14, PEN.y + PEN.h - 36, PEN.w + 28, 64, q => drawFence(q.c, q, PEN.y + PEN.h - 14, false))]);
+    list.push([PEN.y - 4, () => { baked('fenceB' + (S.penSkin || ''), PEN.x - 14, PEN.y - 30, PEN.w + 28, 60, q => drawFence(q.c, q, PEN.y - 10, true, S.penSkin)); if (S.penSkin === 'lights') drawFenceBulbs(ctx, PEN.y - 10, t); }], [PEN.y + PEN.h + 6, () => { baked('fenceF' + (S.penSkin || ''), PEN.x - 14, PEN.y + PEN.h - 36, PEN.w + 28, 64, q => drawFence(q.c, q, PEN.y + PEN.h - 14, false, S.penSkin)); if (S.penSkin === 'lights') drawFenceBulbs(ctx, PEN.y + PEN.h - 14, t); }]);
     S.pen.forEach((it, n) => { const c = penPos(n); list.push([c.y + 22, () => drawPenItem(it, c, t, n)]); });
     list.push([PEN.y + PEN.h + 7, drawPenSign]);
   }
@@ -179,7 +179,7 @@ function drawSpinner(t) {
   label(ready ? '이클립스 룰렛 · 1회 남음!' : '이클립스 룰렛', SPIN_AT.x, SPIN_AT.y + 18, 12, ready ? '#3a1c08' : '#ffffff', ready ? '#ffd23f' : '#140d2ce6');
 }
 function drawEggTower(t) {
-  const hot = isHot('eggtower'), ok = (S.shards || 0) >= SHARD_PER_EGG;
+  const hot = isHot('eggtower'), ok = (S.shards || 0) >= SHARD_PER_EGG || (eventOn('limegg') && (S.shards || 0) >= EGGS.limited.cost);
   if (hot || ok) glow(ctx, EGG_TOWER.x, EGG_TOWER.y - 60, 90, '#ffe9a8', 0.35);
   drawBuilding('eggtower', EGG_TOWER.x, EGG_TOWER.y, 0.8);
   label(`알 제작 · 조각 ${S.shards || 0}/${SHARD_PER_EGG}`, EGG_TOWER.x, EGG_TOWER.y + 18, 11, ok ? '#3a1c08' : '#ffffff', ok ? '#ffd23f' : '#140d2ce6');
@@ -188,7 +188,7 @@ function drawIncubator(t) {
   const hot = isHot('incub'), left = hatchLeft(), ready = S.hatch && left <= 0;
   if (hot || S.hatch) glow(ctx, INCUB.x, INCUB.y - 60, 100, ready ? '#ffd23f' : '#ffb04a', 0.35 + (calmMotion ? 0 : Math.sin(t * 3) * 0.1));
   drawBuilding('incubator', INCUB.x, INCUB.y, 0.8);
-  label(ready ? '부화 완료! 눌러서 받기' : S.hatch ? `부화 중 ${clockText(left)}` : `펫 부화기 · 알 ${S.eggs || 0}개`, INCUB.x, INCUB.y + 18, 11, ready ? '#3a1c08' : '#08251f', ready ? '#ffd23f' : '#cfefff');
+  label(ready ? '부화 완료! 눌러서 받기' : S.hatch ? `부화 중 ${clockText(left)}` : `펫 부화기 · 알 ${totalEggs()}개`, INCUB.x, INCUB.y + 18, 11, ready ? '#3a1c08' : '#08251f', ready ? '#ffd23f' : '#cfefff');
 }
 let caneSprite = null;
 function drawCane(c, t) {
