@@ -83,15 +83,18 @@ function render(dt = 0.016) {
   ctx.translate(-camX, -camY);
 
   // 바닥: 아래 지형부터 그려서 위 지형 경계가 덮도록
-  if (vis(WORLD.baseTop + 380, 500)) ctx.drawImage(baseGround(), 0, WORLD.baseTop, WORLD.w, WORLD.baseH + BASE_PAD);
+  if (vis(WORLD.baseTop + 380, 500)) { ctx.drawImage(baseGround(), 0, WORLD.baseTop, WORLD.w, WORLD.baseH + BASE_PAD); drawXmasBase(t); }
   ZONES.forEach((z, i) => {
     if (zoneBottom(i) < camY - 40 || zoneTop(i) > camY + view.h + 40) return;
     ctx.drawImage(ground(i), 0, zoneTop(i), WORLD.w, WORLD.zoneH + EDGE);
+    drawXmasZone(i, t);   // 크리스마스 꾸미기: 쌓인 눈 + 가장자리 소품
     if (z.terrain === 'void') drawTiles(t, vis, zoneTop(i));
     if (z.terrain === 'lava') for (const f of FEATURES[i]) if (vis(f.y, 120)) drawLava(ctx, f, t);
     if (z.terrain === 'core') for (const f of FEATURES[i]) if (vis(f.y)) drawLaser(ctx, pen, f, t);
     if (z.terrain === 'sand') for (const f of FEATURES[i]) { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(Math.floor(t * 6) * 0.6); ctx.lineWidth = 4; ctx.strokeStyle = '#5a351288'; ctx.beginPath(); ctx.arc(0, 0, f.r * 0.55, 0, 4.2); ctx.stroke(); ctx.restore(); }
   });
+  ZONES.forEach((z, i) => { if (zoneBottom(i) > camY - 60 && zoneTop(i) < camY + view.h + 60) drawXmasLights(i, t); });
+  if (XMAS_MAIN && vis(WORLD.baseTop, 80)) drawXmasGarland(WORLD.baseTop, 7, t);
   ZONES.forEach((z, i) => { if (vis(zoneBottom(i))) drawBorder(z, i, t); });
   if (VILLAGE_BOTTOM + 200 > camY && VILLAGE_TOP - 200 < camY + view.h) drawVillage(camX, camY, t);
   if (TB_BOTTOM + 200 > camY && TB_TOP - 200 < camY + view.h) drawTBGround(camY, t);
@@ -142,6 +145,7 @@ function render(dt = 0.016) {
   for (const f of R.floaters) { ctx.globalAlpha = clamp(f.life * 2, 0, 1); label(f.text, f.x, f.y, 15, f.color); }
   ctx.globalAlpha = 1;
   ctx.restore();
+  if (!tb && !vil) drawXmasSnowfall(t);   // 메인 게임에만 내리는 눈
   drawOverlay(t);
   drawEclipseIntro();
   drawMinimap();
