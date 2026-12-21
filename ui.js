@@ -1317,7 +1317,21 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) joy.add
 // ---------- 시작 ----------
 let shownCoins = S.coins, effectKey = '', eventKey = '';
 // 오른쪽 아래: 켜진 이벤트 아이콘과 남은 시간
+// 화면 위 크리스마스 어뷰즈 카운트다운. 0이 되는 순간 화면을 보고 있던 사람에게 스냅(트리버스터는 TB 스냅, 그 밖은 산타 스냅)이 나오고 타이머는 사라짐
+let xmasCdText = null, xmasCdSeen = false, xmasCdSnap = false;
+function refreshXmasCd(now = typeof NET !== 'undefined' && NET.now ? NET.now() : Date.now()) {
+  const box = document.getElementById('xmascd');
+  if (!box) return;
+  const s = Math.ceil((XMAS_ABUSE_AT - now) / 1000);
+  if (s > 0) { xmasCdSeen = true; xmasCdSnap = false; }
+  else if (xmasCdSeen && !xmasCdSnap && typeof R !== 'undefined' && !R.snap && typeof startSnap === 'function') { xmasCdSnap = true; startSnap(typeof inTB === 'function' && inTB() ? 5 : 6); }
+  const text = s > 0 ? `${Math.floor(s / 3600)}h ${Math.floor(s / 60) % 60}m ${s % 60}s` : '';
+  if (text === xmasCdText) return;
+  xmasCdText = text; box.hidden = !text;
+  if (text) { box.replaceChildren(el('b', 'xc-t', 'X-Mas abuse in:'), el('span', 'xc-v', text)); box.title = 'X-Mas abuse in: ' + text; }
+}
 function refreshEvents() {
+  refreshXmasCd();
   const tbIn = typeof inTB === 'function' && inTB(), live = Object.keys(EVENTS).filter(id => eventOn(id) && (tbIn || !TB_ONLY_EVENTS.includes(id))), key = live.join();
   if (key !== eventKey) {
     eventKey = key;

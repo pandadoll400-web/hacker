@@ -805,6 +805,22 @@ function buySpeed(packs) {
   sfx('buy'); writeSave();
   return true;
 }
+// 특정 계정 전용 선물 (USER_GIFTS): 계정 저장을 받은 뒤 net.js useSave에서 부름
+function userGifts() {
+  const me = typeof NET !== 'undefined' && NET.user && nickKey(NET.user.name || '');
+  if (!me) return 0;
+  let n = 0;
+  for (const [key, g] of Object.entries(USER_GIFTS)) {
+    if (g.user !== me || S.codes.includes(key)) continue;
+    if (S.inv.length + g.items.length > BALANCE.invSlots) { toast(`인벤토리 ${g.items.length}칸을 비우면 선물을 받아요`); continue; }
+    for (const src of g.items) { const it = cleanItem(src); S.inv.push(it); S.dex[it.id] = (S.dex[it.id] || 0) + 1; }
+    S.coins = Math.min(1e30, S.coins + (g.coins || 0));
+    S.codes.push(key); n++;
+    toast(`선물 도착! ${g.items.map(o => ITEM_BY_ID[o.id].name).join(', ')}${g.coins ? ` + ${fmt(g.coins)} 코인` : ''} (인벤토리)`); sfx('win');
+  }
+  if (n) writeSave();
+  return n;
+}
 function redeem(text) {
   const key = text.replace(/\s+/g, '').toUpperCase();
   if (Object.hasOwn(USER_CODES, key)) {

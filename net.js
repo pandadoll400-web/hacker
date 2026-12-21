@@ -524,6 +524,7 @@ const NET = {
   useSave(s, base = 0) {
     if (s !== S) { S = s; if (typeof resetRuntime === 'function') { resetRuntime(); panelSig = ''; } }
     this.choice = null; this.synced = true;
+    if (typeof userGifts === 'function') try { userGifts(); } catch { /* 선물 실패해도 저장은 계속 */ }
     writeAcct(this.user.uid, base);
     writeSave(); this.flush();
     if (typeof TR !== 'undefined') TR.start();

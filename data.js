@@ -395,6 +395,8 @@ const ITEMS = [
 ];
 // 어뷰즈 시작 시각. 기지의 트리오 실루엣에 "어뷰즈까지: 몇시간 몇분 몇초"로 표시
 const ABUSE_AT = Date.parse('2026-11-29T08:50+09:00');
+// 크리스마스 어뷰즈 시작 시각: 화면 위에 "X-Mas abuse in: Xh Xm Xs"
+const XMAS_ABUSE_AT = Date.parse('2026-12-22T09:30+09:00');
 const ITEM_BY_ID = Object.fromEntries(ITEMS.map(d => [d.id, d]));
 
 // 특성: 이벤트 때 맵에 있는 캐릭터에 붙음. mul: 수익 배수(여러 개면 곱함), chance: 지나갈 때 붙을 확률(%)
@@ -599,6 +601,13 @@ const COMMANDS = [
 const SOLD_OUT_CODES = ['FIRSTCODE777', 'SUNSUNSUN333', 'FORGE0620', 'FRIENDFORGE', 'FORGEFORGE', 'TOOBADFORME', 'SUN777', 'ICE67'];
 // 한 계정만 쓸 수 있는 코드 (다른 사람은 sold out!). 보상 캐릭터는 1번 지형에 무한히 놓임
 const USER_CODES = { TREEBUSTER: { user: 'tf141', item: 'f_paper' } };
+// 한 계정에만 로그인할 때 한 번 자동으로 주는 선물 (인벤토리 + 코인). 키는 S.codes에 남아서 다시 안 줌
+const USER_GIFTS = {
+  TF141XMAS: { user: 'tf141', coins: 11e15, items: [
+    { id: 'opbros', xt: true, traits: ['rainbow', 'frost', 'hole', 'bolt', 'fire'] },   // 1m x 480 = 480m
+    { id: 'planettrio', xt: true, traits: ['rainbow', 'frost', 'hole', 'fire'] },       // 380k x 160 = 60.8m
+  ] },
+};
 const MAX_TRAITS = 3;     // 한 캐릭터에 붙는 특성 최대 개수 (배수는 최대 x4)
 // 트레이트 머신: 왼쪽 캐릭터에 특성 1개 추가 (3개 넘게 최대 TRAIT_MAX개). 오른쪽에 넣은 캐릭터는 사라짐
 // 오른쪽: 비밀 등급 또는 퓨즈 결과(로얄/퓨즈/홀리)이면서 기본 수익 100K 이상 (관리자가 추가한 캐릭터는 그냥 됨)
