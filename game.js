@@ -939,15 +939,24 @@ const emoteOn = () => !!(R.emote && R.time - R.emote.at < EMOTE_SEC);
 const enchantHour = (now = Date.now()) => Math.floor(now / HOUR_MS);
 const enchantOpenNow = (now = Date.now()) => now % HOUR_MS < ENCHANT_OPEN_MS;
 const enchantNext = (now = Date.now()) => HOUR_MS - (now % HOUR_MS);
+// 관리자가 추가한 수량(LIVE.ench): 받은 순간부터 1초 동안만. 기록 키는 음수(-at)라 정각 기록과 안 겹침
+const enchantDrop = (now = Date.now()) => { const d = typeof LIVE !== 'undefined' && LIVE.ench; return d && now >= d.t0 && now - d.t0 < ENCHANT_OPEN_MS ? d : null; };
+function enchantSlot(now = Date.now()) {
+  const d = enchantDrop(now);
+  if (d) return { h: -d.at, cap: d.n };
+  return enchantOpenNow(now) ? { h: enchantHour(now), cap: ENCHANT_STOCK } : null;
+}
 function enchantStock(k, now = Date.now()) {
-  if (!enchantOpenNow(now)) return 0;
+  const sl = enchantSlot(now);
+  if (!sl) return 0;
   const b = S.enchantBuy || {};
-  return Math.max(0, ENCHANT_STOCK - (b.h === enchantHour(now) ? b[k] || 0 : 0));
+  return Math.max(0, sl.cap - (b.h === sl.h ? b[k] || 0 : 0));
 }
 // 성공하면 { msg }, 아니면 { err }
 function buyEnchant(k, now = Date.now()) {
   const e = ENCHANT[k];
   if (!e) return { err: '없는 상품이에요' };
+  const sl = enchantSlot(now);
   if (enchantStock(k, now) <= 0) return { err: 'SOLD OUT!!' };
   if (S.coins < e.cost) return { err: '코인이 부족해요' };
   let msg;
@@ -965,7 +974,7 @@ function buyEnchant(k, now = Date.now()) {
     const it = pick(can); it.gold = true; msg = `${defOf(it).name}이(가) 황금이 됐어요!`;
   }
   S.coins -= e.cost;
-  if (!S.enchantBuy || S.enchantBuy.h !== enchantHour(now)) S.enchantBuy = { h: enchantHour(now) };
+  if (!S.enchantBuy || S.enchantBuy.h !== sl.h) S.enchantBuy = { h: sl.h };
   S.enchantBuy[k] = (S.enchantBuy[k] || 0) + 1;
   burst(FUSE.x, FUSE.y - 90, '#b98aff', 30); sfx('win'); writeSave();
   return { msg };

@@ -445,6 +445,8 @@ const SNAP_EVENTS = ['fuseluck', 'fire', 'ufo', 'luck2'];
 // 스냅2(포위 스냅) / 스냅3(트리버스터 스냅)에 특성 이벤트를 나눠 둠
 const SNAP2_EVENTS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm'];
 const SNAP3_EVENTS = ['luck2', 'rainbow', 'blizzard', 'blackhole', 'triobeam'];
+// 산타 스냅(kind 6): 산타 썰매가 하늘에서 내려와 선물을 뿌림 -> 크리스마스 특성 이벤트 5분
+const SANTA_SNAP_EVENTS = ['santa', 'snowball', 'blizzard', 'luck2'];
 const LUCK2_RARITIES = ['rare', 'epic', 'secret'];
 // 이벤트 예약. 적어 둔 시각(한국 시간 +09:00)에 저절로 켜지고 minutes분 뒤에 꺼짐. 같은 시각에 여러 개도 가능
 // 예: { id: 'fire', start: '2026-12-01T20:00+09:00', minutes: 30 },

@@ -8,6 +8,7 @@ function eventLeft(id) {
   let left = SNAP_EVENTS.includes(id) && S.snapEnd > now ? S.snapEnd - now : 0;
   if (SNAP2_EVENTS.includes(id) && S.snap2End > now) left = Math.max(left, S.snap2End - now);
   if (SNAP3_EVENTS.includes(id) && S.snap3End > now) left = Math.max(left, S.snap3End - now);
+  if (SANTA_SNAP_EVENTS.includes(id) && S.snap6End > now) left = Math.max(left, S.snap6End - now);
   if (WIZ_EVENTS.includes(id) && S.wizEnd > now) left = Math.max(left, S.wizEnd - now);
   if (S.tbSnapEvents && S.tbSnapEvents.includes(id) && S.tbSnapEnd > now) left = Math.max(left, S.tbSnapEnd - now);
   const live = typeof LIVE !== 'undefined' && LIVE.events[id];
@@ -56,18 +57,21 @@ const rollTrait = (it, id) => Math.random() * 100 < TRAITS[id].chance && addTrai
 const reachable = i => R.items.filter(o => o !== R.player.carry && o.fall <= 0 && zoneAt(o.y, o.x) === i);
 // 지나다니며 특성을 붙이는 이벤트: 이벤트 id -> 지나가는 것
 // 지나가는 이벤트가 생기는 지형: 일반 지형 + (트리버스터 안이면) 숲 5칸
-const passZones = () => [...ZONES.keys(), ...(typeof inTB === 'function' && inTB() ? TB_FORESTS : [])];
+// 산타 마을 안이면 마을 9칸도 (칸마다 x가 col * 600만큼 옆으로 밀려 있어서 q.ox로 맞춤)
+const passZones = () => [...ZONES.keys(), ...(typeof inTB === 'function' && inTB() ? TB_FORESTS : []), ...(typeof inVillage === 'function' && inVillage() ? VIL_IDS : [])];
+const passOx = i => (VAREAS[i] ? VAREAS[i].col * WORLD.w : 0);
+const passOut = (q, m) => q.x < (q.ox || 0) - m || q.x > (q.ox || 0) + WORLD.w + m;
 const PASS_IDS = ['fire', 'ufo', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'santa', 'snowball'];
 const pickTargets = (i, trait, n) => reachable(i).filter(o => !traitsOf(o).includes(trait)).sort(() => Math.random() - 0.5).slice(0, n);
 function newPass(id, i) {
-  const dir = Math.random() < 0.5 ? 1 : -1, q = { id, zone: i, dir, x: dir > 0 ? -70 : WORLD.w + 70 };
+  const dir = Math.random() < 0.5 ? 1 : -1, ox = passOx(i), q = { id, zone: i, dir, ox, x: ox + (dir > 0 ? -70 : WORLD.w + 70) };
   if (id === 'fire') q.hit = new Set();
-  else if (id === 'storm') { q.hit = new Set(); q.bolts = []; q.x = dir > 0 ? -110 : WORLD.w + 110; q.y = zoneTop(i) + 44; }
-  else if (id === 'blizzard') { q.hit = new Set(); q.x = dir > 0 ? -90 : WORLD.w + 90; }
-  else if (id === 'santa') { q.hit = new Set(); q.x = dir > 0 ? -100 : WORLD.w + 100; q.y = zoneTop(i) + 62; q.drops = santaDrops(); }
-  else if (id === 'snowball') { q.x = dir > 0 ? 48 : WORLD.w - 48; q.y = zoneTop(i) + 96; q.t = 0; q.next = 0.6; q.balls = []; q.targets = pickTargets(i, 'snow', 6); }
-  else if (id === 'triobeam') { q.hit = new Set(); q.x = dir > 0 ? -80 : WORLD.w + 80; q.y = zoneTop(i) + 58; }
-  else if (id === 'blackhole') { q.x = 130 + Math.random() * (WORLD.w - 260); q.y = zoneTop(i) + 170 + Math.random() * 300; q.t = 0; q.next = 1; q.pull = null; q.targets = pickTargets(i, 'hole', 4); }
+  else if (id === 'storm') { q.hit = new Set(); q.bolts = []; q.x = ox + (dir > 0 ? -110 : WORLD.w + 110); q.y = zoneTop(i) + 44; }
+  else if (id === 'blizzard') { q.hit = new Set(); q.x = ox + (dir > 0 ? -90 : WORLD.w + 90); }
+  else if (id === 'santa') { q.hit = new Set(); q.x = ox + (dir > 0 ? -100 : WORLD.w + 100); q.y = zoneTop(i) + 62; q.drops = santaDrops().map(x => x + ox); }
+  else if (id === 'snowball') { q.x = ox + (dir > 0 ? 48 : WORLD.w - 48); q.y = zoneTop(i) + 96; q.t = 0; q.next = 0.6; q.balls = []; q.targets = pickTargets(i, 'snow', 6); }
+  else if (id === 'triobeam') { q.hit = new Set(); q.x = ox + (dir > 0 ? -80 : WORLD.w + 80); q.y = zoneTop(i) + 58; }
+  else if (id === 'blackhole') { q.x = ox + 130 + Math.random() * (WORLD.w - 260); q.y = zoneTop(i) + 170 + Math.random() * 300; q.t = 0; q.next = 1; q.pull = null; q.targets = pickTargets(i, 'hole', 4); }
   else if (id === 'rainbow') { q.targets = pickTargets(i, 'rainbow', 3); q.trail = []; q.booms = []; q.wait = 0; meteorFrom(q); }
   else { q.y = zoneTop(i) + 200 + Math.random() * 260; q.beam = 0; q.targets = pickTargets(i, 'alien', 5); }
   return q;
@@ -101,7 +105,7 @@ function stepFire(q, dt) {
   q.x += q.dir * 150 * dt;
   const lo = Math.min(x0, q.x) - 10, hi = Math.max(x0, q.x) + 10;
   for (const it of reachable(q.zone)) if (it.x > lo && it.x < hi && !q.hit.has(it.uid)) { q.hit.add(it.uid); rollTrait(it, 'fire'); }
-  if (q.x < -80 || q.x > WORLD.w + 80) q.done = true;
+  if (passOut(q, 80)) q.done = true;
 }
 // 먹구름: 지나가면서 아래 캐릭터마다 번개를 내리꽂음
 function stepStorm(q, dt) {
@@ -117,12 +121,12 @@ function stepStorm(q, dt) {
   }
   for (const b of q.bolts) b.life -= dt;
   q.bolts = q.bolts.filter(b => b.life > 0);
-  if ((q.x < -120 || q.x > WORLD.w + 120) && !q.bolts.length) q.done = true;
+  if ((passOut(q, 120)) && !q.bolts.length) q.done = true;
 }
 // 무지개 유성: 하늘에서 대각선으로 떨어져 캐릭터 하나에 닿음 (한 번에 최대 3개, 하나씩)
 function meteorFrom(q) {
-  const it = q.targets[0], tx = it ? it.x : WORLD.w / 2;
-  q.dir = tx > WORLD.w / 2 ? -1 : 1;
+  const it = q.targets[0], ox = q.ox || 0, tx = it ? it.x : ox + WORLD.w / 2;
+  q.dir = tx > ox + WORLD.w / 2 ? -1 : 1;
   q.x = tx - q.dir * 260; q.y = zoneTop(q.zone) - 120; q.trail = [];
 }
 function stepRainbow(q, dt) {
@@ -150,7 +154,7 @@ function stepUfo(q, dt) {
   const it = q.targets[0];
   if (!it) {
     q.x += q.dir * 260 * dt;
-    if (q.x < -80 || q.x > WORLD.w + 80) q.done = true;
+    if (passOut(q, 80)) q.done = true;
     return;
   }
   const spot = { x: it.x, y: it.y - 100 };
@@ -170,7 +174,7 @@ function stepBlizzard(q, dt) {
     burst(it.x, it.y - 8, '#e6fbff', 10);
     rollTrait(it, 'frost');
   }
-  if (q.x < -140 || q.x > WORLD.w + 140) q.done = true;
+  if (passOut(q, 140)) q.done = true;
 }
 // 블랙홀: 지형에 5초 동안 열려서 주변 캐릭터를 하나씩 빨아들이듯 감쌈
 const HOLE_T = { open: 0.8, close: 4.4, end: 5.2 };
@@ -201,7 +205,7 @@ function stepTrio(q, dt) {
     for (const col of TRIO_COLORS) burst(it.x, it.y - 8, col, 5);
     rollTrait(it, 'trio');
   }
-  if (q.x < -120 || q.x > WORLD.w + 120) q.done = true;
+  if (passOut(q, 120)) q.done = true;
 }
 const TRIO_COLORS = ['#3fd8c8', '#ff6fae', '#ffd23f'];
 const holeSize = q => (q.t < HOLE_T.open ? q.t / HOLE_T.open : q.t > HOLE_T.close ? Math.max(0, 1 - (q.t - HOLE_T.close) / (HOLE_T.end - HOLE_T.close)) : 1);
@@ -223,7 +227,7 @@ function stepSanta(q, dt) {
     if (!q.said) { q.said = true; toast('산타가 산타 럭키블럭을 떨어뜨려요! 2분 안에 닿으면 주워요'); sfx('trait'); }
   }
   q.drops = q.drops.filter(gx => !(q.dir > 0 ? q.x >= gx : q.x <= gx));
-  if (q.x < -140 || q.x > WORLD.w + 140) q.done = true;
+  if (passOut(q, 140)) q.done = true;
 }
 // 눈싸움: 지형 한쪽 눈 요새에서 눈사람이 캐릭터에게 눈덩이를 하나씩 포물선으로 던짐 -> 맞으면 눈싸움 특성 (최대 6개)
 const SNOW_FLY = 0.75;
@@ -288,6 +292,12 @@ function startSnap(kind = 1, ev) {
     return;
   }
   const vil = typeof inVillage === 'function' && inVillage();   // 산타 마을이면 광장 가운데에서
+  if (kind === 6) {
+    const p = vil ? VIL_MID() : R.player, side = p.x > WORLD.w / 2 ? -1 : 1;
+    R.snap = { kind: 6, t: 0, x: p.x, y: p.y, px: p.x, py: p.y, side, hit: false, shown: false, vil, gifts: [] };
+    R.hammer = null; sfx('abuse');
+    return;
+  }
   if (kind === 3) {
     const p = vil ? VIL_MID() : R.player, side = p.x > WORLD.w / 2 ? -1 : 1;
     R.snap = { kind: 3, t: 0, x: p.x + side * 70, y: p.y + 4, side, hit: false, shown: false, vil };
@@ -311,6 +321,7 @@ function updateSnap(dt) {
   if (q.kind === 2) { updateSnap2(q); return; }
   if (q.kind === 3) { updateSnap3(q); return; }
   if (q.kind === 4) { updateWizard(q, dt); return; }
+  if (q.kind === 6) { updateSantaSnap(q, dt); return; }
   const tb = q.kind === 5, a = tb ? tbSnapFrom() : snapFrom(), b = tb ? tbSnapTo() : snapTo(), k = Math.min(1, q.t / SNAP_T.walk);
   q.x = a.x + (b.x - a.x) * k; q.y = a.y + (b.y - a.y) * k;
   if (k < 1) { q.walk += dt * 9; if (Math.random() < dt * 8) dust(q.x + (Math.random() - 0.5) * 30, q.y, 'none'); }
@@ -365,6 +376,59 @@ function updateWizard(q, dt) {
     S.wizEnd = Date.now() + BALANCE.snapMinutes * 60000;
     toast('비밀! 마법사의 빔으로 나무 캐기 40% 단축 + 2배럭 5분!');
     writeSave();
+  }
+}
+// 산타 스냅(kind 6): 0~1.6초 썰매가 하늘 구석에서 플레이어 위로 내려옴(선물을 뿌림) / 1.7초 "HO HO HO" 눈 폭발
+// 1.9~3.2초 SANTA SNAP / 3.4초 크리스마스 특성 이벤트 4개 5분
+const SANTA_T = { fly: 1.6, hit: 1.7, show: 1.9, end: 3.4 };
+function santaSled(q) {
+  const u = Math.min(1, q.t / SANTA_T.fly), e = 1 - (1 - u) * (1 - u);
+  if (q.t < SANTA_T.fly) return { x: q.px - q.side * 520 * (1 - e), y: q.py - 130 - 520 * (1 - e) + Math.sin(e * Math.PI) * 60, dir: q.side };
+  const v = Math.max(0, q.t - SANTA_T.hit);   // 찍고 나면 반대쪽 하늘로 떠남
+  return { x: q.px + q.side * v * 520, y: q.py - 130 - v * v * 260, dir: q.side };
+}
+function updateSantaSnap(q, dt) {
+  const s = santaSled(q);
+  q.x = s.x; q.y = q.py;
+  if (q.t < SANTA_T.fly && Math.random() < dt * 9) q.gifts.push({ x: s.x, y: s.y + 30, vy: -60, tx: q.px + (Math.random() - 0.5) * 260, ty: q.py + (Math.random() - 0.3) * 120, f: 0, col: ['#ff4a5a', '#2f9a58', '#ffd23f', '#7ad8ff'][Math.floor(Math.random() * 4)] });
+  for (const g of q.gifts) g.f = Math.min(1, g.f + dt / 0.7);
+  if (!q.hit && q.t >= SANTA_T.hit) {
+    q.hit = true;
+    burst(q.px, q.py - 10, '#ffffff', 40); burst(q.px, q.py - 10, '#ff4a5a', 24); burst(q.px, q.py - 10, '#7dff9a', 18); burst(q.px, q.py - 10, '#ffd23f', 14);
+    for (const g of q.gifts) burst(g.tx, g.ty, g.col, 6);
+    R.shake = 1; sfx('caught'); sfx('abuse');
+  }
+  if (!q.shown && q.t >= SANTA_T.show) { q.shown = true; showSnapTitle('SANTA SNAP', 'santa'); }
+  if (q.t >= SANTA_T.end) {
+    R.snap = null; R.effects.snap = 0;
+    $('snap').hidden = true; $('snap').classList.remove('show');
+    burst(q.px, q.py - 50, '#ff4a5a', 30);
+    S.snap6End = Date.now() + BALANCE.snapMinutes * 60000;
+    for (const id of SANTA_SNAP_EVENTS) if (R.live[id]) feed(forgeLine(id).replace('Forge', '산타'));
+    writeSave();
+  }
+}
+// 산타 썰매 + 눈가루 꼬리 + 떨어지는 선물 + 찍은 자리 눈 고리
+function drawSantaSnap(c, p, t, q) {
+  const s = santaSled(q);
+  if (q.hit && q.t < SANTA_T.hit + 0.9 && !calmMotion) {
+    const k = (q.t - SANTA_T.hit) / 0.9;
+    c.save(); c.translate(q.px, q.py + 6); c.scale(1, 0.4); c.globalAlpha = 1 - k;
+    for (const [col, m] of [['#ffffff', 1], ['#ff4a5a', 0.8], ['#7dff9a', 0.6]]) { c.lineWidth = 10 * (1 - k) + 2; c.strokeStyle = col; c.beginPath(); c.arc(0, 0, (30 + k * 320) * m, 0, TAU); c.stroke(); }
+    c.restore(); c.globalAlpha = 1;
+  }
+  for (const g of q.gifts) {
+    const x = g.x + (g.tx - g.x) * g.f, y = g.y + (g.ty - g.y) * g.f - Math.sin(g.f * Math.PI) * 50;
+    c.save(); c.translate(x, y); c.rotate((1 - g.f) * 3);
+    c.fillStyle = INK; c.fillRect(-10, -10, 20, 20); c.fillStyle = g.col; c.fillRect(-8, -8, 16, 16);
+    c.fillStyle = '#fff6c0'; c.fillRect(-2, -8, 4, 16); c.fillRect(-8, -2, 16, 4); c.restore();
+  }
+  if (s.y > q.py - 900) {
+    for (let n = 0; n < 18; n++) { const f = (t * 1.2 + n / 18) % 1; c.globalAlpha = (1 - f) * 0.9; star(c, s.x - s.dir * (40 + f * 200) + Math.sin(n * 7) * 12, s.y + 10 - f * 40 + Math.cos(n * 5) * 10, 3 + (n % 3), n % 3 ? '#ffffff' : n % 2 ? '#ff4a5a' : '#ffd23f'); }
+    c.globalAlpha = 1;
+    glow(c, s.x, s.y, 90, '#ff5a6a', 0.4);
+    c.save(); c.translate(s.x, s.y + (calmMotion ? 0 : Math.sin(t * 6) * 4)); if (s.dir < 0) c.scale(-1, 1); c.drawImage(icon('santa'), -80, -80, 160, 160); c.restore();
+    label('산타 Santa', s.x, s.y + 70, 14, '#fff3f3', '#7a0c18e6');
   }
 }
 // 마법사: 떠서 빙글, 지팡이 끝에서 무지개 빔
@@ -484,6 +548,7 @@ function drawSnap(c, p, t) {
   if (q.kind === 2) { drawSnap2(c, p, t, q); return; }
   if (q.kind === 3) { drawSnap3(c, p, t, q); return; }
   if (q.kind === 4) { drawWizardSnap(c, p, t, q); return; }
+  if (q.kind === 6) { drawSantaSnap(c, p, t, q); return; }
   let ang = -0.55, hx = 22, hy = -60;
   if (q.t >= SNAP_T.walk) {
     const u = Math.min(1, (q.t - SNAP_T.walk) / (SNAP_T.hit - SNAP_T.walk));
@@ -517,9 +582,9 @@ function smithBodyArt(p, walk) {
   p.move(0, -90, () => smithArt(p), 0, 0.72);
 }
 // 해골 + TITAN FORGE SNAP (1초)
-function showSnapTitle(text = 'TITAN FORGE SNAP') {
+function showSnapTitle(text = 'TITAN FORGE SNAP', ic = 'skull') {
   const box = $('snap'), img = el('img');
-  img.src = iconURL('skull'); img.alt = '';
+  img.src = iconURL(ic); img.alt = '';
   box.replaceChildren(img, el('b', '', text));
   box.hidden = false; box.classList.remove('show'); void box.offsetWidth; box.classList.add('show');
 }
@@ -873,7 +938,7 @@ function drawStorm(c, p, q, t) {
     glow(c, b.x1, b.y1, 60, '#ffe14a', 0.8 * a);
     zigzag(c, b, 12, '#ffe14a55'); zigzag(c, b, 6, '#ffe14a'); zigzag(c, b, 2.4, '#ffffff');
     c.restore();
-    if (b.life > 0.3) { c.globalAlpha = 0.18; c.fillStyle = '#fffbe0'; c.fillRect(0, top, WORLD.w, WORLD.zoneH); c.globalAlpha = 1; }
+    if (b.life > 0.3) { c.globalAlpha = 0.18; c.fillStyle = '#fffbe0'; c.fillRect(q.ox || 0, top, WORLD.w, WORLD.zoneH); c.globalAlpha = 1; }
   }
   glow(c, q.x, y, 70, '#3a3a6a', 0.5);
   c.save(); c.translate(q.x, y); c.scale(1.5, 1.5); baked('cloud', -50, -36, 100, 62, cloudArt); c.restore();

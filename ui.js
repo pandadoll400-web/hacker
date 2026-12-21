@@ -42,10 +42,10 @@ const msgLog = [];                                   // 보여 준 메시지 기
 const SPEAKERS = { smith: { name: '대장장이', icon: 'smith' }, cyber: { name: '사이버', icon: 'cyber' }, lumber: { name: '나무꾼', icon: 'lumberface' } };
 let liveWho = 'smith';
 try { const w = localStorage.getItem('abuse_livewho'); if (Object.hasOwn(SPEAKERS, w || '')) liveWho = w; } catch { /* 저장소 막힘 */ }
-function serverMessage(text, who) {
+function serverMessage(text, who, sec = 0, warn = false) {
   text = String(text);
   msgLog.push(text);
-  const sp = SPEAKERS[Object.hasOwn(SPEAKERS, who || '') ? who : 'smith'], box = $('smsg'), row = el('div', 'sm-row'), img = el('img');
+  const sp = SPEAKERS[Object.hasOwn(SPEAKERS, who || '') ? who : 'smith'], box = $('smsg'), row = el('div', 'sm-row' + (warn ? ' warn' : '')), img = el('img');
   img.src = iconURL(sp.icon); img.alt = sp.name;
   row.append(img, el('p', '', ': ' + text));
   box.append(row);
@@ -55,7 +55,7 @@ function serverMessage(text, who) {
   setTimeout(() => {
     row.classList.add('out');
     setTimeout(() => { row.remove(); if (!box.children.length) { box.className = ''; $('app').classList.remove('talking'); } }, 300);
-  }, BALANCE.msgSeconds * 1000);
+  }, (sec || BALANCE.msgSeconds) * 1000);
 }
 // 물건이 인벤토리 버튼으로 날아가는 연출
 function flyToInv(it) {
@@ -132,7 +132,7 @@ function signature() {
   if (panel === 'trait') return JSON.stringify([traitOpen(), LIVE.traitAdd, S.inv, traitPick, traitSel, S.trait && S.trait.end, traitLeft() <= 0, eventOn('traitluck'), LIVE.traitAdd]);
   if (panel === 'traitpick') return JSON.stringify([NET.admin, LIVE.traitAdd]);
   if (panel === 'axe') return JSON.stringify([S.axeLv, axeCost() !== null && S.coins >= axeCost(), LUCKY_BLOCKS.eclipse.packs.map(k => S.coins >= k.cost), blocksOf('eclipse'), eventOn('eclipse'), cane2xOn(), S.coins >= CANE2X_COST]);
-  if (panel === 'enchant') return JSON.stringify([enchantOpenNow(), Object.keys(ENCHANT).map(k => [enchantStock(k), S.coins >= ENCHANT[k].cost]), !!S.fuse, S.fuse && fuseLeft() <= 0, S.inv.length]);
+  if (panel === 'enchant') return JSON.stringify([enchantOpenNow(), Object.keys(ENCHANT).map(k => [enchantStock(k), S.coins >= ENCHANT[k].cost]), !!S.fuse, S.fuse && fuseLeft() <= 0, S.inv.length, !!NET.admin]);
   if (panel === 'emote') return JSON.stringify(S.emotes);
   if (panel === 'spin') return JSON.stringify([S.spins, spinning]);
   if (panel === 'eggtower') return JSON.stringify([S.shards, S.eggs, eventOn('limegg')]);
@@ -416,7 +416,8 @@ function tbAdminRows() {
   snaps.append(
     btn('트리버스터 스냅', async () => { const e = await NET.sendSnap(5, { where: 'tb' }); toast(e || 'FORGE TREE SNAP! 트리버스터에 있는 사람에게 보냈어요'); if (e) sfx('bad'); refreshPanel(); }, !!R.snap, 'sell'),
     btn('비밀!', async () => { const e = await NET.sendSnap(4, { where: 'tb' }); toast(e || 'MAGIC SNAP! 트리버스터에 있는 사람에게 보냈어요'); if (e) sfx('bad'); refreshPanel(); }, !!R.snap, 'secret-btn'),
-    btn('스냅3 나무꾼', () => sendSnapUI(3), !!R.snap, 'tb-btn'));
+    btn('스냅3 나무꾼', () => sendSnapUI(3), !!R.snap, 'tb-btn'),
+    btn('산타 스냅', () => sendSnapUI(6), !!R.snap, 'santa-snap'));
   ex.append(el('b', 'lv-sub', '룰렛 · 스냅 · 컷신'),
     btn('모든 유저에게 이클립스 룰렛 1회 주기', async () => { const e = await NET.sendSpin(); toast(e || '룰렛 1회를 모두에게 줬어요!'); sfx(e ? 'bad' : 'win'); }, false, 'go wide'),
     snaps,
@@ -442,9 +443,9 @@ function pollAdminRows() {
   const out = [el('h3', '', '투표 (W / L)')], f = el('form', 'lv-form'), i = el('input');
   i.id = 'lpoll'; i.maxLength = 80; i.autocomplete = 'off'; i.placeholder = '투표 주제 (예: 불 레이저 켤까?)'; i.setAttribute('aria-label', '투표 주제');
   f.append(i, el('button', 'go', LIVE.poll ? '새 투표' : '전송'));
-  f.onsubmit = async e => { e.preventDefault(); const err = await NET.sendPoll(i.value); toast(err || '투표 시작! 모두의 화면에 15초 동안 투표창이 떠요'); sfx(err ? 'bad' : 'win'); if (!err && $('lpoll')) $('lpoll').value = ''; panelSig = ''; refreshPanel(); };
+  f.onsubmit = async e => { e.preventDefault(); const err = await NET.sendPoll(i.value); toast(err || '투표 시작! 모두의 화면에 25초 동안 투표창이 떠요'); sfx(err ? 'bad' : 'win'); if (!err && $('lpoll')) $('lpoll').value = ''; panelSig = ''; refreshPanel(); };
   out.push(f);
-  if (!LIVE.poll) { out.push(el('small', 'muted', '주제를 보내면 모두의 화면에 W / L 투표창이 15초 동안 떠요')); return out; }
+  if (!LIVE.poll) { out.push(el('small', 'muted', '주제를 보내면 모두의 화면에 W / L 투표창이 25초 동안 떠요')); return out; }
   const box = el('div', 'lv-poll');
   box.append(el('b', 'lv-ptopic', LIVE.poll.topic));
   for (const [sd, n] of [['w', 'W'], ['l', 'L']]) {
@@ -524,7 +525,7 @@ function blockSpawnRows() {
     return d;
   });
 }
-async function sendSnapUI(kind) { const e = await NET.sendSnap(kind); toast(e || (kind === 3 ? 'TREE BUSTER SNAP! 모두에게 보냈어요' : kind === 2 ? 'TITAN FORGE SNAP 2! 모두에게 보냈어요' : 'TITAN FORGE SNAP! 모두에게 보냈어요')); if (e) sfx('bad'); refreshPanel(); }
+async function sendSnapUI(kind) { const e = await NET.sendSnap(kind); toast(e || (kind === 6 ? 'SANTA SNAP! 모두에게 보냈어요' : kind === 3 ? 'TREE BUSTER SNAP! 모두에게 보냈어요' : kind === 2 ? 'TITAN FORGE SNAP 2! 모두에게 보냈어요' : 'TITAN FORGE SNAP! 모두에게 보냈어요')); if (e) sfx('bad'); refreshPanel(); }
 async function setLive(id, minutes, label) {
   const err = await NET.setEvent(id, minutes);
   if (err) { toast(err); sfx('bad'); return; }
@@ -761,13 +762,15 @@ const BUILD = {
     };
     const out = [where, whereNote, h1, f, pv, pick, el('p', 'muted', `전송을 누르면 바로 고른 장소에 있는 플레이어 화면 위에 "${SPEAKERS[liveWho].name} : 메시지"로 떠요.`)];
     if (liveSent) out.push(el('p', 'lv-sent', `보냄: ${liveSent}`));
+    out.push(btn('서버 재시작 알림 (전체 · 10초)', async () => { const e = await NET.sendMsg(RESTART_MSG, '', { sec: 10, where: 'all', warn: true }); toast(e || '모든 서버에 재시작 알림을 10초 동안 띄웠어요'); sfx(e ? 'bad' : 'win'); }, false, 'sell wide lv-restart'), el('small', 'muted', `일반 게임과 트리버스터 모두에게 "${RESTART_MSG}"가 10초 동안 떠요`));
     const spawn = el('div', 'lv-spawn');
     spawn.append(btn('도감에서 골라 스폰하기', () => openPanel('spawnpick'), false, 'go wide'), el('small', '', '고른 캐릭터가 접속한 모든 플레이어 맵(그 사람이 있는 지형)에 하늘에서 떨어져요'));
     const snap = el('div', 'lv-snap');
     snap.append(
       btn(R.snap ? '스냅 진행 중...' : '스냅1 · 타이탄 포지 (모두에게)', () => sendSnapUI(1), !!R.snap, 'sell wide'), el('small', '', '대장장이가 걸어와 망치를 꽂아요. 퓨즈럭, 불, 외계인, 2배럭 5분'),
       btn(R.snap ? '스냅 진행 중...' : '스냅2 · 포위 스냅 (모두에게)', () => sendSnapUI(2), !!R.snap, 'snap2 wide'), el('small', '', `괴물들이 플레이어를 둘러싸고 하늘에서 대장장이가 망치를 찍어요. ${SNAP2_EVENTS.map(id => EVENTS[id].short).join(', ')} 5분`),
-      btn(R.snap ? '스냅 진행 중...' : '스냅3 · 트리버스터 스냅 (모두에게)', () => sendSnapUI(3), !!R.snap, 'tb-btn wide'), el('small', '', `나무꾼이 도끼로 땅을 찍어요. ${SNAP3_EVENTS.map(id => EVENTS[id].short).join(', ')} 5분`));
+      btn(R.snap ? '스냅 진행 중...' : '스냅3 · 트리버스터 스냅 (모두에게)', () => sendSnapUI(3), !!R.snap, 'tb-btn wide'), el('small', '', `나무꾼이 도끼로 땅을 찍어요. ${SNAP3_EVENTS.map(id => EVENTS[id].short).join(', ')} 5분`),
+      btn(R.snap ? '스냅 진행 중...' : '산타 스냅 (모두에게)', () => sendSnapUI(6), !!R.snap, 'santa-snap wide'), el('small', '', `산타 썰매가 내려와 선물을 뿌려요. ${SANTA_SNAP_EVENTS.map(id => EVENTS[id].short).join(', ')} 5분`));
     const fuse = el('div', 'lv-spawn lv-fuse');
     fuse.append(btn('퓨즈 스킵 (진행 중인 사람 모두)', async () => { const e = await NET.sendSkipFuse(); toast(e || '퓨즈 스킵! 퓨즈 중인 사람들은 바로 획득할 수 있어요'); sfx(e ? 'bad' : 'win'); }, false, 'go wide'), el('small', '', '누른 순간 퓨즈 중인 접속자 모두 바로 획득. 다음 퓨즈는 다시 1시간 30분'));
     // 업데이트 3 그림대로: 메시지 -> 투표 -> 네모 4개(특성 럭 / 스냅 / 라이브 스폰 / 럭키블럭) -> 퓨즈에 추가 -> 코드 -> 신규 지형 / 장소 -> 퓨즈
@@ -1115,17 +1118,22 @@ const BUILD = {
     const wrap = el('div', 'ench'), side = el('div', 'ench-side'), list = el('div', 'ench-list');
     for (const id of ['xb_soldier', 'milky']) { const d = el('div', 'ench-npc'); d.append(pic({ id }, 'main')); side.append(d); }
     for (const [k, e] of Object.entries(ENCHANT)) {
-      const n = enchantStock(k), rw = el('div', 'ench-row' + (n ? '' : ' sold')), info = el('div', 'ench-info'), ic = el('img');
+      const n = enchantStock(k), rw = el('div', 'ench-row'), info = el('div', 'ench-info'), ic = el('img');
       ic.src = iconURL(k === 'box' ? 'xmasblock' : k === 'book' ? 'enchant' : 'shard'); ic.alt = '';
       info.append(el('b', '', e.name), el('small', 'ench-cost', fmt(e.cost)), el('small', 'muted', e.desc));
       const act = el('div', 'ench-act');
-      act.append(el('small', 'ench-stock', `남은 수량 ${n}/${ENCHANT_STOCK}`));
-      act.append(n ? btn('Buy', () => { const res = buyEnchant(k); if (res.err) { sfx('bad'); toast(res.err); } else toast(res.msg); panelSig = ''; refreshPanel(); }, S.coins < e.cost, 'go') : el('span', 'sold-stamp', 'SOLD OUT!!'));
+      act.append(el('small', 'ench-stock', `남은 수량 ${n}개`));
+      // SOLD OUT!!은 미리 안 보여 주고, 눌렀을 때 아래 알림 줄에 작게
+      act.append(btn('Buy', () => { const res = buyEnchant(k); if (res.err) { sfx('bad'); feed(res.err === 'SOLD OUT!!' ? `${e.name} SOLD OUT!!` : res.err); } else toast(res.msg); panelSig = ''; refreshPanel(); }, false, 'go'));
       rw.append(ic, info, act); list.append(rw);
     }
     wrap.append(side, list); out.push(wrap);
     { const nx = el('p', 'ench-next center', '다음 충전까지 '); nx.append(el('b', '', clockText(enchantNext()))); out.push(nx); }
-    out.push(el('p', 'muted center', `정각마다 줄마다 ${ENCHANT_STOCK}개씩 충전돼요. 하지만 1초 만에 다 팔려요!`));
+    if (NET.admin) {   // 관리자: 모두에게 수량 추가 (1초 뒤 사라지고 SOLD OUT)
+      const ad = el('div', 'ench-admin'); ad.append(el('b', '', '관리자 · 모두에게 수량 추가'));
+      for (const c of [1, 2, 5]) ad.append(btn(`+${c}개`, async () => { const er = await NET.sendEnchant(c); toast(er || `줄마다 ${c}개 추가! 1초 뒤 SOLD OUT`); sfx(er ? 'bad' : 'win'); }, false, 'go'));
+      out.push(ad);
+    }
     return out;
   },
   // 업데이트 6: 이모트 고르기 (산 것만)
@@ -1349,8 +1357,9 @@ function playCutscene() {
   return true;
 }
 function closeCutscene() { const box = $('cutscene'); if (!box || box.hidden) return; const v = box.querySelector('video'); if (v) { v.pause(); v.removeAttribute('src'); v.load && v.load(); } box.replaceChildren(); box.hidden = true; }
-// 투표창: 새 투표가 오면 화면에 15초 동안 W / L 버튼
-const POLL_SHOW_MS = 15000;
+// 투표창: 새 투표가 오면 화면에 25초 동안 W / L 버튼
+const POLL_SHOW_MS = 25000;
+const RESTART_MSG = 'All sever will restart soon!';
 let pollKey = '', pollSeen = '', pollUntil = 0;
 function refreshPoll() {
   const p = LIVE.poll, box = $('poll');

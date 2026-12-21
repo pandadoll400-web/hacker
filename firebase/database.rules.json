@@ -128,7 +128,7 @@
         ".validate": "newData.hasChildren(['id', 'text', 'at']) && newData.child('id').isString() && newData.child('text').isString() && newData.child('text').val().length <= 200 && newData.child('at').isNumber()"
       },
       "snap": {
-        ".validate": "newData.hasChildren(['id', 'at']) && newData.child('id').isString() && newData.child('at').isNumber() && (!newData.child('kind').exists() || newData.child('kind').val() === 1 || newData.child('kind').val() === 2 || newData.child('kind').val() === 3 || newData.child('kind').val() === 4 || newData.child('kind').val() === 5)"
+        ".validate": "newData.hasChildren(['id', 'at']) && newData.child('id').isString() && newData.child('at').isNumber() && (!newData.child('kind').exists() || newData.child('kind').val() === 1 || newData.child('kind').val() === 2 || newData.child('kind').val() === 3 || newData.child('kind').val() === 4 || newData.child('kind').val() === 5 || newData.child('kind').val() === 6)"
       },
       "spawn": {
         ".validate": "newData.hasChildren(['id', 'item', 'at']) && newData.child('id').isString() && newData.child('item').isString() && newData.child('item').val().length <= 30 && newData.child('at').isNumber()"
@@ -159,6 +159,9 @@
       },
       "spin": {
         ".validate": "newData.hasChildren(['id', 'at']) && newData.child('id').isString() && newData.child('at').isNumber()"
+      },
+      "ench": {
+        ".validate": "newData.hasChildren(['id', 'at', 'n']) && newData.child('id').isString() && newData.child('at').isNumber() && newData.child('n').isNumber() && newData.child('n').val() >= 1 && newData.child('n').val() <= 10"
       },
       "$other": {
         ".validate": false

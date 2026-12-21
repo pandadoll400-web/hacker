@@ -80,7 +80,7 @@ let pollOff = null, pollWatch = '';
 // 관리자가 고른 장소: 'main'(일반 게임) 또는 'tb'(트리버스터 콜라보 지형). 메시지/투표/스폰/스냅은 그 장소에 있는 사람에게만
 const LIVE_WHERE = ['main', 'tb'];
 const hereWhere = () => (typeof inTB === 'function' && inTB() ? 'tb' : 'main');
-const forHere = o => (o && o.where === 'tb' ? 'tb' : 'main') === hereWhere();
+const forHere = o => !!o && (o.where === 'all' || (o.where === 'tb' ? 'tb' : 'main') === hereWhere());
 const adminWhereNow = () => (typeof adminWhere !== 'undefined' && adminWhere === 'tb' ? 'tb' : 'main');
 function watchPoll(p) {
   const id = p && typeof p.id === 'string' ? p.id : '';
@@ -167,7 +167,7 @@ function onLive(v) {
   const trySnap = sn => {
     if (!sn || !sn.id || LIVE.said.has('s' + sn.id)) return;
     LIVE.said.add('s' + sn.id);
-    if (forHere(sn) && NET.now() - (Number(sn.at) || 0) < 10000 && typeof startSnap === 'function' && typeof R !== 'undefined' && !R.snap) startSnap([1, 2, 3, 4, 5].includes(Number(sn.kind)) ? Number(sn.kind) : 1, sn.ev);
+    if (forHere(sn) && NET.now() - (Number(sn.at) || 0) < 10000 && typeof startSnap === 'function' && typeof R !== 'undefined' && !R.snap) startSnap([1, 2, 3, 4, 5, 6].includes(Number(sn.kind)) ? Number(sn.kind) : 1, sn.ev);
   };
   trySnap(v.snap);
   if (v.msg && v.msg.snap) trySnap(v.msg);
@@ -192,6 +192,15 @@ function onLive(v) {
     if (NET.now() - (Number(ct.at) || 0) < 10000 && typeof playCutscene === 'function') playCutscene();
   };
   tryCut(v.cut);
+  // 인첸트 수량 추가: 10초 안의 것만, 한 번만. 받은 순간부터 1초 동안 열림
+  const tryEnch = en => {
+    if (!en || !en.id || LIVE.said.has('e' + en.id)) return;
+    LIVE.said.add('e' + en.id);
+    const at = Number(en.at) || 0, n = Math.max(1, Math.min(10, Math.floor(Number(en.n) || 0)));
+    if (NET.now() - at < 10000) { LIVE.ench = { id: String(en.id), at: Math.floor(at), n, t0: Date.now() }; if (typeof NET.changed === 'function') NET.changed(); }
+  };
+  tryEnch(v.ench);
+  if (v.msg && v.msg.ench) tryEnch({ id: v.msg.id, at: v.msg.at, n: v.msg.ench });
   // 업데이트 5: 관리자가 모두에게 준 이클립스 룰렛 1회 (id가 바뀔 때마다 1회, 늦게 들어와도 받음)
   LIVE.spin = v.spin && typeof v.spin.id === 'string' ? { id: v.spin.id } : v.msg && typeof v.msg.spin === 'string' ? { id: v.msg.spin } : LIVE.spin || null;
   if (v.msg && v.msg.cut) tryCut(v.msg);
@@ -205,7 +214,7 @@ function onLive(v) {
   if (!forHere(m)) return;
   const wait = (Number(m.at) || 0) - NET.now();
   if (wait < -30000) return;                          // 늦게 들어온 사람에게 지난 메시지는 안 띄움
-  setTimeout(() => { if (typeof serverMessage === 'function') serverMessage(m.text.trim().slice(0, 200), m.who); }, Math.max(0, wait));
+  setTimeout(() => { if (typeof serverMessage === 'function') serverMessage(m.text.trim().slice(0, 200), m.who, Math.min(60, Math.max(0, Number(m.sec) || 0)), !!m.warn); }, Math.max(0, wait));
 }
 
 const NET = {
@@ -306,16 +315,17 @@ const NET = {
   },
   // 서버 전체 메시지: 보내는 즉시 모두에게 "대장장이 : 내용"
   // who: 말하는 캐릭터 (smith 대장장이 / cyber 사이버). 비우면 관리자 패널에서 고른 것
-  async sendMsg(text, who) {
+  // opt.sec: 떠 있는 시간(초), opt.where: 'all'이면 일반 게임 + 트리버스터 모두, opt.warn: 빨간 경고 스타일
+  async sendMsg(text, who, opt = {}) {
     text = String(text || '').trim().slice(0, 200);
     if (!text) return '메시지를 입력해 주세요';
     if (!this.admin) return '관리자만 보낼 수 있어요';
-    try { await this.writeMsg({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, at: this.b.TS, where: adminWhereNow(), who: who || (typeof liveWho !== 'undefined' ? liveWho : 'smith') }); return ''; } catch (e) { return writeFail(e); }
+    try { await this.writeMsg({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, at: this.b.TS, where: opt.where || adminWhereNow(), who: who || (typeof liveWho !== 'undefined' ? liveWho : 'smith'), ...(opt.sec ? { sec: opt.sec } : {}), ...(opt.warn ? { warn: true } : {}) }); return ''; } catch (e) { return writeFail(e); }
   },
-  // kind 1~3 일반 스냅, 4 비밀!(마법사), 5 트리버스터 스냅(ev: 켤 특성 이벤트 3개). opt.where로 장소를 정할 수 있음
+  // kind 1~3 일반 스냅, 4 비밀!(마법사), 5 트리버스터 스냅(ev: 켤 특성 이벤트 3개), 6 산타 스냅. opt.where로 장소를 정할 수 있음
   async sendSnap(kind = 1, opt = {}) {
     if (!this.admin) return '관리자만 쓸 수 있어요';
-    kind = [1, 2, 3, 4, 5].includes(kind) ? kind : 1;
+    kind = [1, 2, 3, 4, 5, 6].includes(kind) ? kind : 1;
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), where = opt.where || adminWhereNow(), extra = kind === 5 ? { ev: opt.ev || pickTBSnapEvents() } : {};
     try { await this.b.set('live/snap', { id, at: this.b.TS, kind, where, ...extra }); return ''; } catch {
       // 콘솔 규칙이 예전 것이면 live/snap이 막힘 -> 이미 허용된 메시지 경로로 보냄
@@ -362,6 +372,15 @@ const NET = {
     if (!LIVE.poll || (side !== 'w' && side !== 'l')) return '진행 중인 투표가 없어요';
     if (!this.user) return '로그인하면 투표할 수 있어요';
     try { await this.b.set(`votes/${LIVE.poll.id}/${this.user.uid}`, side); return ''; } catch (e) { return writeFail(e); }
+  },
+  // 인첸트 머신 수량 추가 (모두에게, 받은 순간부터 1초 동안만)
+  async sendEnchant(n) {
+    if (!this.admin) return '관리자만 쓸 수 있어요';
+    n = Math.max(1, Math.min(10, Math.floor(Number(n) || 0)));
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    try { await this.b.set('live/ench', { id, at: this.b.TS, n }); return ''; } catch {
+      try { await this.writeMsg({ id: 'ench' + id, text: '', at: this.b.TS, ench: n }); return ''; } catch (e) { return writeFail(e); }
+    }
   },
   myVote() { return this.user && LIVE.votes ? LIVE.votes[this.user.uid] || '' : ''; },
   // 퓨즈에 도감 캐릭터 추가 / 빼기 (모두에게)
