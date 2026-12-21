@@ -4,7 +4,7 @@ const SAVE_KEY = 'bug-thief-admin';
 const SAVE_VERSION = 2;
 
 function freshSave() {
-  return { v: SAVE_VERSION, coins: 0, ap: BALANCE.startAp, steals: 0, speedLv: 0, pen: [], inv: [], dex: {}, codes: [], fuse: null, sound: true, snapEnd: 0, snap2End: 0, blocks: {}, at: 0, trade: null, field: [], weapons: false, weapon: null, axeLv: 0, snap3End: 0, clover: false, trait: null, wizEnd: 0, tbSnapEnd: 0, tbSnapEvents: [], tbfuse: null, canes: 0, shards: 0, eggs: {}, hatch: 0, hatchEgg: null, skins: {}, penSkin: null, pets: {}, pet: null, spins: 0, spinHour: -1, spinGift: '' };
+  return { v: SAVE_VERSION, coins: 0, ap: BALANCE.startAp, steals: 0, speedLv: 0, pen: [], inv: [], dex: {}, codes: [], fuse: null, sound: true, snapEnd: 0, snap2End: 0, blocks: {}, at: 0, trade: null, field: [], weapons: false, weapon: null, axeLv: 0, snap3End: 0, clover: false, trait: null, wizEnd: 0, tbSnapEnd: 0, tbSnapEvents: [], tbfuse: null, canes: 0, shards: 0, eggs: {}, hatch: 0, hatchEgg: null, skins: {}, penSkin: null, pets: {}, pet: null, spins: 0, spinHour: -1, spinGift: '', summons: {}, emotes: {}, enchantBuy: { h: -1 }, cane2x: 0 };
 }
 // 코인은 1e30까지 (예전엔 1e15=1Qa에서 잘려서 1Qa 넘게 벌면 되돌아감)
 const num = (v, max = 1e15) => (Number.isFinite(v) && v > 0 ? Math.min(v, max) : 0);
@@ -78,6 +78,11 @@ function parseSave(raw) {
   s.hatch = Math.min(num(d.hatch), Date.now() + HATCH_MS);
   for (const id of Object.keys(PETS)) { const n = Math.floor(num(d.pets && d.pets[id], 9999)); if (n) s.pets[id] = n; }
   s.pet = typeof d.pet === 'string' && s.pets[d.pet] ? d.pet : null;
+  // 업데이트 6: 소환, 이모트, 인첸트 구매 기록(이번 시각에 줄마다 몇 개), 캔디 케인 2배 끝 시각
+  for (const id of Object.keys(SUMMONS)) if (d.summons && d.summons[id] === true) s.summons[id] = true;
+  for (const id of Object.keys(EMOTES)) if (d.emotes && d.emotes[id] === true) s.emotes[id] = true;
+  if (d.enchantBuy && Number.isInteger(d.enchantBuy.h)) { s.enchantBuy.h = d.enchantBuy.h; for (const k of Object.keys(ENCHANT)) { const n = Math.floor(num(d.enchantBuy[k], ENCHANT_STOCK)); if (n) s.enchantBuy[k] = n; } }
+  s.cane2x = Math.min(num(d.cane2x), Date.now() + CANE2X_MS);
   s.spins = d.spins > 0 ? 1 : 0; s.spinHour = Number.isInteger(d.spinHour) ? d.spinHour : -1; s.spinGift = typeof d.spinGift === 'string' ? d.spinGift.slice(0, 40) : '';
   return s;
 }

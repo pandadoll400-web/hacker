@@ -384,6 +384,14 @@ const ITEMS = [
   { id: 'ec_bsdevil', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '이클립스 블루스크린 악마', income: 120000 },
   { id: 'ec_jelly', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '이클립스 원점 해파리', income: 250000 },
   { id: 'ec_exadmin', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '이클립스 전 어드민 유령', income: 600000 },
+  // 업데이트 6: 크리스마스 럭키블럭 (기지 상점, 코인). 그림은 art-xmas.js
+  { id: 'xb_penguin', zone: -1, kind: 'lucky', rarity: 'epic', chance: 0, name: '썰매 펭귄', income: 8000 },
+  { id: 'xb_flake', zone: -1, kind: 'lucky', rarity: 'epic', chance: 0, name: '눈꽃 요정', income: 15000 },
+  { id: 'xb_soldier', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '호두 병정', income: 40000 },
+  { id: 'xb_aurora', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '오로라 순록', income: 120000 },
+  // 업데이트 6 상점 소환 (클로버처럼 1번 지형에 소환, 계정당 1개)
+  { id: 'milky', zone: -1, kind: 'shop', rarity: 'uncommon', chance: 0, name: '밀키', income: 40 },
+  { id: 'cookie', zone: -1, kind: 'shop', rarity: 'uncommon', chance: 0, name: '쿠키', income: 40 },
 ];
 // 어뷰즈 시작 시각. 기지의 트리오 실루엣에 "어뷰즈까지: 몇시간 몇분 몇초"로 표시
 const ABUSE_AT = Date.parse('2026-11-29T08:50+09:00');
@@ -501,6 +509,23 @@ const TBF_TABLE = {
 const KIND_TAG = { tbf: '숲퓨즈 ', royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ', trio: '트리오 ', holy: '홀리 ', shop: '상점 ' };
 // 업데이트 3 상점: 캐릭터(클로버) 가격, 무기고 3개 묶음 가격
 const CLOVER_COST = 350000;
+// 업데이트 6: 상점 소환 (계정당 1개씩). 클로버는 예전 S.clover로 따로 저장
+const SUMMONS = { milky: { cost: 4000 }, cookie: { cost: 4000 } };
+// 업데이트 6: 꾸미기 · 이모트 (캔디 케인으로 사고, 로봇 머리 위에 3초 동안 말풍선)
+const EMOTES = {
+  cane: { name: '지팡이 사탕', cost: 20 }, bolt: { name: '번개', cost: 20 }, butterfly: { name: '나비', cost: 20 },
+  arrow: { name: '화살표', cost: 20 }, heart: { name: '하트', cost: 20 }, gg: { name: 'GG', cost: 20, wide: true },
+};
+const EMOTE_SEC = 3;
+// 업데이트 6: 인첸트 머신 (퓨즈 머신 자리). 정각마다 줄마다 2개 충전, 1초 지나면 SOLD OUT!!
+const ENCHANT = {
+  box:  { name: '럭키 박스', cost: 2500, desc: '상점 럭키블럭 하나 (랜덤)' },
+  book: { name: '인첸트 북', cost: 2500, desc: '인벤토리 캐릭터 하나에 랜덤 특성 1개' },
+  gold: { name: '황금 가루', cost: 2500, desc: '인벤토리 캐릭터 하나를 황금으로' },
+};
+const ENCHANT_STOCK = 2, ENCHANT_OPEN_MS = 1000, HOUR_MS = 3600000;
+// 업데이트 6: 트리버스터 상점 캔디 케인 2배 (10분)
+const CANE2X_COST = 5e8, CANE2X_MS = 10 * 60 * 1000;
 const WEAPONS = { ax_omega: { name: '오메가 도끼' }, ax_gold: { name: '골드 도끼' }, ax_net: { name: '그물채' } };   // 그림은 art-shop.js. 나중에 플레이어끼리 겨룰 때 씀
 const WEAPON_BUNDLE_COST = 50e9;
 // 관리자가 퓨즈에 추가한 캐릭터의 확률(%): 기본 수익으로 정함. 퓨즈 확률표 모든 줄에 이 확률로 끼고 나머지는 그만큼 줄어듦
@@ -534,7 +559,13 @@ const LUCKY_BLOCKS = {
   eclipse: {
     name: '이클립스 럭키블럭', title: 'Eclipse Lucky Blocks', icon: 'eclipseblock', axe: true,
     drops: [['ec_spirit', 50], ['ec_bsdevil', 30], ['ec_jelly', 15], ['ec_exadmin', 5]],
-    packs: [{ n: 1, cost: 2000000000 }],
+    packs: [{ n: 1, cost: 2e9 }, { n: 3, cost: 5.6e9, was: 6e9 }, { n: 10, cost: 18e9, was: 20e9 }],
+  },
+  // 업데이트 6: 크리스마스 럭키블럭 (기지 상점 맨 위)
+  xmas: {
+    name: '크리스마스 럭키블럭', title: 'X-mas Lucky Blocks', icon: 'xmasblock',
+    drops: [['xb_penguin', 45], ['xb_flake', 30], ['xb_soldier', 20], ['xb_aurora', 5]],
+    packs: [{ n: 1, cost: 50e6 }, { n: 3, cost: 140e6, was: 150e6 }, { n: 10, cost: 450e6, was: 500e6 }],
   },
   // admin: 상점에 없음. weqwxe3 관리자 패널의 라이브 스폰으로만 얻음
   admin: {
@@ -575,7 +606,8 @@ const TRAIT_KEY = 'abuse_traitm';
 // 관리자가 트레이트 머신에 추가한 특성의 확률(%): 배수가 클수록 낮음. 나머지 특성은 그만큼 줄어듦
 const traitAddPct = mul => (mul >= 4 ? 2 : mul >= 3 ? 5 : 10);
 // 특성 최대 개수: 트레이트 머신을 거친 캐릭터(xt)는 5개, 클로버는 4개, 나머지 3개
-const maxTraitsOf = it => (it && it.xt ? TRAIT_MAX : (it && Object.hasOwn(ITEM_BY_ID, it.id) && ITEM_BY_ID[it.id].maxTraits) || MAX_TRAITS);
+const FUSE_MAX_TRAITS = 4;   // 퓨즈 결과 캐릭터(연필~라켓)는 특성 4개까지
+const maxTraitsOf = it => (it && it.xt ? TRAIT_MAX : (it && Object.hasOwn(ITEM_BY_ID, it.id) && (ITEM_BY_ID[it.id].maxTraits || (ITEM_BY_ID[it.id].kind === 'fuse' ? FUSE_MAX_TRAITS : 0))) || MAX_TRAITS);
 const FIELD_ZONE = 0;     // 트리오 결과 / 코드 보상이 놓이는 지형 (1번 지형)
 const CODES = {
   '서버오픈': { coins: 100, ap: 10 },
@@ -583,6 +615,7 @@ const CODES = {
 };
 
 const BALANCE = {
+  wildFuse: 0.006,   // 업데이트 6: 일반 지형에 퓨즈 결과 캐릭터가 떨어질 확률 (새로 생길 때마다)
   startAp: 5,
   baseSpeed: 20, maxSpeedLv: 280, speedStep: 5,   // 스피드 = baseSpeed + 강화 레벨(최대 280 = 스피드 300), speedStep씩 구매
   px: speed => 190 + speed * 2.0,                 // 스피드 수치 -> 실제 이동속도

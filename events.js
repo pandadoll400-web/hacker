@@ -720,6 +720,8 @@ Object.assign(ICON_ART, {
   candyblock: candyBlockArt, eclipseblock: eclipseBlockArt, cane: p => WINTER_ART.candycane(p), shard: p => WINTER_ART.shard(p), egg: p => WINTER_ART.egg(p), axe7: p => WINTER_ART.axe7(p),
   pet_rudolph: p => WINTER_ART.pet_rudolph(p), pet_snowpet: p => WINTER_ART.pet_snowman(p), pet_sledelf: p => WINTER_ART.pet_sled(p), spinner: p => WINTER_ART.ic_spin(p),
   // 인벤토리 특성 배지 (없어서 인벤토리가 안 열리던 버그)
+  xmasblock: xmasBlockArt, enchant: p => p.move(0, 10, () => enchantMachineArt(p), 0, 0.85), emote: p => p.move(0, 0, () => EMOTE_ART.heart(p), 0, 1.4),
+  ...Object.fromEntries(Object.keys(EMOTE_ART).map(k => ['emote_' + k, p => p.move(0, 0, () => EMOTE_ART[k](p), 0, 1.6)])),
   t_eclipse: p => WINTER_ART.ic_eclipse(p), t_wing: p => WINTER_ART.ic_wing(p), t_snowy: p => WINTER_ART.ic_snow(p),
   limegg: p => { glow(p.c, 0, 0, 40, '#ffb02a', 0.5); eggArt(p, 1.25, EGGS.limited.look); p.text('10', 20, 24, 12, '#ffd23f'); },
 });

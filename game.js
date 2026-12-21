@@ -5,7 +5,7 @@ const PEN = { x: 36, y: WORLD.baseTop + 232, w: 528, h: 150 };
 const SHOP = { x: 474, y: WORLD.baseTop + 128, w: 130, h: 150 };  // y는 건물 바닥
 const FUSE = { x: 112, y: WORLD.baseTop + 128, w: 160, h: 160 };
 const TRIO = { x: 300, y: WORLD.baseTop + 128, w: 130, h: 120 };   // 트리오 머신이 있던 자리 (업데이트 3: 트레이트 머신 실루엣, 아직 못 씀)
-const BUILDINGS = { speed: SHOP, fuse: FUSE };
+const BUILDINGS = { speed: SHOP, fuse: FUSE, enchant: FUSE };   // 업데이트 6: 퓨즈 머신 자리에 인첸트 머신 (퓨즈는 삭제)
 // 관리자가 [트리오 머신 출시]를 누르면 모두에게서 로얄 퓨즈가 사라지고 트리오 머신이 열림. 돌리던 퓨즈가 있으면 결과를 받을 때까지 퓨즈가 남음
 // 관리자(weqwxe3)는 출시 전에도 트리오 머신을 먼저 쓸 수 있음 (퓨즈는 그대로)
 const trioReleased = () => trioSaved || !!(typeof LIVE !== 'undefined' && LIVE.trio);
@@ -15,7 +15,7 @@ const fuseVisible = () => !trioReleased() || holyReleased() || !!(typeof S !== '
 const fuseKind = () => (typeof S !== 'undefined' && S.fuse ? (S.fuse.holy ? 'holy' : 'royal') : holyReleased() ? 'holy' : 'royal');
 const fuseName = () => (fuseKind() === 'holy' ? '홀리 퓨즈' : '로얄 퓨즈');
 const TB_BUILDINGS = ['axe', 'spin', 'eggtower', 'incub'];   // 트리버스터 안에서만 보이는 건물
-const buildingOn = k => (k === 'tbfuse' ? typeof inTB === 'function' && inTB() && (tbFuseOpen() || !!(typeof S !== 'undefined' && S.tbfuse)) : k === 'fuse' ? fuseVisible() : k === 'trait' ? typeof traitOpen === 'function' && traitOpen() : TB_BUILDINGS.includes(k) ? typeof inTB === 'function' && inTB() : true);
+const buildingOn = k => (k === 'tbfuse' ? typeof inTB === 'function' && inTB() && (tbFuseOpen() || !!(typeof S !== 'undefined' && S.tbfuse)) : k === 'fuse' ? false : k === 'trait' ? typeof traitOpen === 'function' && traitOpen() : TB_BUILDINGS.includes(k) ? typeof inTB === 'function' && inTB() : true);
 const liveBuildings = () => Object.keys(BUILDINGS).filter(buildingOn);
 const SPAWN = { x: 300, y: WORLD.baseTop + 180 };
 const zoneTop = i => (VAREAS[i] ? VILLAGE_TOP + WORLD.zoneH * VAREAS[i].row : TB_AREAS[i] ? TB_TOP + WORLD.zoneH * TB_AREAS[i].row : WORLD.baseTop - WORLD.zoneH * (i + 1));
@@ -141,9 +141,22 @@ function freeSpot(i) {
   }
   return p;
 }
-function spawnItem(i, id = rollItem(i), fall = 0, rain = false) {
+// 퓨즈 결과 캐릭터가 일반 지형(1~9)에 아주 드물게 떨어짐: 가져갈 때까지 안 사라짐, 지형마다 1개까지
+const WILD_FUSE_ROW = i => (i <= 1 ? 'common' : i <= 3 ? 'uncommon' : i <= 5 ? 'rare' : 'epic');
+function rollWildFuse(i) {
+  if (i < 0 || isVil(i) || isTB(i) || Math.random() >= BALANCE.wildFuse || R.items.some(o => o.wild && o.zone === i)) return null;
+  const row = FUSE_TABLE[WILD_FUSE_ROW(i)];
+  let n = Math.random() * row.reduce((a, q) => a + q[1], 0);
+  for (const [id, w] of row) if ((n -= w) < 0) return id;
+  return row[0][0];
+}
+const keepsForever = it => !!(it.pin || it.wild);
+function spawnItem(i, id, fall = 0, rain = false) {
+  const wild = id === undefined && !rain ? rollWildFuse(i) : null;
+  if (id === undefined) id = wild || rollItem(i);
   const pos = freeSpot(i);
-  const it = { uid: ++R.seq, id, gold: on('gold'), zone: i, x: pos.x, y: pos.y, home: pos, fall, rain, away: false, left: false, born: R.time, life: itemLife() };
+  const it = { uid: ++R.seq, id, gold: on('gold'), zone: i, x: pos.x, y: pos.y, home: pos, fall, rain, away: false, left: false, born: R.time, life: wild ? Infinity : itemLife() };
+  if (wild) it.wild = true;
   R.items.push(it);
   return it;
 }
@@ -171,7 +184,7 @@ function fieldTraits(it) {
 const allInZone = i => R.items.filter(o => o.zone === i && !o.away && !o.left).length;
 function refill(i, fall = 0.3) { if (isTB(i)) return; while (basics(i).length < BALANCE.itemsPerZone) spawnItem(i, undefined, fall); }
 function rerollItems() {
-  R.items = R.items.filter(o => o === R.player.carry || o.away || o.left || o.pin);
+  R.items = R.items.filter(o => o === R.player.carry || o.away || o.left || o.pin || o.wild);
   ZONES.forEach((_, i) => refill(i, 0.5));
   for (const k of VIL_IDS) refill(k, 0.5);
 }
@@ -318,7 +331,7 @@ function goTB(into) {
   if (into) { p.x = TB_PORTAL.x; p.y = TB_PORTAL.y - 100; } else { p.x = BASE_TB_PORTAL.x + 60; p.y = BASE_TB_PORTAL.y + 44; }
   p.vx = p.vy = 0; R.portalCd = 1; R.camY = null; R.camX = null;
   burst(p.x, p.y, '#7dff6a', 26); burst(p.x, p.y, '#c98a4c', 18); sfx('trait');
-  if (into) toast('트리버스터 콜라보! 도끼를 사서 나무를 흔들고, 떨어진 캐릭터는 나무 포탈로 가져가세요'); else if (!tbOpen()) toast('트리버스터 지역이 닫혔어요. 기지로 돌아왔어요');
+  if (into) toast('트리버스터 콜라보! 도끼를 사서 나무를 흔들고, 떨어진 캐릭터는 로비로 가져오면 인벤토리로 들어가요'); else if (!tbOpen()) toast('트리버스터 지역이 닫혔어요. 기지로 돌아왔어요');
 }
 // 나무: 지형마다 3그루. 쉬는 중이면 R.tbCd[key] > R.time
 const tbTrees = () => TB_FORESTS.flatMap(k => TB_TREE_POS.map(([x, y], n) => ({ k, n, x, y: zoneTop(k) + y, key: k + ':' + n, lv: TB_AREAS[k].lv })));
@@ -399,8 +412,9 @@ function updateWinter(dt) {
   const got = R.canes.filter(c => c.fall <= 0 && dist(c, p) < BALANCE.pickRange);
   if (got.length) {
     R.canes = R.canes.filter(c => !got.includes(c));
-    S.canes = (S.canes || 0) + got.length;
-    for (const c of got) { burst(c.x, c.y, '#ff5a6a', 10); float(c.x, c.y - 30, '캔디 케인 +1', '#ffd0d8'); }
+    const x2 = cane2xOn() ? 2 : 1;   // 업데이트 6: 트리버스터 상점의 캔디 케인 2배
+    S.canes = (S.canes || 0) + got.length * x2;
+    for (const c of got) { burst(c.x, c.y, '#ff5a6a', 10); float(c.x, c.y - 30, `캔디 케인 +${x2}`, '#ffd0d8'); }
     sfx('coin'); writeSave();
   }
 }
@@ -513,7 +527,7 @@ function openZone(announce, Z = NEW_ZONE, key = ZONE_KEY) {
 }
 function removeItem(it) { R.items = R.items.filter(o => o !== it); }
 function sendHome(it) {
-  Object.assign(it, { x: it.home.x, y: it.home.y, away: false, left: false, born: R.time, life: it.pin ? Infinity : itemLife() });
+  Object.assign(it, { x: it.home.x, y: it.home.y, away: false, left: false, born: R.time, life: keepsForever(it) ? Infinity : itemLife() });
   // 이미 충당된 자리가 있으면 가장 최근 것을 빼서 항상 5개 유지
   const list = basics(it.zone).filter(o => o !== it && o !== R.player.carry);
   while (basics(it.zone).length > BALANCE.itemsPerZone && list.length) removeItem(list.pop());
@@ -569,10 +583,10 @@ function dropHere(it) {
   const p = R.player;
   if (zoneAt(p.y, p.x) === it.zone) {
     const spot = { x: p.x, y: p.y };
-    Object.assign(it, { x: spot.x, y: spot.y, home: spot, away: false, left: false, born: R.time, life: it.pin ? Infinity : itemLife() });
+    Object.assign(it, { x: spot.x, y: spot.y, home: spot, away: false, left: false, born: R.time, life: keepsForever(it) ? Infinity : itemLife() });
     const list = basics(it.zone).filter(o => o !== it);
     while (basics(it.zone).length > BALANCE.itemsPerZone && list.length) removeItem(list.pop());
-  } else { layDown(it); Object.assign(it, { born: R.time, life: it.pin ? Infinity : itemLife() }); }
+  } else { layDown(it); Object.assign(it, { born: R.time, life: keepsForever(it) ? Infinity : itemLife() }); }
 }
 function caught(o) {
   const p = R.player, it = p.carry;
@@ -586,7 +600,7 @@ function caught(o) {
 // 일반 지형 라인을 넘으면 인벤토리로
 function deposit() {
   const p = R.player, it = p.carry, d = defOf(it), r = rarOf(it), first = !S.dex[d.id];
-  p.carry = null; removeItem(it); calm(R.owners[it.zone]);
+  p.carry = null; removeItem(it); if (R.owners[it.zone]) calm(R.owners[it.zone]);
   const ap = (r.ap + Math.max(0, d.zone) + (first ? r.first : 0)) * (on('flip') ? 2 : 1);
   if (it.pin) S.field = (S.field || []).filter(f => f.pin !== it.pin);
   S.ap += ap; S.steals++; S.dex[d.id] = (S.dex[d.id] || 0) + 1;
@@ -893,6 +907,77 @@ function buyClover() {
   burst(it.x, it.y - 80, rarOf(it).color, 30); sfx('buy');
   return '';
 }
+// ---------- 업데이트 6 ----------
+// 상점 소환 (밀키, 쿠키): 클로버처럼 1번 지형에 떨어지고 가져갈 때까지 안 사라짐, 계정당 1개씩
+function buySummon(id) {
+  const k = SUMMONS[id];
+  if (!k) return '없는 캐릭터예요';
+  if ((S.summons || {})[id]) return `${ITEM_BY_ID[id].name}은(는) 계정당 한 개만 소환할 수 있어요`;
+  if (S.coins < k.cost) return '코인이 부족해요';
+  if ((S.field || []).length >= 20) return '1번 지형에 놓인 내 캐릭터를 먼저 가져가 주세요';
+  S.coins -= k.cost; S.summons = { ...(S.summons || {}), [id]: true };
+  const it = addField({ id, gold: false });
+  burst(it.x, it.y - 80, rarOf(it).color, 30); sfx('buy'); writeSave();
+  return '';
+}
+// 이모트: 캔디 케인으로 사고, 고르면 로봇 머리 위에 EMOTE_SEC초 동안 말풍선
+function buyEmote(id) {
+  const e = EMOTES[id];
+  if (!e) return '없는 이모트예요';
+  if ((S.emotes || {})[id]) return '이미 가지고 있어요';
+  if ((S.canes || 0) < e.cost) return `캔디 케인이 ${e.cost}개 필요해요 (지금 ${S.canes || 0}개)`;
+  S.canes -= e.cost; S.emotes = { ...(S.emotes || {}), [id]: true }; sfx('buy'); writeSave();
+  return '';
+}
+function playEmote(id) {
+  if (!(S.emotes || {})[id]) return false;
+  R.emote = { id, at: R.time }; sfx('click');
+  return true;
+}
+const emoteOn = () => !!(R.emote && R.time - R.emote.at < EMOTE_SEC);
+// 인첸트 머신: 정각마다 줄마다 ENCHANT_STOCK개, 정각에서 1초 지나면 SOLD OUT!! (모두 같은 시계)
+const enchantHour = (now = Date.now()) => Math.floor(now / HOUR_MS);
+const enchantOpenNow = (now = Date.now()) => now % HOUR_MS < ENCHANT_OPEN_MS;
+const enchantNext = (now = Date.now()) => HOUR_MS - (now % HOUR_MS);
+function enchantStock(k, now = Date.now()) {
+  if (!enchantOpenNow(now)) return 0;
+  const b = S.enchantBuy || {};
+  return Math.max(0, ENCHANT_STOCK - (b.h === enchantHour(now) ? b[k] || 0 : 0));
+}
+// 성공하면 { msg }, 아니면 { err }
+function buyEnchant(k, now = Date.now()) {
+  const e = ENCHANT[k];
+  if (!e) return { err: '없는 상품이에요' };
+  if (enchantStock(k, now) <= 0) return { err: 'SOLD OUT!!' };
+  if (S.coins < e.cost) return { err: '코인이 부족해요' };
+  let msg;
+  if (k === 'box') {
+    const id = pick(Object.keys(LUCKY_BLOCKS).filter(id => !LUCKY_BLOCKS[id].admin));
+    S.blocks[id] = blocksOf(id) + 1; msg = `${LUCKY_BLOCKS[id].name} 1개! 인벤토리에서 깔 수 있어요`;
+  } else if (k === 'book') {
+    const can = S.inv.filter(it => traitsOf(it).length < maxTraitsOf(it) && TRAIT_TABLE.high.some(([t]) => !traitsOf(it).includes(t)));
+    if (!can.length) return { err: '특성을 더 붙일 캐릭터가 없어요' };
+    const it = pick(can), tr = weighted(TRAIT_TABLE.high.filter(([t]) => !traitsOf(it).includes(t)));
+    it.traits = [...traitsOf(it), tr]; msg = `${defOf(it).name}에 ${TRAITS[tr].name} 특성!`;
+  } else {
+    const can = S.inv.filter(it => !it.gold);
+    if (!can.length) return { err: '황금으로 만들 캐릭터가 없어요' };
+    const it = pick(can); it.gold = true; msg = `${defOf(it).name}이(가) 황금이 됐어요!`;
+  }
+  S.coins -= e.cost;
+  if (!S.enchantBuy || S.enchantBuy.h !== enchantHour(now)) S.enchantBuy = { h: enchantHour(now) };
+  S.enchantBuy[k] = (S.enchantBuy[k] || 0) + 1;
+  burst(FUSE.x, FUSE.y - 90, '#b98aff', 30); sfx('win'); writeSave();
+  return { msg };
+}
+// 캔디 케인 2배 (트리버스터 상점)
+const cane2xOn = () => (S.cane2x || 0) > Date.now();
+function buyCane2x() {
+  if (cane2xOn()) return '캔디 케인 2배가 이미 켜져 있어요';
+  if (S.coins < CANE2X_COST) return '코인이 부족해요';
+  S.coins -= CANE2X_COST; S.cane2x = Date.now() + CANE2X_MS; sfx('buy'); writeSave();
+  return '';
+}
 // 무기고: 3개 묶음 한 번에. 인벤토리에서 하나를 장착
 function buyWeapons() {
   if (S.weapons) return '이미 가지고 있어요';
@@ -991,7 +1076,8 @@ function updatePlayer(dt) {
     it.x = p.x; it.y = p.y;
     // 자기 지형 밖으로 나간 순간 빈자리를 바로 채움
     if (!it.left && !it.away && zoneAt(p.y, p.x) !== it.zone) { it.left = true; if (!it.rain) refill(it.zone); }
-    if (p.y >= WORLD.baseTop && !inVillage() && !inTB()) deposit();   // 트리버스터 영역도 기지가 아님   // 산타 마을(기지 아래)은 기지가 아님
+    if (p.y >= WORLD.baseTop && !inVillage() && !inTB()) deposit();
+    else if (inTB() && it.zone !== TB_HUB && zoneAt(p.y, p.x) === TB_HUB) deposit();   // 트리버스터 로비에 들어오면 바로 인벤토리로   // 트리버스터 영역도 기지가 아님   // 산타 마을(기지 아래)은 기지가 아님
   }
   R.nearest = p.carry ? null : nearestItem();
   R.nearBuild = liveBuildings().find(k => Math.abs(p.x - BUILDINGS[k].x) < 95 && Math.abs(p.y - BUILDINGS[k].y) < 70) || null;

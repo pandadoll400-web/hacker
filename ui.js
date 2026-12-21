@@ -116,7 +116,7 @@ let fusePick = [];
 let traitPick = { l: null, r: null }, traitSel = null;   // 트레이트 머신: 왼쪽/오른쪽에 넣은 보관함 번호, 지금 고르는 칸                                   // 퓨즈 머신에 올려 둔 보관함 번호
 let bulkGot = [];                                    // 한 번에 까기 결과 [{it, first}]
 const GIFT = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9C9 9 7 2 11 2s5 4 5 7c0-3 1-7 5-7s2 7-5 7z" fill="#ff5fae" stroke="#4a1404" stroke-width="2" stroke-linejoin="round"/><rect x="3" y="9" width="26" height="7" rx="2" fill="#fff0c0" stroke="#4a1404" stroke-width="2"/><rect x="5" y="16" width="22" height="13" rx="2" fill="#ffd05a" stroke="#4a1404" stroke-width="2"/><path d="M13 9h6v20h-6z" fill="#ff5fae" stroke="#4a1404" stroke-width="1.800"/></svg>';
-const TITLES = { live: '관리자 패널', spawnpick: '라이브 스폰 (관리자)', fusepick: '퓨즈에 추가 (관리자)', login: '계정', savepick: '저장 고르기', shop: '상점', inv: '인벤토리', trade: '거래', code: '코드 입력', speed: '스피드 상점', axe: '도끼 상점', tbfuse: '트리버스터 숲 퓨즈', spin: '이클립스 룰렛', eggtower: '알 제작 타워', incub: '펫 부화기', trait: '트레이트 머신', traitpick: '트레이트 특성 추가', fuse: '로얄 퓨즈', bulk: '럭키블럭 결과', admin: '어드민 명령', dex: '버그 도감', set: '설정' };
+const TITLES = { live: '관리자 패널', spawnpick: '라이브 스폰 (관리자)', fusepick: '퓨즈에 추가 (관리자)', login: '계정', savepick: '저장 고르기', shop: '상점', inv: '인벤토리', trade: '거래', code: '코드 입력', speed: '스피드 상점', axe: '도끼 상점', tbfuse: '트리버스터 숲 퓨즈', spin: '이클립스 룰렛', eggtower: '알 제작 타워', incub: '펫 부화기', trait: '트레이트 머신', enchant: '인첸트 머신', emote: '이모트', traitpick: '트레이트 특성 추가', fuse: '로얄 퓨즈', bulk: '럭키블럭 결과', admin: '어드민 명령', dex: '버그 도감', set: '설정' };
 function openPanel(name) {
   panel = panel === name ? null : name;
   panelSig = ''; selecting = false; picked.clear(); fusePick = []; codeMsg = null; traitPick = { l: null, r: null }; traitSel = null;
@@ -131,7 +131,9 @@ function openBuilding(name) { if (panel !== name) openPanel(name); }
 function signature() {
   if (panel === 'trait') return JSON.stringify([traitOpen(), LIVE.traitAdd, S.inv, traitPick, traitSel, S.trait && S.trait.end, traitLeft() <= 0, eventOn('traitluck'), LIVE.traitAdd]);
   if (panel === 'traitpick') return JSON.stringify([NET.admin, LIVE.traitAdd]);
-  if (panel === 'axe') return JSON.stringify([S.axeLv, axeCost() !== null && S.coins >= axeCost(), S.coins >= LUCKY_BLOCKS.eclipse.packs[0].cost, blocksOf('eclipse'), eventOn('eclipse')]);
+  if (panel === 'axe') return JSON.stringify([S.axeLv, axeCost() !== null && S.coins >= axeCost(), LUCKY_BLOCKS.eclipse.packs.map(k => S.coins >= k.cost), blocksOf('eclipse'), eventOn('eclipse'), cane2xOn(), S.coins >= CANE2X_COST]);
+  if (panel === 'enchant') return JSON.stringify([enchantOpenNow(), Object.keys(ENCHANT).map(k => [enchantStock(k), S.coins >= ENCHANT[k].cost]), !!S.fuse, S.fuse && fuseLeft() <= 0, S.inv.length]);
+  if (panel === 'emote') return JSON.stringify(S.emotes);
   if (panel === 'spin') return JSON.stringify([S.spins, spinning]);
   if (panel === 'eggtower') return JSON.stringify([S.shards, S.eggs, eventOn('limegg')]);
   if (panel === 'incub') return JSON.stringify([S.eggs, S.hatchEgg, !!S.hatch, S.hatch && hatchLeft() <= 0, S.pets, S.pet]);
@@ -140,7 +142,7 @@ function signature() {
   if (panel === 'fuse') return JSON.stringify([fuseKind(), S.inv, fusePick, S.fuse && S.fuse.id, !!S.fuse && fuseLeft() <= 0, eventOn('fuseluck')]);
   if (panel === 'admin') return S.ap + COMMANDS.map(c => [S.steals >= c.unlock, S.ap >= c.cost, on(c.id)].join()).join();
   if (panel === 'inv') return JSON.stringify([S.pen, S.inv, sortBy, selecting, [...picked], S.blocks, S.weapons, S.weapon, S.pets, S.pet, S.canes, S.shards, S.eggs]);
-  if (panel === 'shop') return JSON.stringify([S.blocks, S.canes, S.skins, S.penSkin, S.weapons, S.coins >= WEAPON_BUNDLE_COST, S.coins >= CLOVER_COST, S.clover]);
+  if (panel === 'shop') return JSON.stringify([S.blocks, S.canes, S.skins, S.penSkin, S.weapons, S.coins >= WEAPON_BUNDLE_COST, S.coins >= CLOVER_COST, S.clover, S.emotes, S.summons, LUCKY_BLOCKS.xmas.packs.map(k => S.coins >= k.cost), Object.values(SUMMONS).map(k => S.coins >= k.cost)]);
   if (panel === 'bulk') return JSON.stringify([S.pen.length, S.inv.length, penIsBest(), bulkGot.length]);
   if (panel === 'dex') return JSON.stringify([S.dex, on('luck')]);
   if (panel === 'code') return JSON.stringify(codeMsg);
@@ -597,10 +599,10 @@ function onTradeDone(r) {
 const BUILD = {
   shop() {
     const out = [el('h3', 'shop-h', '럭키블럭')];
-    for (const [id, b] of Object.entries(LUCKY_BLOCKS).filter(([, b]) => b.canes)) {   // 상점 럭키블럭은 캔디 산타 럭키블럭만 (나머지는 룰렛·관리자 스폰)
+    for (const [id, b] of ['xmas', 'candy'].map(id => [id, LUCKY_BLOCKS[id]])) {   // 업데이트 6 (손그림): 크리스마스 럭키블럭(코인) + 캔디 산타 럭키블럭(캔디 케인)
       const card = el('div', 'lb'), art = el('div', 'lb-art'), img = el('img'), main = el('div', 'lb-main'), drops = el('div', 'lb-drops'), buys = el('div', 'lb-buys');
       img.src = iconURL(b.icon); img.alt = b.name;
-      art.append(el('span', 'lb-new', 'NEW'), img);
+      art.append(el('span', 'lb-new', id === 'xmas' ? 'NEW' : 'CANE'), img);
       const sum = b.drops.reduce((a, e) => a + e[1], 0);
       for (const [i, w] of b.drops) {
         const d = ITEM_BY_ID[i], t = el('div', 'lb-drop' + (d.rarity === 'secret' ? ' sec' : ''));
@@ -630,7 +632,7 @@ const BUILD = {
     }
     // 업데이트 3: 베이스 스킨(곧 출시), 무기고(3개 묶음), 캐릭터(클로버)
     // 크리스마스 우리 스킨 (캔디 케인)
-    out.push(el('h3', 'shop-h', '크리스마스 우리 스킨'));
+    out.push(el('h3', 'shop-h', '크리스마스 캔디 케인 울타리'));
     { const box = el('div', 'skin-list');
       for (const [id, k] of Object.entries(PEN_SKINS)) {
         const own = !!(S.skins || {})[id], on = S.penSkin === id, d = el('div', 'skin' + (on ? ' on' : '')), im = el('img');
@@ -641,18 +643,35 @@ const BUILD = {
         d.append(im, el('b', '', k.name), b); box.append(d);
       }
       out.push(box, el('p', 'muted center', `가진 캔디 케인: ${S.canes || 0}개 · 트리버스터 캔디 케인 이벤트 때 주워요`)); }
-    out.push(el('h3', 'shop-h', '무기고'));
-    { const wb = el('div', 'sh-weap'), arts = el('div', 'sh-ax');
-      for (const [id, w] of Object.entries(WEAPONS)) { const d = el('div'), im = el('img'); im.src = weaponURL(id); im.alt = ''; d.append(im, el('small', '', w.name)); arts.append(d); }
-      wb.append(arts, S.weapons ? el('p', 'ok center', '보유 중 · 인벤토리에서 장착하세요') : btn(`3개 묶음 · ${fmt(WEAPON_BUNDLE_COST)}`, () => { const e = buyWeapons(); toast(e || '무기 3개를 샀어요! 인벤토리에서 장착하세요'); if (e) sfx('bad'); panelSig = ''; refreshPanel(); }, S.coins < WEAPON_BUNDLE_COST, 'go wide'), el('small', 'muted center', '나중에 플레이어끼리 겨룰 때 써요'));
-      out.push(wb); }
-    out.push(el('h3', 'shop-h', '캐릭터'));
+    // 업데이트 6: 꾸미기 · 이모트 (캔디 케인)
+    out.push(el('h3', 'shop-h', '꾸미기 · 이모트'));
+    { const g = el('div', 'emote-grid');
+      for (const [id, e] of Object.entries(EMOTES)) {
+        const own = !!(S.emotes || {})[id], d = el('div', 'emote-cell' + (e.wide ? ' wide' : '') + (own ? ' own' : '')), im = el('img');
+        im.src = iconURL('emote_' + id); im.alt = '';
+        d.append(im, el('small', '', e.name), own ? el('em', 'ok', '보유') : btn(`Buy · 케인 ${e.cost}`, () => { const er = buyEmote(id); toast(er || `${e.name} 이모트! 오른쪽 위 말풍선 버튼으로 써요`); if (er) sfx('bad'); panelSig = ''; refreshPanel(); refreshEmoteBtn(); }, (S.canes || 0) < e.cost, 'go'));
+        g.append(d);
+      }
+      out.push(g, el('p', 'muted center', `가진 캔디 케인: ${S.canes || 0}개`)); }
+    out.push(el('h3', 'shop-h', '소환'));
+    for (const [id, k] of Object.entries(SUMMONS)) {
+      const d = ITEM_BY_ID[id], cl = el('div', 'sh-char'), ca = el('div', 'sh-cpic'), info = el('div', 'sh-cinfo'), own = !!(S.summons || {})[id];
+      ca.style.setProperty('--r', RARITY[d.rarity].color); ca.append(pic({ id }, 'main'));
+      info.append(el('b', '', d.name), el('small', '', `${RARITY[d.rarity].name} · 초당 ${fmt(d.income)}`), el('small', '', `${ZONES[FIELD_ZONE].name}에 떨어지고 가져갈 때까지 안 사라져요 · 계정당 1개`));
+      cl.append(ca, info, own ? el('p', 'ok center', '소환 완료') : btn(`소환! ${fmt(k.cost)}`, () => { const e = buySummon(id); toast(e || `${ZONES[FIELD_ZONE].name}에 ${d.name}이(가) 떨어졌어요! 가져가세요`); if (e) sfx('bad'); panelSig = ''; refreshPanel(); }, S.coins < k.cost, 'go'));
+      out.push(cl);
+    }
     { const d = ITEM_BY_ID.clover, cl = el('div', 'sh-char'), ca = el('div', 'sh-cpic'), info = el('div', 'sh-cinfo');
       ca.style.setProperty('--r', RARITY[d.rarity].color); ca.append(pic({ id: d.id }, 'main'));
       info.append(el('b', '', d.name), el('small', '', `${RARITY[d.rarity].name} · 초당 ${fmt(d.income)} · 특성 최대 ${d.maxTraits}개`), el('small', '', `${ZONES[FIELD_ZONE].name}에 떨어지고 가져갈 때까지 안 사라져요`));
       info.append(el('small', '', '계정당 한 개만 소환할 수 있어요'));
       cl.append(ca, info, S.clover ? el('p', 'ok center', '소환 완료 (계정당 1개)') : btn(`소환! ${fmt(CLOVER_COST)}`, () => { const e = buyClover(); toast(e || `${ZONES[FIELD_ZONE].name}에 클로버가 떨어졌어요! 가져가세요`); if (e) sfx('bad'); panelSig = ''; refreshPanel(); }, S.coins < CLOVER_COST, 'go'));
       out.push(cl); }
+    out.push(el('h3', 'shop-h', '무기고'));
+    { const wb = el('div', 'sh-weap'), arts = el('div', 'sh-ax');
+      for (const [id, w] of Object.entries(WEAPONS)) { const d = el('div'), im = el('img'); im.src = weaponURL(id); im.alt = ''; d.append(im, el('small', '', w.name)); arts.append(d); }
+      wb.append(arts, S.weapons ? el('p', 'ok center', '보유 중 · 인벤토리에서 장착하세요') : btn(`3개 묶음 · ${fmt(WEAPON_BUNDLE_COST)}`, () => { const e = buyWeapons(); toast(e || '무기 3개를 샀어요! 인벤토리에서 장착하세요'); if (e) sfx('bad'); panelSig = ''; refreshPanel(); }, S.coins < WEAPON_BUNDLE_COST, 'go wide'), el('small', 'muted center', '나중에 플레이어끼리 겨룰 때 써요'));
+      out.push(wb); }
     return out;
   },
   trade() {
@@ -960,23 +979,33 @@ const BUILD = {
     return [h1, slots, h2, bar, g];
   },
   // 트리버스터 도끼 상점: 도끼 하나를 단계별로 강화. n단계면 n번째 숲까지 흔들 수 있음
+  // 업데이트 6 (손그림): 트리버스터 상점. 카드 = 왼쪽 그림 | 지그재그 찢어진 경계 | 오른쪽 이름·4칸·버튼
   axe() {
-    const lv = S.axeLv, c = axeCost(), head = el('div', 'axe-head'), ic = el('img');
-    ic.src = iconURL('treebuster'); ic.alt = '';
-    head.append(ic, el('b', '', lv ? `${AXE_NAMES[lv - 1]} (${lv}단계)` : '도끼 없음'), el('small', 'muted', lv >= AXE_COSTS.length ? '모든 숲의 나무를 흔들 수 있어요!' : `다음: ${AXE_NAMES[lv]} → ${ZONES[TB_FORESTS[lv]].name} 나무`));
-    const out = [head, c === null ? el('p', 'ok center', '최고 단계예요') : btn(`${AXE_NAMES[lv]}로 강화 · ${fmt(c)}`, () => { const e = buyAxe(); toast(e || `${AXE_NAMES[S.axeLv - 1]}! 이제 ${ZONES[TB_FORESTS[S.axeLv - 1]].name} 나무를 흔들 수 있어요`); if (e) sfx('bad'); panelSig = ''; refreshPanel(); }, S.coins < c, 'go wide')];
-    out.push(el('p', 'muted', '나무 옆에서 들기(E)를 누르고 가만히 있으면 흔들려요. 떨어진 캐릭터는 들고 나무 포탈로 기지에 가져가세요. 흔든 나무는 20초 쉬어요.'));
-    // 업데이트 5: 이클립스 럭키블럭 (20억)
-    { const b = LUCKY_BLOCKS.eclipse, k = b.packs[0], box = el('div', 'axe-row ecl-row'), h = el('b', '', `${b.name} · ${fmt(k.cost)}`), g = el('div', 'axe-drops ecl-drops'), ic = el('img');
-      ic.src = iconURL(b.icon); ic.alt = ''; ic.className = 'ecl-ic'; h.prepend(ic);
-      for (const [id, w] of b.drops) { const d = ITEM_BY_ID[id], t = el('div', 'lb-drop sec'); t.style.setProperty('--r', '#ffb02a'); t.title = `${d.name} · 초당 ${fmt(d.income)}`; t.append(pic({ id }, 'main'), el('em', '', pct(w))); g.append(t); }
-      box.append(h, g, btn(`이클립스 럭키블럭 사기 · ${fmt(k.cost)}`, () => { if (buyBlocks('eclipse', 0)) { sfx('buy'); toast('이클립스 럭키블럭을 샀어요! 인벤토리에서 깔 수 있어요'); } else { sfx('bad'); toast('코인이 부족해요'); } panelSig = ''; refreshPanel(); }, S.coins < k.cost, 'go wide'), el('small', 'muted', `본게임 비밀 캐릭터의 행성 모습 4종 · 가진 개수 ${blocksOf('eclipse')}개`));
-      out.push(box); }
+    const lv = S.axeLv, c = axeCost();
+    const card = (art, title, sub, ...rest) => { const d = el('div', 'tcard'), a = el('div', 'tc-art'), m = el('div', 'tc-main'); a.append(art); m.append(el('b', 'tc-title', title)); if (sub) m.append(el('small', 'tc-sub', sub)); m.append(...rest); d.append(a, el('i', 'tc-tear'), m); return d; };
+    const img = key => { const i = el('img'); i.src = iconURL(key); i.alt = ''; return i; };
+    const cells = drops => { const g = el('div', 'tc-cells'); for (const [id, w] of drops) { const d = ITEM_BY_ID[id], t = el('div', 'lb-drop' + (d.rarity === 'secret' ? ' sec' : '')); t.style.setProperty('--r', RARITY[d.rarity].color); t.title = `${d.name} · ${RARITY[d.rarity].name} · 초당 ${fmt(d.income)}`; t.append(pic({ id }, 'main'), el('em', '', pct(w))); g.append(t); } return g; };
+    const out = [];
+    // 1. 이클립스 럭키블럭: 4칸 + 버튼 3개
+    { const b = LUCKY_BLOCKS.eclipse, buys = el('div', 'tc-buys');
+      b.packs.forEach((k, n) => {
+        const bt = btn('', () => { if (buyBlocks('eclipse', n)) { sfx('buy'); toast(`이클립스 럭키블럭 ${k.n}개를 샀어요! 인벤토리에서 깔 수 있어요`); } else { sfx('bad'); toast('코인이 부족해요'); } panelSig = ''; refreshPanel(); }, S.coins < k.cost, 'lb-buy' + (n ? ' gold' : ''));
+        bt.append(el('small', '', `${k.n}x`)); if (k.was) bt.append(el('s', '', fmt(k.was))); bt.append(el('b', '', fmt(k.cost))); buys.append(bt);
+      });
+      out.push(card(img(b.icon), 'Eclipse Lucky Block', `이클립스 럭키블럭 · 가진 개수 ${blocksOf('eclipse')}개`, cells(b.drops), buys)); }
+    // 2. 캔디 케인 2배
+    { const on2 = cane2xOn();
+      out.push(card(img('cane'), 'Candy Cane 2x', on2 ? `켜짐 · ${clockText(S.cane2x - Date.now())} 남음` : '10분 동안 줍는 캔디 케인이 2배',
+        btn(on2 ? '사용 중' : `Price · ${fmt(CANE2X_COST)}`, () => { const e = buyCane2x(); toast(e || '캔디 케인 2배! 10분 동안 캔디 케인을 2개씩 주워요'); if (e) sfx('bad'); panelSig = ''; refreshPanel(); }, on2 || S.coins < CANE2X_COST, 'go tc-price'))); }
+    // 3. 도끼 강화
+    out.push(card(img('treebuster'), lv ? `${AXE_NAMES[lv - 1]} (${lv}단계)` : '도끼 없음', lv >= AXE_COSTS.length ? '모든 숲의 나무를 흔들 수 있어요!' : `다음: ${AXE_NAMES[lv]} → ${ZONES[TB_FORESTS[lv]].name} 나무`,
+      c === null ? el('p', 'ok center', '최고 단계예요') : btn(`${AXE_NAMES[lv]}로 강화 · ${fmt(c)}`, () => { const e = buyAxe(); toast(e || `${AXE_NAMES[S.axeLv - 1]}! 이제 ${ZONES[TB_FORESTS[S.axeLv - 1]].name} 나무를 흔들 수 있어요`); if (e) sfx('bad'); panelSig = ''; refreshPanel(); }, S.coins < c, 'go tc-price')));
+    out.push(el('p', 'muted', '나무 옆에서 들기(E)를 누르고 가만히 있으면 흔들려요. 떨어진 캐릭터는 들고 로비로 오면 인벤토리로 들어가요. 흔든 나무는 20초 쉬어요.'));
+    // 4. 숲 목록
     for (const k of TB_FORESTS) {
-      const A = TB_AREAS[k], ok = lv >= A.lv, r = el('div', 'axe-row' + (ok ? ' ok' : '')), g = el('div', 'axe-drops');
-      for (const [id, w] of A.drops) { const d = ITEM_BY_ID[id], t = el('div', 'lb-drop' + (d.rarity === 'secret' ? ' sec' : '')); t.style.setProperty('--r', RARITY[d.rarity].color); t.title = `${d.name} · ${RARITY[d.rarity].name} · 초당 ${fmt(d.income)}`; t.append(pic({ id }, 'main'), el('em', '', pct(w))); g.append(t); }
-      const h = el('b', '', `${A.tree} · ${AXE_NAMES[A.lv - 1]} 필요`); h.append(el('span', ok ? 'ok' : 'no', ok ? ' 흔들 수 있음' : ' 잠김'));
-      r.append(h, g); out.push(r);
+      const A = TB_AREAS[k], ok = lv >= A.lv;
+      const d = card(pic({ id: A.drops[A.drops.length - 1][0] }, 'main'), A.tree, `${AXE_NAMES[A.lv - 1]} 필요 · ${ok ? '흔들 수 있음' : '잠김'}`, cells(A.drops));
+      d.classList.add(ok ? 'ok' : 'lock'); out.push(d);
     }
     return out;
   },
@@ -1079,6 +1108,35 @@ const BUILD = {
     return out;
   },
   // 트리버스터 숲 퓨즈: 로얄 퓨즈와 같은 방식(재료 4개 -> 1시간 30분 -> 1개), 따로 돌아감
+  // 업데이트 6: 인첸트 머신 (퓨즈 머신 자리). 정각마다 줄마다 2개, 1초 지나면 SOLD OUT!!
+  enchant() {
+    const out = [];
+    if (S.fuse) out.push(row('진행 중이던 퓨즈', fuseLeft() <= 0 ? '완료! 결과를 받아 가세요' : `${fuseTime(fuseLeft())} 남음`, btn('퓨즈 보기', () => openPanel('fuse'), false, 'go')));
+    const wrap = el('div', 'ench'), side = el('div', 'ench-side'), list = el('div', 'ench-list');
+    for (const id of ['xb_soldier', 'milky']) { const d = el('div', 'ench-npc'); d.append(pic({ id }, 'main')); side.append(d); }
+    for (const [k, e] of Object.entries(ENCHANT)) {
+      const n = enchantStock(k), rw = el('div', 'ench-row' + (n ? '' : ' sold')), info = el('div', 'ench-info'), ic = el('img');
+      ic.src = iconURL(k === 'box' ? 'xmasblock' : k === 'book' ? 'enchant' : 'shard'); ic.alt = '';
+      info.append(el('b', '', e.name), el('small', 'ench-cost', fmt(e.cost)), el('small', 'muted', e.desc));
+      const act = el('div', 'ench-act');
+      act.append(el('small', 'ench-stock', `남은 수량 ${n}/${ENCHANT_STOCK}`));
+      act.append(n ? btn('Buy', () => { const res = buyEnchant(k); if (res.err) { sfx('bad'); toast(res.err); } else toast(res.msg); panelSig = ''; refreshPanel(); }, S.coins < e.cost, 'go') : el('span', 'sold-stamp', 'SOLD OUT!!'));
+      rw.append(ic, info, act); list.append(rw);
+    }
+    wrap.append(side, list); out.push(wrap);
+    { const nx = el('p', 'ench-next center', '다음 충전까지 '); nx.append(el('b', '', clockText(enchantNext()))); out.push(nx); }
+    out.push(el('p', 'muted center', `정각마다 줄마다 ${ENCHANT_STOCK}개씩 충전돼요. 하지만 1초 만에 다 팔려요!`));
+    return out;
+  },
+  // 업데이트 6: 이모트 고르기 (산 것만)
+  emote() {
+    const g = el('div', 'emote-grid pick');
+    for (const [id, e] of Object.entries(EMOTES)) if ((S.emotes || {})[id]) {
+      const b = btn('', () => { playEmote(id); openPanel('emote'); }, false, 'emote-cell' + (e.wide ? ' wide' : '')), im = el('img');
+      im.src = iconURL('emote_' + id); im.alt = ''; b.append(im, el('small', '', e.name)); g.append(b);
+    }
+    return g.children.length ? [g] : [el('p', 'muted center', '상점에서 이모트를 사면 여기서 쓸 수 있어요')];
+  },
   tbfuse() {
     if (S.tbfuse && tbFuseLeft() <= 0) {
       const d = el('div', 'fuse-done');
@@ -1151,6 +1209,9 @@ const BUILD = {
   ],
 };
 for (const b of document.querySelectorAll('#nav button,#tools button')) b.onclick = () => openPanel(b.dataset.panel);
+// 이모트 버튼: 이모트를 하나라도 사면 보임
+function refreshEmoteBtn() { const b = $('emote-btn'), h = !Object.keys(S.emotes || {}).length; if (b && b.hidden !== h) b.hidden = h; }
+refreshEmoteBtn();
 $('kick-go').onclick = () => NET.retake();
 $('kick-out').onclick = async () => { const err = await NET.signOut(); toast(err || '로그아웃했어요'); };
 $('p-close').onclick = () => { if (panel) openPanel(panel); };
@@ -1310,11 +1371,11 @@ function refreshPoll() {
   box.replaceChildren(head, el('p', 'pl-q', p.topic), bs, el('small', '', NET.user ? (mine ? '다시 누르면 바꿀 수 있어요' : 'W 또는 L을 눌러 투표하세요') : '로그인하면 투표할 수 있어요'));
 }
 function refreshHud() {
-  refreshPoll(); updateSong();
+  refreshPoll(); updateSong(); refreshEmoteBtn();
   if ($('tm-time') && S.trait) { setText('tm-time', fuseTime(traitLeft())); $('tm-fill').style.width = `${(1 - traitLeft() / TRAIT_MS) * 100}%`; }   // 트레이트 남은 시간: 글자와 막대만
   setText('h-income', `초당 ${fmt(totalIncome())}`);
   refreshAcct(); setText('h-speed', String(Math.floor(speedStat())));
-  setText('grab-t', R.player.block ? '까기' : R.player.carry ? '놓기' : !R.nearest && typeof nearTree === 'function' && nearTree() ? (R.tbShake ? '흔드는 중' : '흔들기') : !R.nearest && R.nearBuild ? { speed: '상점', fuse: '퓨즈', tbfuse: '숲 퓨즈', axe: '도끼', trait: '트레이트', spin: '룰렛', eggtower: '알 제작', incub: '부화기' }[R.nearBuild] : '들기');
+  setText('grab-t', R.player.block ? '까기' : R.player.carry ? '놓기' : !R.nearest && typeof nearTree === 'function' && nearTree() ? (R.tbShake ? '흔드는 중' : '흔들기') : !R.nearest && R.nearBuild ? { speed: '상점', fuse: '퓨즈', enchant: '인첸트', tbfuse: '숲 퓨즈', axe: '도끼', trait: '트레이트', spin: '룰렛', eggtower: '알 제작', incub: '부화기' }[R.nearBuild] : '들기');
   $('holdtip').hidden = !R.player.block;
   setText('inv-n', String(S.inv.length)); $('inv-n').hidden = !S.inv.length;
   const list = COMMANDS.filter(c => on(c.id)), key = list.map(c => c.id + Math.ceil(R.effects[c.id])).join();
@@ -1326,6 +1387,7 @@ function refreshHud() {
   refreshReq();
   refreshPanel();
   if (panel === 'eggtower' && $('lv-limegg-tower')) setText('lv-limegg-tower', `남은 시간 ${clockText(eventLeft('limegg'))}`);
+  if (panel === 'enchant') { const nx = document.querySelector('.ench-next b'); if (nx) nx.textContent = clockText(enchantNext()); }
   if (panel === 'incub' && $('hatch-time')) setText('hatch-time', `남은 시간 ${clockText(hatchLeft())}`);
   if (panel === 'incub' && S.hatch && hatchLeft() <= 0 && $('hatch-time')) { panelSig = ''; refreshPanel(); }
   if (panel === 'tbfuse' && $('tbfuse-time')) { setText('tbfuse-time', fuseTime(tbFuseLeft())); $('tbfuse-fill').style.width = (1 - tbFuseLeft() / BALANCE.fuseMs) * 100 + '%'; if (tbFuseLeft() <= 0) { panelSig = ''; refreshPanel(); } }

@@ -20,6 +20,40 @@ function toWorld(x, y) {
 const hitBuilding = q => liveBuildings().find(k => { const b = BUILDINGS[k]; return Math.abs(q.x - b.x) < b.w / 2 && q.y > b.y - b.h && q.y < b.y + 14; }) || null;
 const isHot = k => R.nearBuild === k || hoverBuild === k;
 
+// 업데이트 6: 금테 배지 (알 타워·부화기·트레이트 머신·인첸트 머신 이름표)
+function goldLabel(text, x, y, size, color = '#fff6d8', back = '#1a1238ee') {
+  ctx.font = `800 ${size}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(text).width + size * 1.4, h = size * 1.75;
+  const g = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0); g.addColorStop(0, '#8a5a12'); g.addColorStop(0.5, '#ffe9a8'); g.addColorStop(1, '#8a5a12');
+  ctx.save(); ctx.shadowColor = '#0008'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
+  ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x - w / 2 - 2, y - h / 2 - 2, w + 4, h + 4, h / 2 + 2); ctx.fill(); ctx.restore();
+  ctx.fillStyle = back; ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2); ctx.fill();
+  ctx.fillStyle = '#ffffff18'; ctx.beginPath(); ctx.roundRect(x - w / 2 + 3, y - h / 2 + 2, w - 6, h * 0.4, h / 3); ctx.fill();
+  ctx.fillStyle = color; ctx.fillText(text, x, y + 0.5);
+}
+// 바닥 빛 웅덩이 + 떠오르는 반짝이
+function lightPool(x, y, r, color, t, n = 6) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  glow(ctx, x, y, r, color, 0.35, r * 0.38);
+  if (!calmMotion) for (let i = 0; i < n; i++) { const f = (t * 0.45 + i / n) % 1; ctx.globalAlpha = Math.sin(f * Math.PI) * 0.9; star(ctx, x + Math.sin(i * 2.4 + t * 0.7) * r * 0.55, y - f * 120, 2 + (i % 3), i % 2 ? '#ffffff' : color); }
+  ctx.restore();
+}
+// 원형 진행 게이지 (f: 0~1)
+function ringGauge(x, y, r, f, color, t) {
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.lineWidth = 7; ctx.strokeStyle = '#140d2ccc'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+  ctx.lineWidth = 4; const g = ctx.createLinearGradient(x - r, y - r, x + r, y + r); g.addColorStop(0, '#fff6d8'); g.addColorStop(1, color);
+  ctx.strokeStyle = g; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(f, 0.02, 1)); ctx.stroke();
+  const a = -Math.PI / 2 + TAU * clamp(f, 0.02, 1); glow(ctx, x + Math.cos(a) * r, y + Math.sin(a) * r, 10, '#ffffff', 0.9);
+  ctx.restore();
+}
+// 완료 빛줄기 (회전)
+function readyRays(x, y, r, color, t) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(calmMotion ? 0 : t * 0.6); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(0, 0, 4, 0, 0, r); g.addColorStop(0, color + 'aa'); g.addColorStop(1, color + '00'); ctx.fillStyle = g;
+  for (let i = 0; i < 10; i++) { const a = i * TAU / 10; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a - 0.12) * r, Math.sin(a - 0.12) * r); ctx.lineTo(Math.cos(a + 0.12) * r, Math.sin(a + 0.12) * r); ctx.fill(); }
+  ctx.restore();
+}
 function label(text, x, y, size, color, back) {
   ctx.font = `800 ${size}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (back) {
@@ -88,7 +122,7 @@ function render(dt = 0.016) {
   if (S.pet && R.petPos && vis(R.petPos.y, 100)) list.push([R.petPos.y + 20, () => drawPet(t)]);
   for (const o of R.owners) if (vis(o.y, 150)) list.push([o.state === 'sleep' ? o.y + 10 : o.y + 30, () => drawOwner(o, t)]);
   ZONES.forEach((z, i) => { if (z.terrain === 'trees') FEATURES[i].forEach((f, n) => { if (vis(f.y, 170)) list.push([f.y + f.r * 0.5, () => drawTree(f, n, t)]); }); });
-  if (vis(SHOP.y, 180)) list.push([SHOP.y, () => drawShop(t)], [FUSE.y, () => { if (fuseVisible()) drawFuse(t); else drawHolyShadow(); }], [TRIO_AT.y, () => drawTraitShadow(t)]);
+  if (vis(SHOP.y, 180)) list.push([SHOP.y, () => drawShop(t)], [FUSE.y, () => drawEnchant(t)], [TRIO_AT.y, () => drawTraitShadow(t)]);
   if (vis(PEN.y, 260)) {
     list.push([PEN.y - 4, () => { baked('fenceB' + (S.penSkin || ''), PEN.x - 14, PEN.y - 30, PEN.w + 28, 60, q => drawFence(q.c, q, PEN.y - 10, true, S.penSkin)); if (S.penSkin === 'lights') drawFenceBulbs(ctx, PEN.y - 10, t); }], [PEN.y + PEN.h + 6, () => { baked('fenceF' + (S.penSkin || ''), PEN.x - 14, PEN.y + PEN.h - 36, PEN.w + 28, 64, q => drawFence(q.c, q, PEN.y + PEN.h - 14, false, S.penSkin)); if (S.penSkin === 'lights') drawFenceBulbs(ctx, PEN.y + PEN.h - 14, t); }]);
     S.pen.forEach((it, n) => { const c = penPos(n); list.push([c.y + 22, () => drawPenItem(it, c, t, n)]); });
@@ -109,6 +143,7 @@ function render(dt = 0.016) {
   ctx.globalAlpha = 1;
   ctx.restore();
   drawOverlay(t);
+  drawEclipseIntro();
   drawMinimap();
   if (stick && stick.moved) {
     const sx = stick.x / view.scale, sy = stick.y / view.scale;
@@ -125,7 +160,7 @@ function drawTBGround(camY, t) {
     if (y > camY + view.h + 40 || y + WORLD.zoneH + EDGE < camY - 40) continue;
     ctx.drawImage(ground(k), 0, y, WORLD.w, WORLD.zoneH + EDGE);
   }
-  if (eventOn('eclipse')) drawSpaceTB(camY, t);   // 업데이트 5: 이클립스 중에는 우주 느낌
+  drawEclipseWorld(camY, t);   // 이클립스 중에는 우주 (eclipse.js, 월드 고정이라 땅과 같이 움직임)
   for (const k of TB_IDS) if (zoneTop(k) + 26 > camY - 30 && zoneTop(k) < camY + view.h) label(k === TB_HUB ? 'TREE BUSTER × 서버 터뜨리기' : `${ZONES[k].name} · 도끼 ${TB_AREAS[k].lv}단계`, WORLD.w / 2, zoneTop(k) + 26, 16, '#ffffff', k === TB_HUB ? '#2f6a2ae6' : shade(TB_COLORS[TB_AREAS[k].lv].dark, -0.2) + 'e6');
 }
 // 나무: 흔드는 중이면 흔들림 + 진행 막대, 쉬는 중이면 남은 초, 도끼가 모자라면 자물쇠
@@ -133,6 +168,7 @@ function drawTBTree(tr, t) {
   const q = R.tbShake, mine = q && q.tr.key === tr.key, rest = treeRest(tr), locked = S.axeLv < tr.lv;
   const sway = mine && !calmMotion ? Math.sin(t * 30) * 0.12 : calmMotion ? 0 : Math.sin(t * 1.2 + tr.n) * 0.025;
   if (!locked && !rest && dist(R.player, tr) < 140) glow(ctx, tr.x, tr.y - 80, 90, TB_COLORS[tr.lv].glow, 0.25);
+  if (R.eclA > 0) { glow(ctx, tr.x, tr.y - 80, 95, '#ffb02a', 0.22 * R.eclA); glow(ctx, tr.x, tr.y + 6, 60, '#ffe9a8', 0.18 * R.eclA, 18); }   // 이클립스: 나무 뒤 금빛
   if (rest || locked) ctx.globalAlpha = 0.75;
   pen.move(tr.x, tr.y, () => tbTreeArt(pen, tr.lv, sway, t));
   ctx.globalAlpha = 1;
@@ -162,16 +198,6 @@ function drawConcert(t) {
 }
 // ---------- 업데이트 5: 트리버스터 겨울 ----------
 // 이클립스 중 트리버스터 맵: 남보라 우주 하늘 + 별 + 하늘의 이클립스와 고리 행성 (바닥 위, 나무 아래)
-function drawSpaceTB(camY, t) {
-  const y0 = Math.max(camY - 40, TB_TOP - 400), h = view.h + 80;
-  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#4a3a9a'; ctx.fillRect(-40, y0, view.w + 80, h); ctx.restore();
-  ctx.save(); ctx.globalAlpha = 0.5; const g = ctx.createLinearGradient(0, y0, 0, y0 + h); g.addColorStop(0, '#06031a'); g.addColorStop(1, '#1a0a3a'); ctx.fillStyle = g; ctx.fillRect(-40, y0, view.w + 80, h); ctx.restore();
-  for (let i = 0; i < 120; i++) { const x = (i * 137.1) % view.w, y = camY + ((i * 89.7) % view.h); ctx.globalAlpha = calmMotion ? 0.7 : 0.4 + Math.abs(Math.sin(t * 1.5 + i)) * 0.6; star(ctx, x, y, i % 9 ? 1.6 : 3.6, i % 4 ? '#ffffff' : '#ffd23f'); }
-  ctx.globalAlpha = 1;
-  const px = view.w - 80, py = camY + 150; glow(ctx, px, py, 120, '#ffb02a', 0.35); pen.move(px, py, () => eclipseArt(pen, 40, false), calmMotion ? 0 : Math.sin(t * 0.3) * 0.1);
-  const qx = 70, qy = camY + view.h - 220; glow(ctx, qx, qy, 70, '#7a6aff', 0.3); pen.circ(qx, qy, 24, '#7a6aff', 2.4);
-  ctx.save(); ctx.translate(qx, qy); ctx.rotate(-0.3); ctx.beginPath(); ctx.ellipse(0, 0, 42, 9, 0, 0, TAU); ctx.lineWidth = 3; ctx.strokeStyle = '#ffd23f'; ctx.stroke(); ctx.restore();
-}
 function drawSpinner(t) {
   const hot = isHot('spin'), ready = S.spins > 0;
   if (hot || ready) glow(ctx, SPIN_AT.x, SPIN_AT.y - 60, 100, '#ffb02a', ready ? 0.45 + Math.sin(t * 4) * 0.12 : 0.3);
@@ -180,15 +206,23 @@ function drawSpinner(t) {
 }
 function drawEggTower(t) {
   const hot = isHot('eggtower'), ok = (S.shards || 0) >= SHARD_PER_EGG || (eventOn('limegg') && (S.shards || 0) >= EGGS.limited.cost);
+  lightPool(EGG_TOWER.x, EGG_TOWER.y, 70, '#ffe9a8', t);
+  if (ok) readyRays(EGG_TOWER.x, EGG_TOWER.y - 100, 70, '#ffd23f', t);
   if (hot || ok) glow(ctx, EGG_TOWER.x, EGG_TOWER.y - 60, 90, '#ffe9a8', 0.35);
   drawBuilding('eggtower', EGG_TOWER.x, EGG_TOWER.y, 0.8);
-  label(`알 제작 · 조각 ${S.shards || 0}/${SHARD_PER_EGG}`, EGG_TOWER.x, EGG_TOWER.y + 18, 11, ok ? '#3a1c08' : '#ffffff', ok ? '#ffd23f' : '#140d2ce6');
+  const fs = Math.min(1, (S.shards || 0) / SHARD_PER_EGG);
+  ctx.fillStyle = '#140d2ccc'; ctx.beginPath(); ctx.roundRect(EGG_TOWER.x - 34, EGG_TOWER.y + 32, 68, 6, 3); ctx.fill();
+  ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.roundRect(EGG_TOWER.x - 33, EGG_TOWER.y + 33, 66 * Math.max(0.03, fs), 4, 2); ctx.fill();
+  goldLabel(`알 제작 · 조각 ${S.shards || 0}/${SHARD_PER_EGG}`, EGG_TOWER.x, EGG_TOWER.y + 18, 11, ok ? '#ffe9a8' : '#fff6d8');
 }
 function drawIncubator(t) {
   const hot = isHot('incub'), left = hatchLeft(), ready = S.hatch && left <= 0;
+  lightPool(INCUB.x, INCUB.y, 75, ready ? '#ffd23f' : '#ffb04a', t);
+  if (ready) readyRays(INCUB.x, INCUB.y - 70, 90, '#ffd23f', t);
   if (hot || S.hatch) glow(ctx, INCUB.x, INCUB.y - 60, 100, ready ? '#ffd23f' : '#ffb04a', 0.35 + (calmMotion ? 0 : Math.sin(t * 3) * 0.1));
   drawBuilding('incubator', INCUB.x, INCUB.y, 0.8);
-  label(ready ? '부화 완료! 눌러서 받기' : S.hatch ? `부화 중 ${clockText(left)}` : `펫 부화기 · 알 ${totalEggs()}개`, INCUB.x, INCUB.y + 18, 11, ready ? '#3a1c08' : '#08251f', ready ? '#ffd23f' : '#cfefff');
+  if (S.hatch && !ready) ringGauge(INCUB.x + 52, INCUB.y - 100, 14, 1 - left / HATCH_MS, '#ffb04a', t);
+  goldLabel(ready ? '부화 완료! 눌러서 받기' : S.hatch ? `부화 중 ${clockText(left)}` : `펫 부화기 · 알 ${totalEggs()}개`, INCUB.x, INCUB.y + 18, 11, ready ? '#ffe9a8' : '#fff6d8');
 }
 let caneSprite = null;
 function drawCane(c, t) {
@@ -321,6 +355,7 @@ function drawGroundItem(it, t) {
   const d = defOf(it), fall = Math.max(0, it.fall), age = R.time - it.born, pop = fall > 0 ? 1 : Math.min(1, 0.4 + age * 4), size = 82 * pop, near = it === R.nearest;
   drawAura(ctx, d.rarity, it.x, it.y, t);
   if (it.gold) glow(ctx, it.x, it.y + 4, 46, '#ffd23f', 0.4);
+  if (it.wild && fall <= 0) { glow(ctx, it.x, it.y, 60, '#ffcf33', 0.3 + (calmMotion ? 0 : Math.sin(t * 3) * 0.1)); label('퓨즈 캐릭터 · 안 사라짐', it.x, it.y + 46, 10, '#4a2800', '#ffcf33ee'); }
   shadow(ctx, it.x, it.y + 27, 24 * (1 - Math.min(0.6, fall)), 0.6);
   if (near) { ctx.save(); ctx.translate(it.x, it.y + 27); ctx.scale(1, 0.42); ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 33 + Math.sin(t * 8) * 2, 0, TAU); ctx.stroke(); ctx.restore(); }
   const fade = it.life - age < 3 && !calmMotion && Math.sin(t * 18) > 0;
@@ -392,6 +427,17 @@ function drawBuilding(id, x, y, k) {
   shadow(ctx, x, y + 2, b.box[2] * k * 0.42, 0.7);
   ctx.drawImage(buildingSprite(id), x + b.box[0] * k, y + b.box[1] * k, b.box[2] * k, b.box[3] * k);
 }
+// 업데이트 6: 인첸트 머신 (퓨즈 머신 자리). 정각 1초 동안만 충전, 나머지는 SOLD OUT!!
+function drawEnchant(t) {
+  const { x, y } = FUSE, hot = isHot('enchant'), open = enchantOpenNow();
+  lightPool(x, y, 80, '#b98aff', t);
+  if (open) readyRays(x, y - 90, 110, '#ffe14a', t);
+  glow(ctx, x, y - 90, 90, '#b98aff', hot ? 0.5 : 0.3 + (calmMotion ? 0 : Math.sin(t * 2) * 0.06));
+  drawBuilding('enchant', x, y, 0.8);
+  if (!calmMotion) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 5; i++) { const a = t * 1.4 + i * TAU / 5; star(ctx, x + Math.cos(a) * 40, y - 92 + Math.sin(a) * 14, 3, i % 2 ? '#ffffff' : '#d8b8ff'); } ctx.restore(); }
+  if (S.fuse) label(fuseLeft() <= 0 ? '퓨즈 완료! 눌러서 받기' : `퓨즈 ${fuseTime(fuseLeft())}`, x, y - 150, 11, '#4a2800', '#ffcf33ee');
+  goldLabel(open ? '지금 충전! 빨리!' : hot ? '눌러서 인첸트' : '인첸트 머신', x, y + 18, 12, open ? '#ffe14a' : '#fff6d8');
+}
 function drawFuse(t) {
   const hot = isHot('fuse'), run = !!S.fuse, left = fuseLeft(), ready = run && left <= 0, k = run ? 1 - left / BALANCE.fuseMs : 0;
   const x = FUSE.x + 4 + (run && !ready && !calmMotion ? Math.sin(t * 30) * 0.6 : 0), y = FUSE.y, sx = x + 17, sy = y - 28;   // sx, sy: 셔터 가운데
@@ -452,17 +498,28 @@ function drawTraitShadow(t) {
 // 공개된 트레이트 머신: 돌리는 중이면 흔들림 + 진행 막대, 다 되면 반짝
 function drawTraitMachine(t, x, y, k) {
   const hot = isHot('trait'), run = !!S.trait, left = traitLeft(), ready = run && left <= 0, f = run ? 1 - left / TRAIT_MS : 0;
+  lightPool(x, y, 80, ready ? '#ffe14a' : '#ff7ad9', t);
+  if (ready) readyRays(x, y - 80, 110, '#ffe14a', t);
+  if (run && !ready && !calmMotion) {   // 돌아가는 중: 분홍 에너지 링 + 스파크
+    ctx.save(); ctx.translate(x, y - 70); ctx.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 2; k++) { ctx.save(); ctx.scale(1, 0.4); ctx.rotate(t * (k ? -1.6 : 2.2)); ctx.setLineDash([18, 12]); ctx.lineWidth = 3; ctx.strokeStyle = k ? '#ffb6e0aa' : '#ff7ad9cc'; ctx.beginPath(); ctx.arc(0, 0, 56 + k * 12, 0, TAU); ctx.stroke(); ctx.restore(); }
+    for (let i = 0; i < 6; i++) { const a = t * 3 + i * TAU / 6, f = (t * 2 + i / 6) % 1; ctx.globalAlpha = 1 - f; star(ctx, Math.cos(a) * (30 + f * 40), Math.sin(a) * (14 + f * 16) - f * 20, 3, '#ffffff'); }
+    ctx.restore();
+  }
   if (hot || ready || eventOn('traitluck')) glow(ctx, x, y - 70, 110, ready ? '#ffe14a' : '#ff7ad9', 0.4 + (ready ? Math.sin(t * 5) * 0.15 : 0));
   drawBuilding('traitmachine', x + (run && !ready && !calmMotion ? Math.sin(t * 30) * 0.6 : calmMotion ? 0 : Math.sin(t * 2) * 0.4), y, k);
   if (run && !ready) {
+    const g = ctx.createLinearGradient(x - 38, 0, x + 38, 0); g.addColorStop(0, '#8a5a12'); g.addColorStop(0.5, '#ffe9a8'); g.addColorStop(1, '#8a5a12');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x - 38, y - 34, 76, 12, 6); ctx.fill();
     ctx.fillStyle = '#1a1038'; ctx.beginPath(); ctx.roundRect(x - 36, y - 32, 72, 8, 4); ctx.fill();
-    ctx.fillStyle = '#ff7ad9'; ctx.beginPath(); ctx.roundRect(x - 35, y - 31, 70 * Math.max(0.03, f), 6, 3); ctx.fill();
+    const pg = ctx.createLinearGradient(x - 35, 0, x + 35, 0); pg.addColorStop(0, '#ff7ad9'); pg.addColorStop(1, '#ffb6e0');
+    ctx.fillStyle = pg; ctx.beginPath(); ctx.roundRect(x - 35, y - 31, 70 * Math.max(0.03, f), 6, 3); ctx.fill();
   }
   if (ready) { star(ctx, x, y - 80, 16 + Math.sin(t * 6) * 2, '#fff3a0'); label('?', x, y - 79, 20, '#ffffff'); }
   if (eventOn('traitluck')) label(`특성럭 ${clockText(eventLeft('traitluck'))}`, x, y - 150, 11, '#3a0d2c', '#ff9ad0ee');
-  if (ready) label('완료! 눌러서 받기', x, y + 18, 13, '#4a2800', '#ffe14a');
-  else if (run) label(fuseTime(left), x, y + 18, 13, '#ffe0f4', '#3a1c4aee');
-  else label(hot ? '눌러서 트레이트' : '트레이트 머신', x, y + 18, 13, hot ? '#3a0d2c' : '#ffffff', hot ? '#ff9ad0' : '#140d2ce6');
+  if (ready) goldLabel('완료! 눌러서 받기', x, y + 18, 13, '#ffe9a8');
+  else if (run) goldLabel(fuseTime(left), x, y + 18, 13, '#ffe0f4', '#3a1c4aee');
+  else goldLabel(hot ? '눌러서 트레이트' : '트레이트 머신', x, y + 18, 13, hot ? '#ffb6e0' : '#fff6d8');
 }
 // 맵 위 럭키블럭 (관리자 스폰)
 function drawGift(g, t) {
@@ -510,8 +567,17 @@ function drawPlayer(p, t) {
     ctx.save(); ctx.translate(p.x + 20 * f, p.y + 6); ctx.scale(f, 1); ctx.rotate(0.25 + (calmMotion ? 0 : Math.sin(t * 3 + p.walk) * 0.06)); ctx.drawImage(weaponImg(S.weapon), -22, -40, 44, 44); ctx.restore();
   }
   ctx.globalAlpha = 1;
+  if (emoteOn() && !p.carry && !p.block) drawEmoteBubble(p, t);
   if (p.block) { const y = p.y - 80 + Math.sin(t * 3) * 3; glow(ctx, p.x, y, 50, '#9f8cff', 0.55 + Math.sin(t * 5) * 0.12); ctx.drawImage(icon(blockIcon(p.block)), p.x - 38, y - 38, 76, 76); }
   if (p.carry) { const y = p.y - 74 + Math.sin(p.walk * 2) * 2.4; drawAura(ctx, defOf(p.carry).rarity, p.x, y, t); drawItem(ctx, p.carry.id, lookOf(p.carry), p.x, y, 72, t, p.carry.uid); drawTraits(ctx, pen, p.carry, p.x, y, 72, t); }
+}
+function drawEmoteBubble(p, t) {
+  const f = (R.time - R.emote.at) / EMOTE_SEC, pop = Math.min(1, f * 8), y = p.y - 84 - (calmMotion ? 0 : Math.sin(t * 4) * 2);
+  ctx.save(); ctx.globalAlpha = Math.min(1, (1 - f) * 5); ctx.translate(p.x, y); ctx.scale(pop, pop);
+  ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#120a24'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(-26, -24, 52, 44, 16); ctx.moveTo(-6, 20); ctx.lineTo(0, 30); ctx.lineTo(6, 20); ctx.fill(); ctx.stroke();
+  ctx.drawImage(icon('emote_' + R.emote.id), -20, -22, 40, 40);
+  ctx.restore();
 }
 let vignette, vigKey = '';
 function drawOverlay(t) {
