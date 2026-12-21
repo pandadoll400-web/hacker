@@ -277,7 +277,7 @@ function winterRows() {
   out.push(el('h3', '', `펫${S.pet ? ' · ' + PETS[S.pet].name + ' 장착 중 (' + PETS[S.pet].desc + ')' : ''}`), g);
   return out;
 }
-let spinning = false, wheelAngle = 0;
+let spinning = false, wheelAngle = 0, wheelWin = '';
 // 우리 스킨 미리보기 (울타리 한 줄)
 const skinURLs = {};
 const skinPreview = id => skinURLs[id] || (skinURLs[id] = layer(280, 40, c => { c.scale(0.5, 0.5); c.translate(-(PEN.x - 14), -(PEN.y - 34)); drawFence(c, mkPen(c), PEN.y - 10, true, id); if (id === 'lights') drawFenceBulbs(c, PEN.y - 10, 0); }).toDataURL());
@@ -1014,20 +1014,21 @@ const BUILD = {
   },
   // 업데이트 5: 이클립스 룰렛 (판이 돌고 멈춘 칸이 상품)
   spin() {
-    const wrap = el('div', 'wheel-wrap'), cv2 = wheelCanvas(300), ptr = el('i', 'wheel-ptr');
+    const wrap = el('div', 'wheel-wrap' + (spinning ? ' run' : '')), cv2 = wheelCanvas(300), ptr = el('i', 'wheel-ptr');
     cv2.className = 'wheel'; cv2.style.transform = `rotate(${wheelAngle}deg)`;
-    wrap.append(cv2, ptr);
+    wrap.append(el('i', 'wheel-rays'), el('i', 'wheel-halo'), cv2, ptr);
     const go = btn(spinning ? '돌아가는 중...' : S.spins ? '돌리기! (1회)' : '돌릴 수 있는 횟수가 없어요', () => {
       const k = spinWheel(); if (k === null) return;
-      spinning = true; sfx('click'); panelSig = ''; refreshPanel();
+      spinning = true; sfx('click'); panelSig = ''; refreshPanel(); wheelWin = '';
       const seg = 360 / WHEEL.length, target = 360 * 5 + (360 - (k + 0.5) * seg) - (wheelAngle % 360);
       wheelAngle += target;
       const w = document.querySelector('.wheel'); if (w) { w.style.transition = 'transform 3.2s cubic-bezier(.12,.7,.15,1)'; w.style.transform = `rotate(${wheelAngle}deg)`; }
-      setTimeout(() => { spinning = false; const p = WHEEL[k]; toast(p.coins ? `이클립스 룰렛: ${p.name} 코인!` : `이클립스 룰렛: ${p.name}! 인벤토리에서 까세요`); sfx(p.block ? 'abuse' : 'win'); burst(SPIN_AT.x, SPIN_AT.y - 80, p.color, 40); panelSig = ''; refreshPanel(); }, calmMotion ? 300 : 3300);
+      setTimeout(() => { spinning = false; const p = WHEEL[k]; wheelWin = p.name; toast(p.coins ? `이클립스 룰렛: ${p.name} 코인!` : `이클립스 룰렛: ${p.name}! 인벤토리에서 까세요`); sfx(p.block ? 'abuse' : 'win'); burst(SPIN_AT.x, SPIN_AT.y - 80, p.color, 40); panelSig = ''; refreshPanel(); }, calmMotion ? 300 : 3300);
     }, !S.spins || spinning, 'go wide');
     const table = el('div', 'wheel-odds');
     for (const w of WHEEL) { const d = el('span', ''); d.style.setProperty('--c', w.color); d.append(el('b', '', w.name), el('em', '', w.pct + '%')); table.append(d); }
-    return [wrap, go, el('p', 'muted center', '이클립스가 매시 정각에 열릴 때마다 1회(쌓이지 않음). 관리자가 모두에게 줄 때도 1회'), table];
+    const win = wheelWin ? [el('div', 'wheel-win', wheelWin + '!')] : [];
+    return [wrap, ...win, go, el('p', 'muted center', '이클립스가 매시 정각에 열릴 때마다 1회(쌓이지 않음). 관리자가 모두에게 줄 때도 1회'), table];
   },
   eggtower() {
     const n = S.shards || 0, out = [];
@@ -1129,9 +1130,9 @@ const BUILD = {
     }
     wrap.append(side, list); out.push(wrap);
     { const nx = el('p', 'ench-next center', '다음 충전까지 '); nx.append(el('b', '', clockText(enchantNext()))); out.push(nx); }
-    if (NET.admin) {   // 관리자: 모두에게 수량 추가 (1초 뒤 사라지고 SOLD OUT)
+    if (NET.admin) {   // 관리자: 모두에게 수량 추가
       const ad = el('div', 'ench-admin'); ad.append(el('b', '', '관리자 · 모두에게 수량 추가'));
-      for (const c of [1, 2, 5]) ad.append(btn(`+${c}개`, async () => { const er = await NET.sendEnchant(c); toast(er || `줄마다 ${c}개 추가! 1초 뒤 SOLD OUT`); sfx(er ? 'bad' : 'win'); }, false, 'go'));
+      for (const c of [1, 2, 5]) ad.append(btn(`+${c}개`, async () => { const er = await NET.sendEnchant(c); toast(er || `줄마다 ${c}개 추가!`); sfx(er ? 'bad' : 'win'); }, false, 'go'));
       out.push(ad);
     }
     return out;
@@ -1323,6 +1324,30 @@ function refreshEvents() {
     $('events').replaceChildren(...live.map(id => { const d = el('div', 'ev'), i = el('img'), s = el('span'); i.src = iconURL(id); i.alt = d.title = EVENTS[id].name; s.id = 'ev-' + id; d.append(i, s); return d; }));
   }
   for (const id of live) setText('ev-' + id, clockText(eventLeft(id)));
+  refreshEclipseHud(tbIn && live.includes('eclipse'));
+}
+// 이클립스 HUD: 트리버스터 안에서 이클립스 중이면 위 가운데에 금빛 일식 배지 (코로나 회전, 남은 시간, 진행 막대)
+let eclHudOn = false, eclHudMax = 0;
+function refreshEclipseHud(on) {
+  const box = $('eclhud');
+  if (!box) return;
+  $('app').classList.toggle('ecl', on);
+  if (on !== eclHudOn) {
+    eclHudOn = on; box.hidden = !on; eclHudMax = 0;
+    if (!on) { box.replaceChildren(); return; }
+    const orb = el('div', 'eh-orb'), img = el('img'), body = el('div', 'eh-body'), bar = el('div', 'eh-bar'), fill = el('i'), tm = el('b', 'eh-time');
+    img.src = iconURL('eclipse'); img.alt = ''; orb.append(el('i', 'eh-corona'), el('i', 'eh-corona b'), img);
+    fill.id = 'eh-fill'; bar.append(fill); tm.id = 'eh-time';
+    const ttl = el('div', 'eh-top'); ttl.append(el('b', 'eh-title', 'ECLIPSE'), el('em', 'eh-mul', `x${TRAITS.eclipse.mul}`));
+    body.append(ttl, el('small', 'eh-sub', '이클립스 변이 · 맵이 우주로'), bar);
+    box.replaceChildren(orb, body, tm);
+    box.setAttribute('role', 'status'); box.setAttribute('aria-label', '이클립스 진행 중');
+  }
+  if (!on) return;
+  const left = eventLeft('eclipse');
+  eclHudMax = Math.max(eclHudMax, left, 60000);
+  setText('eh-time', clockText(left));
+  $('eh-fill').style.transform = `scaleX(${Math.max(0, Math.min(1, left / eclHudMax))})`;
 }
 function setText(id, v) { const n = $(id); if (n.textContent !== v) n.textContent = v; }
 // 콘서트 노래: 직접 만든 8마디 신나는 루프 (베이스 + 멜로디 + 드럼). 소리 켜짐 + 트리버스터 안 + 콘서트 중일 때만

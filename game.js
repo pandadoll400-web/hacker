@@ -956,6 +956,8 @@ function enchantStock(k, now = Date.now()) {
 function buyEnchant(k, now = Date.now()) {
   const e = ENCHANT[k];
   if (!e) return { err: '없는 상품이에요' };
+  // 정각 충전이든 관리자 추가든 절대 못 삼: 누르면 항상 바로 SOLD OUT!!
+  if (!ENCHANT_BUYABLE) return { err: 'SOLD OUT!!' };
   const sl = enchantSlot(now);
   if (enchantStock(k, now) <= 0) return { err: 'SOLD OUT!!' };
   if (S.coins < e.cost) return { err: '코인이 부족해요' };

@@ -525,6 +525,7 @@ const ENCHANT = {
   book: { name: '인첸트 북', cost: 2500, desc: '인벤토리 캐릭터 하나에 랜덤 특성 1개' },
   gold: { name: '황금 가루', cost: 2500, desc: '인벤토리 캐릭터 하나를 황금으로' },
 };
+let ENCHANT_BUYABLE = false;    // false: 수량이 보여도 누르면 항상 SOLD OUT!! (아무도 못 얻음)
 const ENCHANT_STOCK = 2, ENCHANT_OPEN_MS = 1000, HOUR_MS = 3600000;
 // 업데이트 6: 트리버스터 상점 캔디 케인 2배 (10분)
 const CANE2X_COST = 5e8, CANE2X_MS = 10 * 60 * 1000;

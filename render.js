@@ -200,9 +200,13 @@ function drawConcert(t) {
 // 이클립스 중 트리버스터 맵: 남보라 우주 하늘 + 별 + 하늘의 이클립스와 고리 행성 (바닥 위, 나무 아래)
 function drawSpinner(t) {
   const hot = isHot('spin'), ready = S.spins > 0;
-  if (hot || ready) glow(ctx, SPIN_AT.x, SPIN_AT.y - 60, 100, '#ffb02a', ready ? 0.45 + Math.sin(t * 4) * 0.12 : 0.3);
+  lightPool(SPIN_AT.x, SPIN_AT.y, 80, ready ? '#ffd23f' : '#b98aff', t);
+  if (ready) readyRays(SPIN_AT.x, SPIN_AT.y - 70, 95, '#ffd23f', t);
+  if (hot || ready) glow(ctx, SPIN_AT.x, SPIN_AT.y - 60, 100, '#ffb02a', ready ? 0.45 + (calmMotion ? 0 : Math.sin(t * 4) * 0.12) : 0.3);
   drawBuilding('spinner', SPIN_AT.x, SPIN_AT.y, 0.8);
-  label(ready ? '이클립스 룰렛 · 1회 남음!' : '이클립스 룰렛', SPIN_AT.x, SPIN_AT.y + 18, 12, ready ? '#3a1c08' : '#ffffff', ready ? '#ffd23f' : '#140d2ce6');
+  // 둘레를 도는 금빛 반짝이 3개
+  if (!calmMotion) for (let k = 0; k < 3; k++) { const a = t * 1.6 + k * TAU / 3; star(ctx, SPIN_AT.x + Math.cos(a) * 62, SPIN_AT.y - 60 + Math.sin(a) * 22, 4 + Math.sin(t * 5 + k) * 1.5, k % 2 ? '#ffffff' : '#ffe14a'); }
+  goldLabel(ready ? '이클립스 룰렛 · 1회 남음!' : '이클립스 룰렛', SPIN_AT.x, SPIN_AT.y + 18, 12, ready ? '#ffe9a8' : '#fff6d8');
 }
 function drawEggTower(t) {
   const hot = isHot('eggtower'), ok = (S.shards || 0) >= SHARD_PER_EGG || (eventOn('limegg') && (S.shards || 0) >= EGGS.limited.cost);

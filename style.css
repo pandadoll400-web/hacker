@@ -450,11 +450,20 @@ button.tb-btn{background:linear-gradient(#7ad65e,#2f8a3a);color:#06260e;border-c
 .tb-ev b{font-size:14px;line-height:1.15}.tb-ev em{font-style:normal;font-size:11px;color:var(--dim)}
 .tb-ev .tb-st{font-size:11px;color:var(--dim);font-weight:700}
 .tb-ev.on{border-color:var(--yl);background:#2a1f10;box-shadow:0 0 12px #ffe14a44}.tb-ev.on .tb-st{color:var(--yl)}
-.wheel-wrap{position:relative;width:min(300px,80vw);margin:4px auto 10px}
-.wheel{display:block;width:100%;height:auto;border-radius:50%}
-.wheel-ptr{position:absolute;left:50%;top:-6px;width:0;height:0;margin-left:-13px;border:13px solid transparent;border-top:24px solid #ff5a6a;filter:drop-shadow(0 2px 0 #1a1230)}
-.wheel-odds{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:8px}
-.wheel-odds span{display:flex;justify-content:space-between;gap:4px;padding:5px 8px;border-radius:9px;background:#140d2c;border-left:5px solid var(--c);font-size:12px}
+/* 이클립스 룰렛: 우주 빛줄기 + 금빛 후광 + 보석 포인터 */
+.wheel-wrap{position:relative;width:min(300px,80vw);margin:14px auto 14px;isolation:isolate}
+.wheel-rays{position:absolute;inset:-18%;z-index:-2;border-radius:50%;background:repeating-conic-gradient(from 0deg,#ffd23f2e 0 6deg,transparent 6deg 18deg);-webkit-mask:radial-gradient(circle,#000 35%,transparent 70%);mask:radial-gradient(circle,#000 35%,transparent 70%);animation:turn 24s linear infinite}
+.wheel-halo{position:absolute;inset:-6%;z-index:-1;border-radius:50%;background:radial-gradient(circle,#b98aff55 40%,#ffb02a33 58%,transparent 72%);animation:wheelPulse 2.4s ease-in-out infinite}
+.wheel-wrap.run .wheel-rays{animation-duration:3s}
+.wheel-wrap.run .wheel-halo{animation-duration:.5s}
+@keyframes wheelPulse{50%{transform:scale(1.06);opacity:.75}}
+.wheel{display:block;width:100%;height:auto;border-radius:50%;box-shadow:0 0 0 3px #1a1230,0 10px 30px #000a,0 0 40px #ffb02a55}
+.wheel-ptr{position:absolute;left:50%;top:-14px;width:30px;height:40px;margin-left:-15px;border:0;background:linear-gradient(160deg,#fff3b0,#ffcf4a 40%,#b9821c);clip-path:polygon(50% 100%,0 28%,12% 0,88% 0,100% 28%);filter:drop-shadow(0 3px 0 #1a1230) drop-shadow(0 0 8px #ffd23f)}
+.wheel-ptr::after{content:'';position:absolute;left:9px;top:7px;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#ff5a6a 45%,#8a0a1c);box-shadow:0 0 6px #ff5a6a}
+.wheel-win{margin:-4px auto 10px;width:max-content;max-width:90%;padding:6px 18px;border-radius:999px;font-weight:900;font-size:18px;color:#3a1c08;background:linear-gradient(90deg,#ffe58a,#ffcf4a,#fff3b0,#ffcf4a);background-size:200% 100%;box-shadow:0 0 0 2px #1a1230,0 0 18px #ffd23f;animation:winSheen 1.6s linear infinite,smin .35s cubic-bezier(.3,1.6,.6,1)}
+@keyframes winSheen{to{background-position:-200% 0}}
+.wheel-odds{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.wheel-odds span{display:flex;justify-content:space-between;gap:4px;padding:6px 9px;border-radius:10px;background:linear-gradient(160deg,#2a1a5a,#0e0a26);box-shadow:inset 0 1px #ffffff22,0 0 0 1px #ffcf4a55;border-left:5px solid var(--c);font-size:12px}
 .wheel-odds em{font-style:normal;color:var(--yl);font-weight:900}
 .egg-bar{height:14px;border-radius:7px;background:#1a1240;overflow:hidden;margin:4px 0 10px}.egg-bar i{display:block;height:100%;background:linear-gradient(90deg,#ff5a6a,#5fd25a)}
 .pet-odds{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
@@ -557,3 +566,27 @@ button.tb-btn{background:linear-gradient(#7ad65e,#2f8a3a);color:#06260e;border-c
 .ench-next{margin:4px 0}.ench-next b{color:var(--yl);font-variant-numeric:tabular-nums}
 
 @media (prefers-reduced-motion:reduce){.egg-bar i::after,#announce.show::after{animation:none}}
+
+/* 이클립스 HUD: 트리버스터 이클립스 중 위 가운데 배지 */
+#eclhud{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:10px;width:min(300px,calc(100% - 300px));min-width:190px;padding:6px 14px 6px 6px;border-radius:999px;pointer-events:none;isolation:isolate;
+  background:radial-gradient(120% 140% at 0 50%,#3a1c6a 0,#140a30 55%,#06030f 100%);box-shadow:inset 0 1px #ffffff30,inset 0 -2px #0008,0 6px 22px #000c,0 0 26px #ffb02a55;animation:ehIn .6s cubic-bezier(.3,1.5,.6,1)}
+#eclhud::before{content:"";position:absolute;inset:-2px;border-radius:inherit;padding:2px;background:linear-gradient(90deg,var(--au2),var(--au1) 25%,#fff3b0 50%,var(--au3) 75%,var(--au2));background-size:200% 100%;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:winSheen 3s linear infinite;z-index:-1}
+#eclhud::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,transparent 30%,#ffffff22 45%,transparent 60%);background-size:250% 100%;animation:winSheen 4s linear infinite;pointer-events:none}
+.eh-orb{position:relative;flex:none;width:46px;height:46px;display:grid;place-items:center}
+.eh-orb img{position:relative;width:40px;height:40px;filter:drop-shadow(0 0 6px #ffb02a)}
+.eh-corona{position:absolute;inset:-5px;border-radius:50%;background:repeating-conic-gradient(#ffd23fcc 0 5deg,transparent 5deg 15deg);-webkit-mask:radial-gradient(circle,transparent 52%,#000 56%,transparent 72%);mask:radial-gradient(circle,transparent 52%,#000 56%,transparent 72%);animation:turn 8s linear infinite}
+.eh-corona.b{inset:-9px;opacity:.55;animation-duration:13s;animation-direction:reverse;filter:hue-rotate(-30deg)}
+.eh-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.eh-top{display:flex;align-items:baseline;gap:6px}
+.eh-title{font-size:17px;font-weight:900;letter-spacing:4px;background:linear-gradient(180deg,#fff7d0,#ffd23f 55%,#c8841a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 6px #ffb02a99) drop-shadow(0 2px 0 #000a)}
+.eh-mul{font-style:normal;font-size:12px;font-weight:900;color:#1a0a2a;background:linear-gradient(180deg,#fff3b0,#ffcf4a);padding:0 6px;border-radius:6px;box-shadow:0 0 8px #ffd23f88}
+.eh-sub{font-size:11px;color:#d8c8ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eh-bar{height:5px;border-radius:3px;background:#ffffff18;overflow:hidden;box-shadow:inset 0 1px 2px #000a}
+.eh-bar i{display:block;height:100%;transform-origin:left;background:linear-gradient(90deg,#b98aff,#ffd23f,#fff3b0);box-shadow:0 0 8px #ffd23f;transition:transform .5s linear}
+.eh-time{flex:none;font-size:15px;font-weight:900;font-variant-numeric:tabular-nums;color:#fff3c0;text-shadow:0 0 8px #ffb02a,0 2px 0 #000}
+@keyframes ehIn{from{opacity:0;transform:translateX(-50%) translateY(-14px) scale(.85)}}
+/* 이클립스 중 HUD 테마: 금테가 보랏빛 우주 글로우를 띰 */
+#app.ecl .pill,#app.ecl #tools button,#app.ecl #nav button{box-shadow:inset 0 1px #ffffff40,inset 0 -2px #00000040,0 4px 14px #000a,0 0 14px #9a6aff66}
+#app.ecl .ev img{filter:drop-shadow(0 0 6px #ffb02a) drop-shadow(0 2px 3px #0009)}
+@media (max-width:520px){#eclhud{top:calc(max(10px,env(safe-area-inset-top)) + 118px);width:min(280px,calc(100% - 40px));min-width:0;gap:8px;padding:4px 12px 4px 4px}.eh-orb{width:38px;height:38px}.eh-orb img{width:34px;height:34px}.eh-sub{display:none}.eh-title{font-size:15px;letter-spacing:3px}.eh-time{font-size:14px}}
+@media (prefers-reduced-motion:reduce){#eclhud,#eclhud::before,#eclhud::after,.eh-corona{animation:none}}

@@ -425,16 +425,27 @@ Object.assign(BUILD_ART, WINTER_BUILD);
 function wheelCanvas(size) {
   return layer(size, size, c => {
     const p = mkPen(c), cx = size / 2, cy = size / 2, R = size / 2 - 10, seg = TAU / WHEEL.length;
-    c.beginPath(); c.arc(cx, cy, R + 8, 0, TAU); c.fillStyle = '#1a1230'; c.fill(); c.beginPath(); c.arc(cx, cy, R + 4, 0, TAU); c.fillStyle = '#ffd23f'; c.fill();
+    // 금속 금테: 바깥 검은 테 + 금 그라데이션 + 안쪽 어두운 홈
+    c.beginPath(); c.arc(cx, cy, R + 9, 0, TAU); c.fillStyle = '#1a1230'; c.fill();
+    { const g = c.createLinearGradient(0, 0, size, size); g.addColorStop(0, '#fff3b0'); g.addColorStop(0.3, '#ffcf4a'); g.addColorStop(0.55, '#b9821c'); g.addColorStop(0.8, '#ffe58a'); g.addColorStop(1, '#8a5a10'); c.beginPath(); c.arc(cx, cy, R + 6, 0, TAU); c.fillStyle = g; c.fill(); }
+    c.beginPath(); c.arc(cx, cy, R + 0.5, 0, TAU); c.fillStyle = '#1a1230'; c.fill();
     WHEEL.forEach((w, i) => {
       const a = -Math.PI / 2 + i * seg, m = a + seg / 2;
-      c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, a, a + seg); c.closePath(); c.fillStyle = w.color; c.fill(); c.lineWidth = 3; c.strokeStyle = '#1a1230'; c.stroke();
+      c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, a, a + seg); c.closePath();
+      { const g = c.createRadialGradient(cx, cy, R * 0.15, cx, cy, R); g.addColorStop(0, '#ffffff'); g.addColorStop(0.18, w.color); g.addColorStop(0.85, w.color); g.addColorStop(1, '#00000066'); c.fillStyle = g; c.fill(); c.fillStyle = w.color; c.globalAlpha = 0.55; c.fill(); c.globalAlpha = 1; }
+      c.lineWidth = 3; c.strokeStyle = '#1a1230'; c.stroke();
+      c.save(); c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); c.lineWidth = 1.2; c.strokeStyle = '#ffe9a8'; c.stroke(); c.restore();
       c.save(); c.translate(cx + Math.cos(m) * R * 0.64, cy + Math.sin(m) * R * 0.64); c.rotate(m + Math.PI / 2);
       const fs = Math.round(size * (w.name.length > 4 ? 0.042 : 0.06)); c.font = `900 ${fs}px "Malgun Gothic", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 5; c.strokeStyle = '#1a1230'; c.fillStyle = '#ffffff';
       const lines = w.name.split(' '); lines.forEach((s, k) => { const y = (k - (lines.length - 1) / 2) * fs * 1.05; c.strokeText(s, 0, y); c.fillText(s, 0, y); });
       c.font = `900 ${Math.round(size * 0.04)}px "Malgun Gothic", sans-serif`; c.strokeText(w.pct + '%', 0, fs * (lines.length / 2 + 0.6)); c.fillStyle = '#ffe14a'; c.fillText(w.pct + '%', 0, fs * (lines.length / 2 + 0.6));
       c.restore();
     });
+    // 테두리 전구 (번갈아 금/흰), 위쪽 반사광, 가운데 금 단추
+    const nb = WHEEL.length * 3;
+    for (let k = 0; k < nb; k++) { const a = k / nb * TAU, x = cx + Math.cos(a) * (R + 3), y = cy + Math.sin(a) * (R + 3), col = k % 2 ? '#ffffff' : '#fff27a'; const g = c.createRadialGradient(x, y, 0, x, y, 7); g.addColorStop(0, col); g.addColorStop(0.45, col + 'cc'); g.addColorStop(1, col + '00'); c.fillStyle = g; c.beginPath(); c.arc(x, y, 7, 0, TAU); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x, y, 1.8, 0, TAU); c.fill(); }
+    { const g = c.createLinearGradient(0, cy - R, 0, cy); g.addColorStop(0, '#ffffff40'); g.addColorStop(1, '#ffffff00'); c.save(); c.beginPath(); c.ellipse(cx, cy - R * 0.42, R * 0.82, R * 0.5, 0, Math.PI, TAU); c.fillStyle = g; c.fill(); c.restore(); }
+    { const g = c.createRadialGradient(cx - 6, cy - 6, 2, cx, cy, size * 0.13); g.addColorStop(0, '#fff6c8'); g.addColorStop(0.5, '#ffcf4a'); g.addColorStop(1, '#7a4a08'); c.beginPath(); c.arc(cx, cy, size * 0.13, 0, TAU); c.fillStyle = g; c.fill(); c.lineWidth = 3; c.strokeStyle = '#1a1230'; c.stroke(); }
     p.move(cx, cy, () => eclipseArt(p, 20, true), 0, size / 300 * 1.2);
   });
 }
