@@ -607,3 +607,23 @@ button.tb-btn{background:linear-gradient(#7ad65e,#2f8a3a);color:#06260e;border-c
 .xmas-skip{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px;background:linear-gradient(90deg,#c81e2e,#e8283a 45%,#1d8a4a)!important;border:2px solid #ffd23f!important;color:#fff!important}
 .xmas-skip img{width:30px;height:30px;filter:drop-shadow(0 1px 2px #0008)}
 .tbf-luck{margin:0 0 8px;padding:6px 10px;border-radius:10px;background:linear-gradient(90deg,#b81e30,#1d8a4a);color:#fff3b0;font-weight:900;border:2px solid #ffd23f}
+/* 크리스마스 블랙마켓 · 한정 트럭 */
+.bm-hello{margin:0 0 8px;padding:7px 10px;border-radius:12px;background:linear-gradient(90deg,#1a1426,#3a1c4a 50%,#1a1426);color:#ffd23f;font-weight:900;border:2px solid #b06bff}
+.bm-card{border-color:#b06bff}
+.bm-pack{position:relative;display:grid;place-items:center}
+.bm-pack img{position:absolute;width:56px;height:56px}
+.bm-pack img:nth-child(1){transform:translate(-14px,6px) rotate(-12deg)}.bm-pack img:nth-child(2){transform:translate(14px,6px) rotate(12deg)}.bm-pack img:nth-child(3){transform:translateY(-8px)}
+.bm-buy{display:flex;align-items:center;gap:6px;justify-content:center}
+.bm-buy s{opacity:.6;font-size:12px}
+.bm-eff{border-color:#48ffd2!important}
+.tr-head{margin:0 0 8px;padding:6px;border-radius:12px;background:linear-gradient(90deg,#b81e30,#1d8a4a);color:#fff3b0;font-weight:900;letter-spacing:2px;border:2px solid #ffd23f}
+.tr-recipe{display:flex;align-items:center;justify-content:center;gap:6px;margin:6px 0}
+.tr-slot{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:12px;background:#ffffff10;border:2px dashed #ffffff40;text-align:center}
+.tr-slot.ok{border:2px solid #5dff7a}
+.tr-slot.out{border:2px solid #ffd23f;background:linear-gradient(#3a2a10cc,#1a1238cc);box-shadow:0 0 14px #ffd23f55}
+.tr-slot img{width:64px;height:64px}
+.tr-slot b{font-size:13px}.tr-slot small{font-size:11px;opacity:.85}
+.tr-op{font-size:22px;font-weight:900;color:#ffd23f}
+.tr-left{font-size:18px;font-weight:900;color:#ffe14a;font-variant-numeric:tabular-nums;margin:6px 0}
+.tr-sold{font-size:20px;font-weight:900;color:#ff5a6a}
+.lv-code select{min-width:0;max-width:170px;padding:6px;border-radius:8px;background:#140d2c;color:#fff;border:1px solid #ffffff40}

@@ -125,6 +125,8 @@ function render(dt = 0.016) {
   if (S.pet && R.petPos && vis(R.petPos.y, 100)) list.push([R.petPos.y + 20, () => drawPet(t)]);
   for (const o of R.owners) if (vis(o.y, 150)) list.push([o.state === 'sleep' ? o.y + 10 : o.y + 30, () => drawOwner(o, t)]);
   ZONES.forEach((z, i) => { if (z.terrain === 'trees') FEATURES[i].forEach((f, n) => { if (vis(f.y, 170)) list.push([f.y + f.r * 0.5, () => drawTree(f, n, t)]); }); });
+  if (!inTB() && vis(BMARKET_AT.y, 200)) list.push([BMARKET_AT.y, () => drawBMarket(t)]);
+  if (!inTB() && truckOn() && vis(TRUCK_AT.y, 200)) list.push([TRUCK_AT.y, () => drawTruck(t)]);
   if (vis(SHOP.y, 180)) list.push([SHOP.y, () => drawShop(t)], [FUSE.y, () => drawEnchant(t)], [TRIO_AT.y, () => drawTraitShadow(t)]);
   if (vis(PEN.y, 260)) {
     list.push([PEN.y - 4, () => { baked('fenceB' + (S.penSkin || ''), PEN.x - 14, PEN.y - 30, PEN.w + 28, 60, q => drawFence(q.c, q, PEN.y - 10, true, S.penSkin)); if (S.penSkin === 'lights') drawFenceBulbs(ctx, PEN.y - 10, t); }], [PEN.y + PEN.h + 6, () => { baked('fenceF' + (S.penSkin || ''), PEN.x - 14, PEN.y + PEN.h - 36, PEN.w + 28, 64, q => drawFence(q.c, q, PEN.y + PEN.h - 14, false, S.penSkin)); if (S.penSkin === 'lights') drawFenceBulbs(ctx, PEN.y + PEN.h - 14, t); }]);
@@ -434,6 +436,38 @@ function drawBuilding(id, x, y, k) {
   const b = BUILD_ART[id];
   shadow(ctx, x, y + 2, b.box[2] * k * 0.42, 0.7);
   ctx.drawImage(buildingSprite(id), x + b.box[0] * k, y + b.box[1] * k, b.box[2] * k, b.box[3] * k);
+}
+// 크리스마스 블랙마켓 (1번 지형 왼쪽)
+function drawBMarket(t) {
+  const { x, y } = BMARKET_AT, hot = isHot('bmarket');
+  lightPool(x, y, 86, '#b06bff', t);
+  glow(ctx, x, y - 70, 100, '#b06bff', hot ? 0.5 : 0.25 + (calmMotion ? 0 : Math.sin(t * 2) * 0.05));
+  drawBuilding('bmarket', x, y, 0.72);
+  if (!calmMotion) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { const a = t * 1.1 + i * TAU / 4; star(ctx, x + Math.cos(a) * 52, y - 70 + Math.sin(a) * 16, 2.6, i % 2 ? '#ffd23f' : '#ff7ad9'); } ctx.restore(); }
+  label(hot ? '눌러서 블랙마켓' : '블랙마켓', x, y + 18, 13, hot ? '#1a1426' : '#ffd23f', hot ? '#ffd23f' : '#1a1426e6');
+}
+// 한정 트럭: 처음 3초 오른쪽 밖에서 들어오고, 마지막 3초 왼쪽으로 빠져나감. 위에 남은 수량
+const TRUCK_DRIVE = 3000;
+function truckX(age) {
+  if (age < TRUCK_DRIVE) { const k = 1 - Math.pow(1 - age / TRUCK_DRIVE, 3); return WORLD.w + 140 + (TRUCK_AT.x - WORLD.w - 140) * k; }
+  const out = TRUCK.ms - age;
+  if (out < TRUCK_DRIVE) { const k = Math.pow(1 - out / TRUCK_DRIVE, 2); return TRUCK_AT.x + (-180 - TRUCK_AT.x) * k; }
+  return TRUCK_AT.x;
+}
+function drawTruck(t) {
+  const age = truckAge(), x = truckX(age), y = TRUCK_AT.y, hot = isHot('truck'), moving = age < TRUCK_DRIVE || TRUCK.ms - age < TRUCK_DRIVE;
+  const bob = moving && !calmMotion ? Math.sin(t * 18) * 1.4 : 0;
+  lightPool(x, y, 96, '#ffd23f', t);
+  if (hot) glow(ctx, x, y - 60, 120, '#ffd23f', 0.45);
+  shadow(ctx, x, y + 2, 82, 0.7);
+  ctx.save(); ctx.translate(x, y + bob); if (age >= TRUCK.ms - TRUCK_DRIVE) ctx.scale(-1, 1);
+  const b = BUILD_ART.truck, k = 0.78; ctx.drawImage(buildingSprite('truck'), b.box[0] * k, b.box[1] * k, b.box[2] * k, b.box[3] * k);
+  ctx.restore();
+  if (!moving) {
+    const left = truckStock();
+    goldLabel(`남은 수량: ${left}`, x, y - 104, 14);
+    label(hot ? '눌러서 만들기' : left ? 'LIMITED TRUCK' : 'SOLD OUT!!', x, y + 18, 13, hot ? '#3a1c08' : '#ffffff', hot ? '#ffd23f' : left ? '#b81e30e6' : '#140d2ce6');
+  }
 }
 // 업데이트 6: 인첸트 머신 (퓨즈 머신 자리). 정각 1초 동안만 충전, 나머지는 SOLD OUT!!
 function drawEnchant(t) {

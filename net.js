@@ -200,6 +200,9 @@ function onLive(v) {
     if (NET.now() - at < 10000) { LIVE.ench = { id: String(en.id), at: Math.floor(at), n, t0: Date.now() }; if (typeof NET.changed === 'function') NET.changed(); }
   };
   tryEnch(v.ench);
+  // 한정 트럭: at 기준 6분 동안 (늦게 들어와도 보임)
+  { const tk = v.truck && v.truck.id ? v.truck : v.msg && v.msg.truck && v.msg.truck.id ? v.msg.truck : null;
+    if (tk && (!LIVE.truck || LIVE.truck.id !== String(tk.id))) { LIVE.truck = { id: String(tk.id), at: Math.floor(Number(tk.at) || 0) }; if (typeof NET.changed === 'function') NET.changed(); } }
   if (v.msg && v.msg.ench) tryEnch({ id: v.msg.id, at: v.msg.at, n: v.msg.ench });
   // 업데이트 5: 관리자가 모두에게 준 이클립스 룰렛 1회 (id가 바뀔 때마다 1회, 늦게 들어와도 받음)
   LIVE.spin = v.spin && typeof v.spin.id === 'string' ? { id: v.spin.id } : v.msg && typeof v.msg.spin === 'string' ? { id: v.msg.spin } : LIVE.spin || null;
@@ -374,6 +377,13 @@ const NET = {
     try { await this.b.set(`votes/${LIVE.poll.id}/${this.user.uid}`, side); return ''; } catch (e) { return writeFail(e); }
   },
   // 인첸트 머신 수량 추가 (모두에게, 받은 순간부터 1초 동안만)
+  async sendTruck() {
+    if (!this.admin) return '관리자만 쓸 수 있어요';
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    try { await this.b.set('live/truck', { id, at: this.b.TS }); return ''; } catch {
+      try { await this.writeMsg({ id: 'truck' + id, text: '', at: this.b.TS, truck: { id, at: this.b.TS } }); return ''; } catch (e) { return writeFail(e); }
+    }
+  },
   async sendEnchant(n) {
     if (!this.admin) return '관리자만 쓸 수 있어요';
     n = Math.max(1, Math.min(10, Math.floor(Number(n) || 0)));
@@ -390,14 +400,15 @@ const NET = {
     try { if (on) await this.b.set('live/fuseadd/' + id, true); else await this.b.remove('live/fuseadd/' + id); return ''; } catch (e) { return writeFail(e); }
   },
   // 코드 만들기: 영문 대문자/숫자 2~20자, 보상 코인. 계정마다 한 번씩 (지우거나 이미 쓰면 sold out!)
-  async makeCode(code, coins) {
+  async makeCode(code, coins, item = '') {
     if (!this.admin) return '관리자만 쓸 수 있어요';
     code = String(code || '').replace(/s+/g, '').toUpperCase();
     if (!/^[A-Z0-9]{2,20}$/.test(code)) return '코드는 영문/숫자 2~20자로 적어 주세요';
     if (Object.hasOwn(CODES, code) || Object.hasOwn(USER_CODES, code) || SOLD_OUT_CODES.includes(code)) return '이미 있는 코드예요';
     coins = Math.floor(num(Number(coins), 1e15));
-    if (!coins) return '보상 코인을 적어 주세요';
-    try { await this.b.set('live/codes/' + code, { coins, at: this.b.TS }); return ''; } catch (e) { return writeFail(e); }
+    item = item && Object.hasOwn(ITEM_BY_ID, item) ? item : '';
+    if (!coins && !item) return '보상 코인이나 캐릭터를 골라 주세요';
+    try { await this.b.set('live/codes/' + code, item ? { coins, item, at: this.b.TS } : { coins, at: this.b.TS }); return ''; } catch (e) { return writeFail(e); }
   },
   async delCode(code) {
     if (!this.admin) return '관리자만 쓸 수 있어요';
@@ -407,7 +418,7 @@ const NET = {
   msgEv() { const m = LIVE.raw && LIVE.raw.msg; return m && m.ev && typeof m.ev === 'object' ? { ...m.ev } : {}; },
   writeMsg(o) {
     const m = LIVE.raw && LIVE.raw.msg, ev = this.msgEv(), out = Object.keys(ev).length ? { ...o, ev } : { ...o };
-    for (const k of ['zone8', 'zone9', 'trio', 'holy', 'traitm', 'tbfuse', 'tbfon']) if (m && m[k] && !out[k]) out[k] = m[k];     // 생성된 지형, 피닉스 표시도 계속 이어 담음
+    for (const k of ['zone8', 'zone9', 'trio', 'holy', 'traitm', 'tbfuse', 'tbfon', 'truck']) if (m && m[k] && !out[k]) out[k] = m[k];     // 생성된 지형, 피닉스 표시도 계속 이어 담음
     return this.b.set('live/msg', out);
   },
   // 숨겨진 지형 영구 생성 (한 번만, 지울 수 없음). 예전 콘솔 규칙이면 live/msg 안에 zone8로 담음

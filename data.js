@@ -389,6 +389,13 @@ const ITEMS = [
   { id: 'xb_flake', zone: -1, kind: 'lucky', rarity: 'epic', chance: 0, name: '눈꽃 요정', income: 15000 },
   { id: 'xb_soldier', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '호두 병정', income: 40000 },
   { id: 'xb_aurora', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '오로라 순록', income: 120000 },
+  // 크리스마스 블랙마켓 (1번 지형 왼쪽, 손그림 기획). 그림은 art-bmarket.js
+  { id: 'bm_sign', zone: -1, kind: 'lucky', rarity: 'epic', chance: 0, name: '날개 표지판', income: 20000 },
+  { id: 'bm_snail', zone: -1, kind: 'lucky', rarity: 'epic', chance: 0, name: '트리 달팽이', income: 60000 },
+  { id: 'bm_tree', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '꼬마 트리', income: 150000 },
+  { id: 'bm_ghost', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '홀리 고스트', income: 500000 },
+  // 한정 트럭 조합 결과 (초코칩 쿠키 대장 + 홀리 고스트)
+  { id: 'bm_cookieghost', zone: -1, kind: 'truck', rarity: 'secret', chance: 0, name: '쿠키 고스트', income: 3000000 },
   // 업데이트 6 상점 소환 (클로버처럼 1번 지형에 소환, 계정당 1개)
   { id: 'milky', zone: -1, kind: 'shop', rarity: 'uncommon', chance: 0, name: '밀키', income: 40 },
   { id: 'cookie', zone: -1, kind: 'shop', rarity: 'uncommon', chance: 0, name: '쿠키', income: 40 },
@@ -522,7 +529,7 @@ const TBF_LUCK_TABLE = {
   secret:   [['tfs_guard', 78], ['tfs_shroomking', 22]],
   secret4:  [['tfs_guard', 60], ['tfs_shroomking', 20], ['tfs_jack', 13], ['tfs_world', 7]],
 };
-const KIND_TAG = { tbf: '숲퓨즈 ', royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ', trio: '트리오 ', holy: '홀리 ', shop: '상점 ' };
+const KIND_TAG = { tbf: '숲퓨즈 ', royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ', truck: '트럭 ', trio: '트리오 ', holy: '홀리 ', shop: '상점 ' };
 // 업데이트 3 상점: 캐릭터(클로버) 가격, 무기고 3개 묶음 가격
 const CLOVER_COST = 350000;
 // 업데이트 6: 상점 소환 (계정당 1개씩). 클로버는 예전 S.clover로 따로 저장
@@ -543,6 +550,10 @@ let ENCHANT_BUYABLE = false;    // false: 수량이 보여도 누르면 항상 S
 const ENCHANT_STOCK = 2, ENCHANT_OPEN_MS = 1000, HOUR_MS = 3600000;
 // 업데이트 6: 트리버스터 상점 캔디 케인 2배 (10분)
 const CANE2X_COST = 5e8, CANE2X_MS = 10 * 60 * 1000;
+// 블랙마켓 속도 1.2배 10분 (다시 사면 10분 더)
+const BM_SPEED = { cost: 20e6, mul: 1.2, ms: 10 * 60 * 1000 };
+// 한정 트럭: 관리자가 부르면 6분. 남은 수량 500에서 1초에 2개씩 줄어듦 (모두 같은 시계)
+const TRUCK = { ms: 6 * 60 * 1000, stock: 500, perSec: 2, recipe: ['sl_cookie', 'bm_ghost'], out: 'bm_cookieghost' };
 const WEAPONS = { ax_omega: { name: '오메가 도끼' }, ax_gold: { name: '골드 도끼' }, ax_net: { name: '그물채' } };   // 그림은 art-shop.js. 나중에 플레이어끼리 겨룰 때 씀
 const WEAPON_BUNDLE_COST = 50e9;
 // 관리자가 퓨즈에 추가한 캐릭터의 확률(%): 기본 수익으로 정함. 퓨즈 확률표 모든 줄에 이 확률로 끼고 나머지는 그만큼 줄어듦
@@ -585,6 +596,12 @@ const LUCKY_BLOCKS = {
     packs: [{ n: 1, cost: 50e6 }, { n: 3, cost: 140e6, was: 150e6 }, { n: 10, cost: 450e6, was: 500e6 }],
   },
   // admin: 상점에 없음. weqwxe3 관리자 패널의 라이브 스폰으로만 얻음
+  // 크리스마스 블랙마켓에서만 팖 (기지 상점에는 안 나옴)
+  bmarket: {
+    name: '블랙마켓 럭키블럭', title: 'Black Market Lucky Blocks', icon: 'bmblock',
+    drops: [['bm_sign', 65], ['bm_snail', 25], ['bm_tree', 7], ['bm_ghost', 3]],
+    packs: [{ n: 1, cost: 50e6 }, { n: 10, cost: 450e6, was: 500e6 }],
+  },
   admin: {
     name: '어드민 럭키블럭', title: 'Admin Lucky Blocks', icon: 'adminblock', admin: true,
     drops: [['ad_cursor', 40], ['ad_key', 30], ['ad_hammer', 20], ['ad_shield', 9.3], ['ad_king', 0.7]],

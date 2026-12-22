@@ -15,7 +15,7 @@ const fuseVisible = () => !trioReleased() || holyReleased() || !!(typeof S !== '
 const fuseKind = () => (typeof S !== 'undefined' && S.fuse ? (S.fuse.holy ? 'holy' : 'royal') : holyReleased() ? 'holy' : 'royal');
 const fuseName = () => (fuseKind() === 'holy' ? '홀리 퓨즈' : '로얄 퓨즈');
 const TB_BUILDINGS = ['axe', 'spin', 'eggtower', 'incub'];   // 트리버스터 안에서만 보이는 건물
-const buildingOn = k => (k === 'tbfuse' ? typeof inTB === 'function' && inTB() && (tbFuseOpen() || !!(typeof S !== 'undefined' && S.tbfuse)) : k === 'fuse' ? false : k === 'trait' ? typeof traitOpen === 'function' && traitOpen() : TB_BUILDINGS.includes(k) ? typeof inTB === 'function' && inTB() : true);
+const buildingOn = k => (k === 'truck' ? typeof truckOn === 'function' && truckOn() && !(typeof inTB === 'function' && inTB()) : k === 'bmarket' ? !(typeof inTB === 'function' && inTB()) : k === 'tbfuse' ? typeof inTB === 'function' && inTB() && (tbFuseOpen() || !!(typeof S !== 'undefined' && S.tbfuse)) : k === 'fuse' ? false : k === 'trait' ? typeof traitOpen === 'function' && traitOpen() : TB_BUILDINGS.includes(k) ? typeof inTB === 'function' && inTB() : true);
 const liveBuildings = () => Object.keys(BUILDINGS).filter(buildingOn);
 const SPAWN = { x: 300, y: WORLD.baseTop + 180 };
 const zoneTop = i => (VAREAS[i] ? VILLAGE_TOP + WORLD.zoneH * VAREAS[i].row : TB_AREAS[i] ? TB_TOP + WORLD.zoneH * TB_AREAS[i].row : WORLD.baseTop - WORLD.zoneH * (i + 1));
@@ -93,7 +93,7 @@ function resetRuntime() {
 
 // ---------- 능력치 ----------
 const on = cmd => (R.effects[cmd] || 0) > 0;
-const speedStat = () => (BALANCE.baseSpeed + S.speedLv) * (on('speed') ? BALANCE.speedCmd : 1);
+const speedStat = () => (BALANCE.baseSpeed + S.speedLv) * (on('speed') ? BALANCE.speedCmd : 1) * (bmSpeedOn() ? BM_SPEED.mul : 1);
 const defOf = it => ITEM_BY_ID[it.id];
 const rarOf = it => RARITY[ITEM_BY_ID[it.id].rarity];
 const itemIncome = it => defOf(it).income * (it.gold ? BALANCE.goldMul : 1) * traitMul(it);
@@ -133,6 +133,7 @@ function freeSpot(i) {
   for (let k = 0; k < 80; k++) {
     p = { x: zoneLeft(i) + 52 + Math.random() * (WORLD.w - 104), y: zoneTop(i) + 70 + Math.random() * (WORLD.zoneH - 190) };
     if ((!isVil(i) || i === VZ) && dist(p, bedOf(i)) < 115) continue;
+    if (i === FIELD_ZONE && typeof BMARKET_AT !== 'undefined' && (dist(p, BMARKET_AT) < 110 || dist(p, TRUCK_AT) < 120)) continue;
     if (i === VZ && dist(p, VILLAGE_PORTAL) < 90) continue;
     if (ZONES[i].terrain === 'core') { if (FEATURES[i].some(f => Math.abs(f.y - p.y) < 34)) continue; }
     else if (ZONES[i].terrain !== 'sand' && FEATURES[i].some(f => dist(f, p) < f.r + 40)) continue;
@@ -845,10 +846,12 @@ function redeem(text) {
   const lc = typeof LIVE !== 'undefined' && LIVE.raw && LIVE.raw.codes && Object.hasOwn(LIVE.raw.codes, key) ? LIVE.raw.codes[key] : null;
   if (lc && !Object.hasOwn(CODES, key)) {
     if (lc.gone || S.codes.includes(key)) return 'sold out!';   // 지운 코드, 이미 쓴 코드
-    const coins = num(Number(lc.coins), 1e15);
+    const coins = num(Number(lc.coins), 1e15), item = typeof lc.item === 'string' && Object.hasOwn(ITEM_BY_ID, lc.item) ? lc.item : '';
+    if (item && S.inv.length >= BALANCE.invSlots) return '인벤토리가 꽉 찼어요. 1칸 비우고 다시 써 주세요';
     S.codes.push(key); S.coins += coins;
+    if (item) { S.inv.push({ id: item, gold: false }); S.dex[item] = (S.dex[item] || 0) + 1; }
     sfx('win'); writeSave();
-    return `보상 획득! ${fmt(coins)} 코인`;
+    return `보상 획득! ${[item && `${ITEM_BY_ID[item].name} (인벤토리)`, coins && `${fmt(coins)} 코인`].filter(Boolean).join(', ')}`;
   }
   if (!Object.hasOwn(CODES, key)) return '없는 코드예요';
   if (S.codes.includes(key)) return '이미 사용한 코드예요';
@@ -1003,6 +1006,36 @@ function buyEnchant(k, now = Date.now()) {
   S.enchantBuy[k] = (S.enchantBuy[k] || 0) + 1;
   burst(FUSE.x, FUSE.y - 90, '#b98aff', 30); sfx('win'); writeSave();
   return { msg };
+}
+// ---------- 크리스마스 블랙마켓 (1번 지형 왼쪽) ----------
+const BMARKET_AT = { x: 96, y: zoneTop(FIELD_ZONE) + 470, w: 150, h: 150 };
+BUILDINGS.bmarket = BMARKET_AT;
+const bmSpeedOn = () => typeof S !== 'undefined' && (S.bmSpeed || 0) > Date.now();
+function buyBmSpeed() {
+  if (S.coins < BM_SPEED.cost) return '코인이 부족해요';
+  S.coins -= BM_SPEED.cost; S.bmSpeed = Math.max(Date.now(), S.bmSpeed || 0) + BM_SPEED.ms; sfx('buy'); writeSave();
+  return '';
+}
+// ---------- 한정 트럭 (관리자가 부름, 1번 지형 오른쪽) ----------
+const TRUCK_AT = { x: 470, y: zoneTop(FIELD_ZONE) + 470, w: 190, h: 120 };
+BUILDINGS.truck = TRUCK_AT;
+const truckNow = () => (typeof NET !== 'undefined' && NET.now ? NET.now() : Date.now());
+const truckAge = (now = truckNow()) => (typeof LIVE !== 'undefined' && LIVE.truck ? now - LIVE.truck.at : Infinity);
+const truckOn = (now = truckNow()) => { const a = truckAge(now); return a >= 0 && a < TRUCK.ms; };
+const truckStock = (now = truckNow()) => (truckOn(now) ? Math.max(0, TRUCK.stock - TRUCK.perSec * Math.floor(truckAge(now) / 1000)) : 0);
+// 재료 고르기: 특성이 적은 것부터
+const truckMat = id => S.inv.map((it, k) => [it, k]).filter(([it]) => it.id === id).sort((a, b) => traitsOf(a[0]).length - traitsOf(b[0]).length || (a[0].gold - b[0].gold))[0];
+function craftTruck() {
+  if (!truckOn()) return { err: '트럭이 떠났어요' };
+  if (truckStock() <= 0) return { err: 'SOLD OUT!!' };
+  const a = truckMat(TRUCK.recipe[0]), b = truckMat(TRUCK.recipe[1]);
+  if (!a || !b) return { err: '재료가 부족해요' };
+  const set = new Set([a[1], b[1]]);
+  S.inv = S.inv.filter((o, k) => !set.has(k));
+  const it = { id: TRUCK.out, gold: false }, first = !S.dex[it.id];
+  S.inv.push(it); S.dex[it.id] = (S.dex[it.id] || 0) + 1;
+  burst(TRUCK_AT.x, TRUCK_AT.y - 60, '#ffd23f', 36); R.shake = 0.3; sfx('win'); writeSave();
+  return { it, first };
 }
 // 캔디 케인 2배 (트리버스터 상점)
 const cane2xOn = () => (S.cane2x || 0) > Date.now();

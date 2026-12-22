@@ -116,7 +116,7 @@ let fusePick = [];
 let traitPick = { l: null, r: null }, traitSel = null;   // 트레이트 머신: 왼쪽/오른쪽에 넣은 보관함 번호, 지금 고르는 칸                                   // 퓨즈 머신에 올려 둔 보관함 번호
 let bulkGot = [];                                    // 한 번에 까기 결과 [{it, first}]
 const GIFT = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9C9 9 7 2 11 2s5 4 5 7c0-3 1-7 5-7s2 7-5 7z" fill="#ff5fae" stroke="#4a1404" stroke-width="2" stroke-linejoin="round"/><rect x="3" y="9" width="26" height="7" rx="2" fill="#fff0c0" stroke="#4a1404" stroke-width="2"/><rect x="5" y="16" width="22" height="13" rx="2" fill="#ffd05a" stroke="#4a1404" stroke-width="2"/><path d="M13 9h6v20h-6z" fill="#ff5fae" stroke="#4a1404" stroke-width="1.800"/></svg>';
-const TITLES = { live: '관리자 패널', spawnpick: '라이브 스폰 (관리자)', fusepick: '퓨즈에 추가 (관리자)', login: '계정', savepick: '저장 고르기', shop: '상점', inv: '인벤토리', trade: '거래', code: '코드 입력', speed: '스피드 상점', axe: '도끼 상점', tbfuse: '트리버스터 숲 퓨즈', spin: '이클립스 룰렛', eggtower: '알 제작 타워', incub: '펫 부화기', trait: '트레이트 머신', enchant: '인첸트 머신', emote: '이모트', traitpick: '트레이트 특성 추가', fuse: '로얄 퓨즈', bulk: '럭키블럭 결과', admin: '어드민 명령', dex: '버그 도감', set: '설정' };
+const TITLES = { live: '관리자 패널', spawnpick: '라이브 스폰 (관리자)', fusepick: '퓨즈에 추가 (관리자)', login: '계정', savepick: '저장 고르기', shop: '상점', inv: '인벤토리', trade: '거래', code: '코드 입력', speed: '스피드 상점', axe: '도끼 상점', tbfuse: '트리버스터 숲 퓨즈', spin: '이클립스 룰렛', eggtower: '알 제작 타워', incub: '펫 부화기', trait: '트레이트 머신', enchant: '인첸트 머신', emote: '이모트', traitpick: '트레이트 특성 추가', fuse: '로얄 퓨즈', bulk: '럭키블럭 결과', admin: '어드민 명령', dex: '버그 도감', set: '설정', bmarket: '크리스마스 블랙마켓', truck: '한정 트럭' };
 function openPanel(name) {
   panel = panel === name ? null : name;
   panelSig = ''; selecting = false; picked.clear(); fusePick = []; codeMsg = null; traitPick = { l: null, r: null }; traitSel = null;
@@ -129,6 +129,8 @@ function openPanel(name) {
 function openBuilding(name) { if (panel !== name) openPanel(name); }
 // 내용이 달라질 때만 패널을 다시 그림
 function signature() {
+  if (panel === 'bmarket') return JSON.stringify([LUCKY_BLOCKS.bmarket.packs.map(k => S.coins >= k.cost), S.coins >= BM_SPEED.cost, blocksOf('bmarket'), bmSpeedOn()]);
+  if (panel === 'truck') return JSON.stringify([truckOn(), truckStock() > 0, TRUCK.recipe.map(id => S.inv.filter(o => o.id === id).length), S.inv.length >= BALANCE.invSlots]);
   if (panel === 'trait') return JSON.stringify([traitOpen(), LIVE.traitAdd, S.inv, traitPick, traitSel, S.trait && S.trait.end, traitLeft() <= 0, eventOn('traitluck'), LIVE.traitAdd]);
   if (panel === 'traitpick') return JSON.stringify([NET.admin, LIVE.traitAdd]);
   if (panel === 'axe') return JSON.stringify([S.axeLv, axeCost() !== null && S.coins >= axeCost(), LUCKY_BLOCKS.eclipse.packs.map(k => S.coins >= k.cost), blocksOf('eclipse'), eventOn('eclipse'), cane2xOn(), S.coins >= CANE2X_COST]);
@@ -147,7 +149,7 @@ function signature() {
   if (panel === 'dex') return JSON.stringify([S.dex, on('luck')]);
   if (panel === 'code') return JSON.stringify(codeMsg);
   if (panel === 'set') return JSON.stringify([S.sound, NET.state, NET.user, NET.synced, NET.kicked, NET.admin, NET.hasAdmin]);
-  if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, !!R.snap, zoneOpened(), zone9Opened(), zoneArm, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()]), adminTab, LIVE.poll && [LIVE.poll.id, pollCount('w'), pollCount('l')], LIVE.fuseAdd, (LIVE.raw && LIVE.raw.codes) || {}, tbOpen(), adminWhere, liveWho, tbFuseShown(), tbFuseOpen(), eventOn('tbspeed'), eventOn('concert')]);
+  if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, !!R.snap, zoneOpened(), zone9Opened(), zoneArm, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()]), truckOn(), adminTab, LIVE.poll && [LIVE.poll.id, pollCount('w'), pollCount('l')], LIVE.fuseAdd, (LIVE.raw && LIVE.raw.codes) || {}, tbOpen(), adminWhere, liveWho, tbFuseShown(), tbFuseOpen(), eventOn('tbspeed'), eventOn('concert')]);
   if (panel === 'login') return JSON.stringify([NET.state, NET.busy, NET.user, loginMsg]);
   if (panel === 'spawnpick') return String(NET.admin);
   if (panel === 'fusepick') return JSON.stringify([NET.admin, LIVE.fuseAdd]);
@@ -228,6 +230,7 @@ function whereText(d) {
   if (d.kind === 'lucky') { const b = LUCKY_BLOCKS[blockOfItem(d.id)]; return b ? `${b.name}에서 (${chanceOf(b.drops, d.id)})` : '럭키블럭에서'; }
   if (d.kind === 'trio') return '트리오 머신에서 (머신은 사라졌어요)';
   if (d.kind === 'shop') return `상점에서 ${fmt(CLOVER_COST)}로 소환`;
+  if (d.kind === 'truck') return '한정 트럭에서 (초코칩 쿠키 대장 + 홀리 고스트)';
   if (d.kind === 'tbf') return `트리버스터 숲 퓨즈를 통해 (${tbfLine(d)})`;
   if (d.kind === 'holy') return `홀리 퓨즈를 통해 (${d.rarity === 'secret' ? [['secret', '비밀 재료'], ['secret4', '비밀 4개']].filter(([k]) => chanceOf(HOLY_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(HOLY_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(HOLY_TABLE[d.rarity], d.id)}`})`;
   if (d.kind === 'royal') return `로얄 퓨즈를 통해 (${[['secret', '비밀 재료'], ['secret4', '비밀 4개']].filter(([k]) => chanceOf(FUSE_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(FUSE_TABLE[k], d.id)}`).join(' · ')})`;
@@ -410,6 +413,10 @@ function xmasAdminCard() {
   const ti = el('img'); ti.src = iconURL('tbfluck'); ti.alt = '';
   tk.append(ti, el('span', '', '나무 퓨즈 스킵'));
   d.append(sk, el('small', '', '누른 순간 퓨즈 중인 접속자 모두 바로 획득 (로얄·홀리 + 트리버스터 숲 퓨즈)'), tk, el('small', '', '트리버스터 숲 퓨즈만 바로 획득'));
+  const tr = btn('', async () => { const e = await NET.sendTruck(); toast(e || '한정 트럭 출발! 1번 지형으로 6분 동안 와요'); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel(); }, truckOn(), 'go wide xmas-skip lv-truck');
+  const tri = el('img'); tri.src = iconURL('truck'); tri.alt = '';
+  tr.append(tri, el('span', '', truckOn() ? `한정 트럭 와 있음 · 남은 수량 ${truckStock()}` : '한정 트럭 부르기 (6분)'));
+  d.append(tr, el('small', '', '1번 지형 오른쪽에 트럭이 와요. 쿠키 대장 + 홀리 고스트 = 쿠키 고스트(3m). 남은 수량 500'));
   return d;
 }
 function tbAdminRows() {
@@ -511,17 +518,22 @@ function codeAdminRows() {
   const out = [el('h3', '', '코드 만들기')], f = el('form', 'lv-code'), c = el('input'), co = el('input');
   c.id = 'lcode'; c.placeholder = 'CODE'; c.maxLength = 20; c.autocomplete = 'off'; c.setAttribute('aria-label', '코드');
   co.id = 'lcoin'; co.placeholder = '코인 (예: 5m)'; co.autocomplete = 'off'; co.setAttribute('aria-label', '보상 코인');
-  f.append(el('b', '', 'Code :'), c, co, el('button', 'go', '생성하기'));
+  // 캐릭터 보상 (고르면 인벤토리로 들어감). 코인과 같이 줘도 됨
+  const sel = el('select'); sel.id = 'litem'; sel.setAttribute('aria-label', '보상 캐릭터');
+  sel.append(new Option('캐릭터 없음', ''));
+  { const groups = [['한정 트럭', d => d.kind === 'truck'], ...Object.entries(LUCKY_BLOCKS).map(([k, b]) => [b.name, d => b.drops.some(e => e[0] === d.id)]), ['퓨즈 · 트리오 · 상점', d => d.zone < 0 && !Object.values(LUCKY_BLOCKS).some(b => b.drops.some(e => e[0] === d.id)) && d.kind !== 'truck' && !isVil(d.zone)], ['지형', d => d.zone >= 0 || isVil(d.zone)]];
+    for (const [name, f2] of groups) { const g = document.createElement('optgroup'); g.label = name; for (const d of ITEMS.filter(f2)) g.append(new Option(`${d.name} (${fmt(d.income)})`, d.id)); if (g.children.length) sel.append(g); } }
+  f.append(el('b', '', 'Code :'), c, co, sel, el('button', 'go', '생성하기'));
   f.onsubmit = async e => {
     e.preventDefault();
-    const code = c.value.replace(/\s+/g, '').toUpperCase(), err = await NET.makeCode(code, parseAmount(co.value));
+    const code = c.value.replace(/\s+/g, '').toUpperCase(), err = await NET.makeCode(code, parseAmount(co.value), sel.value);
     toast(err || `코드 ${code} 생성! 코드 칸에 쓰면 계정마다 한 번씩 받아요`); sfx(err ? 'bad' : 'win');
-    if (!err) for (const id of ['lcode', 'lcoin']) if ($(id)) $(id).value = '';
+    if (!err) { for (const id of ['lcode', 'lcoin']) if ($(id)) $(id).value = ''; sel.value = ''; }
     panelSig = ''; refreshPanel();
   };
   out.push(f);
   const codes = (LIVE.raw && LIVE.raw.codes) || {};
-  for (const k of Object.keys(codes).filter(k => !codes[k].gone)) out.push(row(k, `${fmt(codes[k].coins || 0)} 코인 · 지우면 sold out!`, btn('삭제', async () => { const e = await NET.delCode(k); toast(e || `${k} 삭제! 이제 sold out!으로 떠요`); panelSig = ''; refreshPanel(); }, false, 'ghost')));
+  for (const k of Object.keys(codes).filter(k => !codes[k].gone)) out.push(row(k, `${[codes[k].item && ITEM_BY_ID[codes[k].item] && ITEM_BY_ID[codes[k].item].name, `${fmt(codes[k].coins || 0)} 코인`].filter(Boolean).join(' + ')} · 지우면 sold out!`, btn('삭제', async () => { const e = await NET.delCode(k); toast(e || `${k} 삭제! 이제 sold out!으로 떠요`); panelSig = ''; refreshPanel(); }, false, 'ghost')));
   return out;
 }
 // 트리오 머신은 업데이트 3에서 삭제. 홀리 퓨즈 공개 줄만 남음
@@ -837,7 +849,7 @@ const BUILD = {
     out.push(el('h3', '', '럭키블럭'), ...blockSpawnRows());
     ZONES.forEach((z, i) => group(`${i + 1}. ${z.name}`, ITEMS.filter(d => d.zone === i)));
     group('산타 마을 (크리스마스)', ITEMS.filter(d => isVil(d.zone)));
-    for (const [kind, title] of [['shop', '상점 캐릭터'], ['trio', '트리오 (머신 사라짐)'], ['holy', '홀리 퓨즈'], ['tbf', '트리버스터 숲 퓨즈'], ['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터']]) group(title, ITEMS.filter(d => d.kind === kind));
+    for (const [kind, title] of [['truck', '한정 트럭'], ['shop', '상점 캐릭터'], ['trio', '트리오 (머신 사라짐)'], ['holy', '홀리 퓨즈'], ['tbf', '트리버스터 숲 퓨즈'], ['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터']]) group(title, ITEMS.filter(d => d.kind === kind));
     for (const b of Object.values(LUCKY_BLOCKS)) group(b.name, b.drops.map(e => ITEM_BY_ID[e[0]]));
     return out;
   },
@@ -903,7 +915,7 @@ const BUILD = {
     const group = (title, list) => { const g = el('div', 'grid'); for (const d of list) g.append(card({ id: d.id }, [`초당 ${fmt(d.income)}`, has.has(d.id) ? '퓨즈에 있음 ✓' : `추가하면 ${pct(fuseAddPct(d.income))}`], { button: toggle(d) })); out.push(el('h3', '', title), g); };
     ZONES.forEach((z, i) => group(`${i + 1}. ${z.name}`, ITEMS.filter(d => d.zone === i)));
     group('산타 마을 (크리스마스)', ITEMS.filter(d => isVil(d.zone)));
-    for (const [kind, title] of [['shop', '상점 캐릭터'], ['trio', '트리오'], ['holy', '홀리 퓨즈'], ['tbf', '트리버스터 숲 퓨즈'], ['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터']]) group(title, ITEMS.filter(d => d.kind === kind));
+    for (const [kind, title] of [['truck', '한정 트럭'], ['shop', '상점 캐릭터'], ['trio', '트리오'], ['holy', '홀리 퓨즈'], ['tbf', '트리버스터 숲 퓨즈'], ['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터']]) group(title, ITEMS.filter(d => d.kind === kind));
     for (const bl of Object.values(LUCKY_BLOCKS)) group(bl.name, bl.drops.map(e => ITEM_BY_ID[e[0]]));
     return out;
   },
@@ -1135,6 +1147,35 @@ const BUILD = {
   },
   // 트리버스터 숲 퓨즈: 로얄 퓨즈와 같은 방식(재료 4개 -> 1시간 30분 -> 1개), 따로 돌아감
   // 업데이트 6: 인첸트 머신 (퓨즈 머신 자리). 정각마다 줄마다 2개, 1초 지나면 SOLD OUT!!
+  // 크리스마스 블랙마켓 (손그림): 블랙마켓 럭키블럭 1개 / 10개 묶음 / 속도 1.2배 10분
+  bmarket() {
+    const b = LUCKY_BLOCKS.bmarket, out = [];
+    const card = (art, title, sub, ...rest) => { const d = el('div', 'tcard bm-card'), a = el('div', 'tc-art'), m = el('div', 'tc-main'); a.append(art); m.append(el('b', 'tc-title', title)); if (sub) m.append(sub instanceof Node ? sub : el('small', 'tc-sub', sub)); m.append(...rest); d.append(a, el('i', 'tc-tear'), m); return d; };
+    const img = key => { const i = el('img'); i.src = iconURL(key); i.alt = ''; return i; };
+    const cells = () => { const g = el('div', 'tc-cells'); for (const [id, w] of b.drops) { const d = ITEM_BY_ID[id], t = el('div', 'lb-drop' + (d.rarity === 'secret' ? ' sec' : '')); t.style.setProperty('--r', RARITY[d.rarity].color); t.title = `${d.name} · ${RARITY[d.rarity].name} · 초당 ${fmt(d.income)}`; t.append(pic({ id }, 'main'), el('em', '', pct(w))); g.append(t); } return g; };
+    const buy = n => () => { const k = b.packs[n]; if (buyBlocks('bmarket', n)) { sfx('buy'); toast(`블랙마켓 럭키블럭 ${k.n}개를 샀어요! 인벤토리에서 깔 수 있어요`); } else { sfx('bad'); toast('코인이 부족해요'); } panelSig = ''; refreshPanel(); };
+    const price = (k, n) => { const bt = btn('', buy(n), S.coins < k.cost, 'go bm-buy'); bt.append(el('small', '', `${k.n}x`)); if (k.was) bt.append(el('s', '', fmt(k.was))); bt.append(el('b', '', fmt(k.cost))); return bt; };
+    out.push(el('p', 'bm-hello center', '🎄 쉿... 크리스마스에만 열리는 블랙마켓이에요'));
+    out.push(card(img(b.icon), 'Black Market Lucky Block', `블랙마켓 럭키블럭 · 가진 개수 ${blocksOf('bmarket')}개`, cells(), price(b.packs[0], 0)));
+    { const pk = el('div', 'bm-pack'); for (let k = 0; k < 3; k++) pk.append(img(b.icon)); out.push(card(pk, '10x Bundle', '블랙마켓 럭키블럭 10개 묶음', price(b.packs[1], 1))); }
+    { const on = bmSpeedOn(), sub = el('small', 'tc-sub', ''); sub.id = 'bm-speed-left'; sub.textContent = on ? `켜짐 · ${clockText(S.bmSpeed - Date.now())} 남음` : '10분 동안 이동 속도 1.2배';
+      out.push(card(img('bmspeed'), 'Speed x1.2 · 10분', sub, btn(`${on ? '10분 더' : '사기'} · ${fmt(BM_SPEED.cost)}`, () => { const e = buyBmSpeed(); toast(e || '속도 1.2배! 10분 동안 빨라져요'); if (e) sfx('bad'); panelSig = ''; refreshPanel(); }, S.coins < BM_SPEED.cost, 'go wide'))); }
+    out.push(el('p', 'muted center', '블랙마켓 럭키블럭은 여기서만 팔아요. 홀리 고스트(3%)는 한정 트럭 재료예요.'));
+    return out;
+  },
+  // 한정 트럭: 초코칩 쿠키 대장 + 홀리 고스트 = 쿠키 고스트 (남은 수량이 0이면 못 만듦)
+  truck() {
+    if (!truckOn()) return [el('p', 'center muted', '트럭이 떠났어요')];
+    const [ia, ib] = TRUCK.recipe, has = id => S.inv.filter(o => o.id === id).length, left = truckStock();
+    const slot = (id, n) => { const d = el('div', 'tr-slot' + (n ? ' ok' : '')), def = ITEM_BY_ID[id]; d.append(pic({ id }, 'main'), el('b', '', def.name), el('small', '', `초당 ${fmt(def.income)} · ${n ? '보유 ' + n : '없음'}`)); return d; };
+    const box = el('div', 'tr-recipe'), res = el('div', 'tr-slot out'), od = ITEM_BY_ID[TRUCK.out];
+    res.append(pic({ id: TRUCK.out }, 'main'), el('b', '', od.name), el('small', '', `초당 ${fmt(od.income)}`));
+    box.append(slot(ia, has(ia)), el('span', 'tr-op', '+'), slot(ib, has(ib)), el('span', 'tr-op', '='), res);
+    const st = el('p', 'tr-left center', `남은 수량: ${left}`); st.id = 'truck-left';
+    const ok = has(ia) && has(ib);
+    const go = left > 0 ? btn(ok ? '만들기' : '재료가 부족해요', () => { const r = craftTruck(); if (r.err) { feed(r.err === 'SOLD OUT!!' ? `${od.name} SOLD OUT!!` : r.err); sfx('bad'); } else reveal(r, TRUCK_AT, '한정 트럭!'); panelSig = ''; refreshPanel(); }, !ok, 'go wide tr-go') : el('p', 'tr-sold center', 'SOLD OUT!!');
+    return [el('p', 'tr-head center', '🚚 LIMITED TRUCK'), box, st, go, el('p', 'muted center', '초코칩 쿠키 대장은 캔디 산타 럭키블럭, 홀리 고스트는 블랙마켓 럭키블럭에서 나와요.')];
+  },
   enchant() {
     const out = [];
     if (S.fuse) out.push(row('진행 중이던 퓨즈', fuseLeft() <= 0 ? '완료! 결과를 받아 가세요' : `${fuseTime(fuseLeft())} 남음`, btn('퓨즈 보기', () => openPanel('fuse'), false, 'go')));
@@ -1215,8 +1256,8 @@ const BUILD = {
       out.push(el('h3', '', `${i + 1}. ${z.name}`), g);
     });
     { const g = el('div', 'grid'); for (const d of ITEMS) if (isVil(d.zone)) g.append(card({ id: d.id }, [`${ZONES[d.zone].name} ${pct(spawnChance(d))}`, S.dex[d.id] ? `${S.dex[d.id]}번 훔침` : '미수집'], { hide: !S.dex[d.id], button: tap(d) })); out.push(el('h3', '', '산타 마을 (크리스마스)'), g); }
-    const line = d => d.kind === 'tbf' ? tbfLine(d, true) : d.kind === 'shop' ? `상점 ${fmt(CLOVER_COST)}` : d.kind === 'trio' ? '트리오 (머신 사라짐)' : d.kind === 'holy' ? (d.rarity === 'secret' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(HOLY_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(HOLY_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(HOLY_TABLE[d.rarity], d.id)}`) : d.kind === 'lucky' ? `럭블 ${chanceOf((LUCKY_BLOCKS[blockOfItem(d.id)] || { drops: [] }).drops, d.id)}` : d.kind === 'royal' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(FUSE_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(FUSE_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(FUSE_TABLE[d.rarity], d.id)}`;
-    for (const [kind, title] of [['shop', '상점 캐릭터'], ['trio', '트리오 (머신 사라짐)'], ['holy', '홀리 퓨즈'], ['tbf', '트리버스터 숲 퓨즈'], ['fuse', '로얄 퓨즈: 일반~영웅 재료'], ['royal', '로얄 퓨즈: 비밀 재료'], ...Object.entries(LUCKY_BLOCKS).map(([k, b]) => ['@' + k, b.name])]) {
+    const line = d => d.kind === 'truck' ? '한정 트럭 조합' : d.kind === 'tbf' ? tbfLine(d, true) : d.kind === 'shop' ? `상점 ${fmt(CLOVER_COST)}` : d.kind === 'trio' ? '트리오 (머신 사라짐)' : d.kind === 'holy' ? (d.rarity === 'secret' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(HOLY_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(HOLY_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(HOLY_TABLE[d.rarity], d.id)}`) : d.kind === 'lucky' ? `럭블 ${chanceOf((LUCKY_BLOCKS[blockOfItem(d.id)] || { drops: [] }).drops, d.id)}` : d.kind === 'royal' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(FUSE_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(FUSE_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(FUSE_TABLE[d.rarity], d.id)}`;
+    for (const [kind, title] of [['truck', '한정 트럭'], ['shop', '상점 캐릭터'], ['trio', '트리오 (머신 사라짐)'], ['holy', '홀리 퓨즈'], ['tbf', '트리버스터 숲 퓨즈'], ['fuse', '로얄 퓨즈: 일반~영웅 재료'], ['royal', '로얄 퓨즈: 비밀 재료'], ...Object.entries(LUCKY_BLOCKS).map(([k, b]) => ['@' + k, b.name])]) {
       const g = el('div', 'grid');
       for (const d of ITEMS) if (kind[0] === '@' ? blockOfItem(d.id) === kind.slice(1) : d.kind === kind) g.append(card({ id: d.id }, [line(d), S.dex[d.id] ? `${S.dex[d.id]}번 획득` : '미획득'], { peek: !S.dex[d.id], button: tap(d) }));
       out.push(el('h3', '', title), g);
@@ -1446,19 +1487,22 @@ function refreshHud() {
   if ($('tm-time') && S.trait) { setText('tm-time', fuseTime(traitLeft())); $('tm-fill').style.width = `${(1 - traitLeft() / TRAIT_MS) * 100}%`; }   // 트레이트 남은 시간: 글자와 막대만
   setText('h-income', `초당 ${fmt(totalIncome())}`);
   refreshAcct(); setText('h-speed', String(Math.floor(speedStat())));
-  setText('grab-t', R.player.block ? '까기' : R.player.carry ? '놓기' : !R.nearest && typeof nearTree === 'function' && nearTree() ? (R.tbShake ? '흔드는 중' : '흔들기') : !R.nearest && R.nearBuild ? { speed: '상점', fuse: '퓨즈', enchant: '인첸트', tbfuse: '숲 퓨즈', axe: '도끼', trait: '트레이트', spin: '룰렛', eggtower: '알 제작', incub: '부화기' }[R.nearBuild] : '들기');
+  setText('grab-t', R.player.block ? '까기' : R.player.carry ? '놓기' : !R.nearest && typeof nearTree === 'function' && nearTree() ? (R.tbShake ? '흔드는 중' : '흔들기') : !R.nearest && R.nearBuild ? { speed: '상점', fuse: '퓨즈', enchant: '인첸트', bmarket: '블랙마켓', truck: '트럭', tbfuse: '숲 퓨즈', axe: '도끼', trait: '트레이트', spin: '룰렛', eggtower: '알 제작', incub: '부화기' }[R.nearBuild] : '들기');
   $('holdtip').hidden = !R.player.block;
   setText('inv-n', String(S.inv.length)); $('inv-n').hidden = !S.inv.length;
-  const list = COMMANDS.filter(c => on(c.id)), key = list.map(c => c.id + Math.ceil(R.effects[c.id])).join();
+  const list = COMMANDS.filter(c => on(c.id)), bmLeft = bmSpeedOn() ? S.bmSpeed - Date.now() : 0, key = list.map(c => c.id + Math.ceil(R.effects[c.id])).join() + '|' + Math.ceil(bmLeft / 1000);
   if (key !== effectKey) {
     effectKey = key;
     $('effects').replaceChildren(...list.map(c => { const s = el('span'), i = el('i'); i.style.transform = `scaleX(${R.effects[c.id] / c.time})`; s.append(i, `${c.name} ${Math.ceil(R.effects[c.id])}초`); return s; }));
+    if (bmLeft > 0) { const s = el('span', 'bm-eff'), i = el('i'); i.style.transform = `scaleX(${Math.min(1, bmLeft / BM_SPEED.ms)})`; s.append(i, `속도 1.2배 ${clockText(bmLeft)}`); $('effects').append(s); }
   }
   refreshEvents();
   refreshReq();
   refreshPanel();
   if (panel === 'eggtower' && $('lv-limegg-tower')) setText('lv-limegg-tower', `남은 시간 ${clockText(eventLeft('limegg'))}`);
   if (panel === 'enchant') { const nx = document.querySelector('.ench-next b'); if (nx) nx.textContent = clockText(enchantNext()); }
+  if (panel === 'truck' && $('truck-left')) setText('truck-left', `남은 수량: ${truckStock()}`);
+  if (panel === 'bmarket' && $('bm-speed-left')) setText('bm-speed-left', bmSpeedOn() ? `켜짐 · ${clockText(S.bmSpeed - Date.now())} 남음` : '10분 동안 이동 속도 1.2배');
   if (panel === 'incub' && $('hatch-time')) setText('hatch-time', `남은 시간 ${clockText(hatchLeft())}`);
   if (panel === 'incub' && S.hatch && hatchLeft() <= 0 && $('hatch-time')) { panelSig = ''; refreshPanel(); }
   if (panel === 'tbfuse' && $('tbfuse-time')) { setText('tbfuse-time', fuseTime(tbFuseLeft())); $('tbfuse-fill').style.width = (1 - tbFuseLeft() / BALANCE.fuseMs) * 100 + '%'; if (tbFuseLeft() <= 0) { panelSig = ''; refreshPanel(); } }

@@ -160,6 +160,9 @@
       "spin": {
         ".validate": "newData.hasChildren(['id', 'at']) && newData.child('id').isString() && newData.child('at').isNumber()"
       },
+      "truck": {
+        ".validate": "newData.hasChildren(['id', 'at']) && newData.child('id').isString() && newData.child('at').isNumber()"
+      },
       "ench": {
         ".validate": "newData.hasChildren(['id', 'at', 'n']) && newData.child('id').isString() && newData.child('at').isNumber() && newData.child('n').isNumber() && newData.child('n').val() >= 1 && newData.child('n').val() <= 10"
       },
