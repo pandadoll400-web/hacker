@@ -106,7 +106,7 @@ const itemName = it => (it.gold ? '황금 ' : '') + traitsOf(it).map(k => TRAITS
 // ---------- 물건 ----------
 // 지금 적용되는 실제 확률(%). 행운 어뷰즈 중에는 RARITY의 luck 배수만큼 커짐
 function spawnWeight(d) {
-  return d.chance * (on('luck') ? RARITY[d.rarity].luck : 1) * (LUCK2_RARITIES.includes(d.rarity) ? (eventOn('luck4') ? 4 : eventOn('luck2') ? 2 : 1) : 1);
+  return d.chance * (on('luck') ? RARITY[d.rarity].luck : 1) * (LUCK2_RARITIES.includes(d.rarity) ? (eventOn('luck12') ? 12 : eventOn('luck8') ? 8 : eventOn('luck4') ? 4 : eventOn('luck2') ? 2 : 1) : 1);
 }
 function spawnChance(d) {
   const sum = ITEMS.reduce((a, o) => a + (o.zone === d.zone ? spawnWeight(o) : 0), 0);
@@ -722,7 +722,7 @@ const allSecret = mats => mats.length === BALANCE.fuseSlots && mats.every(it => 
 // 재료 하나의 확률 줄. 퓨즈럭이면 FUSE_LUCK_TABLE의 같은 줄
 // holy: true(홀리) / false(로얄) / 'tb'(트리버스터 숲 퓨즈: 퓨즈럭·관리자 추가 없음)
 function fuseRow(it, all4, luck, holy = fuseKind() === 'holy') {
-  const r = defOf(it).rarity, key = r === 'secret' && all4 ? 'secret4' : r, table = holy === 'tb' ? TBF_TABLE : holy ? (luck ? HOLY_LUCK_TABLE : HOLY_TABLE) : luck ? FUSE_LUCK_TABLE : FUSE_TABLE;
+  const r = defOf(it).rarity, key = r === 'secret' && all4 ? 'secret4' : r, table = holy === 'tb' ? (luck ? TBF_LUCK_TABLE : TBF_TABLE) : holy ? (luck ? HOLY_LUCK_TABLE : HOLY_TABLE) : luck ? FUSE_LUCK_TABLE : FUSE_TABLE;
   const row = (table[key] || table.common).map(([id, w]) => [ITEM_BY_ID[id], w]);
   if (holy === 'tb') return row;
   // 관리자가 추가한 캐릭터 (live/fuseadd): 기본 수익으로 정한 확률만큼 끼고 나머지는 그만큼 줄어듦
@@ -761,9 +761,16 @@ const tbFuseLeft = () => (S.tbfuse ? Math.max(0, S.tbfuse.end - Date.now()) : 0)
 function startTbFuse(indexes) {
   const set = new Set(indexes), mats = [...set].map(k => S.inv[k]);
   if (S.tbfuse || !tbFuseOpen() || set.size !== BALANCE.fuseSlots || !mats.every(it => it && fuseable(it))) return false;
-  S.tbfuse = { end: Date.now() + BALANCE.fuseMs, id: rollFuse(mats, false, 'tb'), gold: mats.every(it => it.gold), mats: mats.map(cleanItem) };
+  S.tbfuse = { end: Date.now() + BALANCE.fuseMs, id: rollFuse(mats, eventOn('tbfluck'), 'tb'), gold: mats.every(it => it.gold), luck: eventOn('tbfluck'), mats: mats.map(cleanItem) };
   S.inv = S.inv.filter((it, k) => !set.has(k));
   burst(TBFUSE_AT.x, TBFUSE_AT.y - 80, '#9cff7a', 34); R.shake = 0.3; sfx('abuse'); writeSave();
+  return true;
+}
+// 관리자 나무(숲) 퓨즈 스킵: 트리버스터 숲 퓨즈만 바로 받을 수 있게
+function skipTbFuse() {
+  if (!S.tbfuse || tbFuseLeft() <= 0) return false;
+  S.tbfuse.end = Date.now(); writeSave(true);
+  toast('대장장이가 나무 퓨즈를 스킵했어요! 트리버스터 마을에서 바로 획득하세요'); sfx('win');
   return true;
 }
 function collectTbFuse() {

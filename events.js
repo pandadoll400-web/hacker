@@ -686,6 +686,31 @@ const ICON_ART = {
     star(p.c, -24, -22, 4, '#ffffff'); star(p.c, 25, -20, 3.4, '#fff6c0'); star(p.c, -26, 14, 3, '#ffffff');
     p.text('x4', 20, 24, 14, '#ffe14a');
   },
+  // 크리스마스 8배 클로버: 금빛 잎 + 눈 + 호랑가시 + 빨간 리본 + 금종 + x8
+  luck12: p => ICON_ART.luck8(p, 'x12'),
+  luck8(p, tag = 'x8') {
+    glow(p.c, 0, 0, 40, '#ffd23f', 0.45); glow(p.c, 0, 0, 30, '#ff5a6a', 0.35);
+    p.move(0, -3, () => {
+      cloverArt(p, '#f2b818');
+      for (let k = 0; k < 4; k++) p.move(0, 0, () => p.path(c => { c.moveTo(-13, -22); c.bezierCurveTo(-12, -28, -3, -28, 0, -21); c.bezierCurveTo(3, -28, 12, -28, 13, -22); c.quadraticCurveTo(8, -19, 4, -22); c.quadraticCurveTo(0, -18, -4, -22); c.quadraticCurveTo(-8, -19, -13, -22); c.closePath(); }, '#ffffff', 1.4, [-13, -28, 26, 10]), Math.PI / 4 + k * Math.PI / 2);
+      p.circ(0, 0, 4.6, '#e8283a', 1.6);
+    }, 0.15, 1.02);
+    for (const s of [-1, 1]) p.move(-18, 18, () => p.path(c => { c.moveTo(0, 0); c.quadraticCurveTo(s * 6, -4, s * 12, -2); c.lineTo(s * 9, 1); c.lineTo(s * 12, 4); c.quadraticCurveTo(s * 6, 5, 0, 0); c.closePath(); }, '#2f9a58', 1.6, [-12, -4, 24, 9]));
+    p.circ(-18, 17, 2.6, '#e8283a', 1.2); p.circ(-15, 20, 2.4, '#e8283a', 1.2);
+    p.path(c => { c.moveTo(4, 16); c.bezierCurveTo(-10, 6, -14, 22, 4, 16); c.moveTo(4, 16); c.bezierCurveTo(18, 6, 22, 22, 4, 16); }, '#e8283a', 2, [-14, 6, 36, 16]);
+    p.circ(4, 18, 4, '#ffd23f', 1.6);
+    star(p.c, -25, -22, 4.4, '#fff6c0'); star(p.c, 26, -20, 3.6, '#ffffff'); star(p.c, -27, 6, 3, '#ffe14a');
+    p.text(tag, tag.length > 2 ? 17 : 20, 24, tag.length > 2 ? 13 : 15, '#ffe14a');
+  },
+  // 숲 퓨즈럭: 숲 퓨즈 + 크리스마스 리본 + 클로버 + 눈송이
+  tbfluck(p) {
+    glow(p.c, 0, 0, 38, '#9cff7a', 0.35); glow(p.c, 6, 8, 26, '#ff5a6a', 0.3);
+    p.move(-6, 30, () => BUILD_ART.tbfuse.draw(p), 0, 0.2);
+    p.path(c => { c.moveTo(-6, -4); c.bezierCurveTo(-18, -14, -22, 2, -6, -4); c.moveTo(-6, -4); c.bezierCurveTo(6, -14, 10, 2, -6, -4); }, '#e8283a', 2, [-22, -14, 32, 16]);
+    p.circ(-6, -4, 2.8, '#c81e2e', 1.2);
+    p.move(18, 14, () => cloverArt(p, '#3fd46a'), 0.15, 0.5);
+    star(p.c, -24, -20, 4, '#ffffff'); star(p.c, 22, -22, 3.4, '#dff4ff');
+  },
   // 산타 썰매 (이벤트 아이콘, 지나가는 그림)
   santa(p) {
     p.move(-2, 8, () => ITEM_ART.h_sled(p), 0, 1.05);

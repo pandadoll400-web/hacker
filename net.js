@@ -72,7 +72,7 @@ async function firebaseBackend() {
 }
 
 // 관리자 페이지에서 보내는 실시간 서버 메시지와 이벤트 (로그인 안 해도 받음)
-const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'luck4', 'santa', 'village', 'snowball', 'treebuster', 'traitluck', 'tbspeed', 'concert', 'eclipse', 'wing', 'snowy', 'candy', 'eggs', 'u5stop', 'limegg'];
+const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'luck4', 'santa', 'village', 'snowball', 'treebuster', 'traitluck', 'tbspeed', 'concert', 'eclipse', 'wing', 'snowy', 'candy', 'eggs', 'u5stop', 'limegg', 'luck8', 'luck12', 'tbfluck'];
 const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, trio: 0, holy: 0, traitm: 0, tbfuse: 0, tbfon: 0, traitAdd: [], fuseAdd: [], poll: null, votes: {} };
 // 투표 표 세기: 사람들이 누른 것(votes/{투표id}) + 관리자가 조종한 수(live/poll의 w, l)
 const pollCount = side => { const p = LIVE.poll; if (!p) return 0; return Math.max(0, Object.values(LIVE.votes || {}).filter(v => v === side).length + (Number(p[side]) || 0)); };
@@ -182,7 +182,7 @@ function onLive(v) {
   const trySkip = sk => {
     if (!sk || !sk.id || LIVE.said.has('k' + sk.id)) return;
     LIVE.said.add('k' + sk.id);
-    if (NET.now() - (Number(sk.at) || 0) < 10000) { if (sk.kind === 'trait') { if (typeof skipTrait === 'function') skipTrait(); } else if (typeof skipFuse === 'function') skipFuse(); }
+    if (NET.now() - (Number(sk.at) || 0) < 10000) { if (sk.kind === 'trait') { if (typeof skipTrait === 'function') skipTrait(); } else if (sk.kind === 'tbf') { if (typeof skipTbFuse === 'function') skipTbFuse(); } else if (typeof skipFuse === 'function') skipFuse(); }
   };
   trySkip(v.skip);
   // 오프닝 컷신: 접속한 모두에게 (10초 안의 것만, 한 번만)

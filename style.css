@@ -598,3 +598,12 @@ button.tb-btn{background:linear-gradient(#7ad65e,#2f8a3a);color:#06260e;border-c
 #xmascd .xc-v{font-size:18px;font-weight:900;color:#fff3b0}
 #app.ecl #xmascd{top:calc(max(10px,env(safe-area-inset-top)) + 66px)}
 @media (max-width:520px){#xmascd{top:calc(max(10px,env(safe-area-inset-top)) + 118px);padding:5px 12px;gap:6px}#xmascd .xc-t{font-size:13px}#xmascd .xc-v{font-size:15px}#app.ecl #xmascd{top:calc(max(10px,env(safe-area-inset-top)) + 176px)}}
+/* 관리자 패널 크리스마스 칸 */
+.lv-xmas{position:relative;border:2px solid #ffd23f;background:linear-gradient(135deg,#5a0e1ae6,#2a0a18e6 45%,#0b3a22e6);box-shadow:inset 0 1px #ffffff30,0 0 18px #ff4a5a44}
+.lv-xmas>.lv-sub{color:#fff3b0;text-shadow:0 2px #0009}
+.lv-xmas .xm-ev{background:#ffffff10;border-radius:12px}
+.lv-xmas .xm-ev.on{box-shadow:0 0 0 2px #ffd23f,0 0 14px #ffd23f66}
+.lv-xmas .xm-left{display:block;color:#ffe14a}
+.xmas-skip{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px;background:linear-gradient(90deg,#c81e2e,#e8283a 45%,#1d8a4a)!important;border:2px solid #ffd23f!important;color:#fff!important}
+.xmas-skip img{width:30px;height:30px;filter:drop-shadow(0 1px 2px #0008)}
+.tbf-luck{margin:0 0 8px;padding:6px 10px;border-radius:10px;background:linear-gradient(90deg,#b81e30,#1d8a4a);color:#fff3b0;font-weight:900;border:2px solid #ffd23f}

@@ -97,7 +97,7 @@ const shakeTime = (axeLv, treeLv) => shakeBase(axeLv, treeLv) * (typeof eventOn 
 const TB_TRAIT_EVENTS = { fire: 'fire', ufo: 'alien', storm: 'bolt', rainbow: 'rainbow', blizzard: 'frost', blackhole: 'hole', triobeam: 'trio' };
 // 비밀!(마법사 스냅)이 끝나면 켜지는 것
 const WIZ_EVENTS = ['tbspeed', 'luck2'];
-const TB_ONLY_EVENTS = ['tbspeed', 'concert', 'eclipse', 'wing', 'snowy', 'candy', 'eggs', 'limegg'];
+const TB_ONLY_EVENTS = ['tbfluck', 'tbspeed', 'concert', 'eclipse', 'wing', 'snowy', 'candy', 'eggs', 'limegg'];
 // ---------- 업데이트 5: 트리버스터 겨울 ----------
 // 날개 / 눈 특성 이벤트: 켜진 동안 나무에서 떨어지는 캐릭터에 그 특성이 붙을 수 있음
 const U5_TRAIT_EVENTS = { wing: 'wing', snowy: 'snowy' };
@@ -396,7 +396,7 @@ const ITEMS = [
 // 어뷰즈 시작 시각. 기지의 트리오 실루엣에 "어뷰즈까지: 몇시간 몇분 몇초"로 표시
 const ABUSE_AT = Date.parse('2026-11-29T08:50+09:00');
 // 크리스마스 어뷰즈 시작 시각: 화면 위에 "X-Mas abuse in: Xh Xm Xs"
-const XMAS_ABUSE_AT = Date.parse('2026-12-22T09:30+09:00');
+const XMAS_ABUSE_AT = Date.parse('2026-12-22T21:30+09:00');
 const ITEM_BY_ID = Object.fromEntries(ITEMS.map(d => [d.id, d]));
 
 // 특성: 이벤트 때 맵에 있는 캐릭터에 붙음. mul: 수익 배수(여러 개면 곱함), chance: 지나갈 때 붙을 확률(%)
@@ -431,6 +431,9 @@ const EVENTS = {
   santa:    { name: '산타 썰매',     short: '산타' },    // 산타 썰매가 지형 위를 날며 크리스마스 특성 + 선물 럭키블럭
   snowball: { name: '눈싸움',        short: '눈싸움' },  // 눈덩이가 지형을 가로질러 날아감 -> 눈싸움 특성
   traitluck:{ name: '특성 확률 UP',  short: '특성럭' },  // 트레이트 머신에서 좋은 특성이 더 잘 나옴
+  luck12:   { name: '서버 행운 12배', short: '12배럭' }, // 크리스마스: 희귀, 영웅, 비밀 확률 12배 (8배럭보다 먼저)
+  luck8:    { name: '서버 행운 8배', short: '8배럭' },   // 크리스마스 (관리자 패널 크리스마스 칸): 희귀, 영웅, 비밀 확률 8배
+  tbfluck:  { name: '숲 퓨즈 확률 UP', short: '숲퓨즈럭' }, // 크리스마스: 트리버스터 숲 퓨즈 결과가 더 좋게 (시작할 때 정해짐)
   // 트리버스터 전용 (관리자 트리버스터 탭): 오른쪽 아래 HUD에는 트리버스터 안에서만 보임
   tbspeed:  { name: '나무 캐기 40% 단축', short: '나무 캐기 40% 단축' },
   concert:  { name: '콘서트',        short: '콘서트' },
@@ -509,6 +512,15 @@ const TBF_TABLE = {
   epic:     [['tf_spirit', 63], ['tf_beaver', 26], ['tf_beetle', 11]],
   secret:   [['tfs_guard', 85], ['tfs_shroomking', 15]],
   secret4:  [['tfs_guard', 67], ['tfs_shroomking', 20], ['tfs_jack', 10], ['tfs_world', 3]],
+};
+// 숲 퓨즈럭(tbfluck) 중 확률표: 줄마다 좋은 결과 쪽으로
+const TBF_LUCK_TABLE = {
+  common:   [['tf_acorn', 53], ['tf_pine', 32], ['tf_shroom', 15]],
+  uncommon: [['tf_frog', 53], ['tf_logbear', 32], ['tf_snail', 15]],
+  rare:     [['tf_squirrel', 58], ['tf_owl', 30], ['tf_fawn', 12]],
+  epic:     [['tf_spirit', 56], ['tf_beaver', 28], ['tf_beetle', 16]],
+  secret:   [['tfs_guard', 78], ['tfs_shroomking', 22]],
+  secret4:  [['tfs_guard', 60], ['tfs_shroomking', 20], ['tfs_jack', 13], ['tfs_world', 7]],
 };
 const KIND_TAG = { tbf: '숲퓨즈 ', royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ', trio: '트리오 ', holy: '홀리 ', shop: '상점 ' };
 // 업데이트 3 상점: 캐릭터(클로버) 가격, 무기고 3개 묶음 가격

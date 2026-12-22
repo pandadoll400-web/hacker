@@ -50,7 +50,7 @@ function parseSave(raw) {
     // 시계가 뒤로 돌아가도 최대 1시간 30분까지만 기다림
     s.fuse = { end: num(d.fuse.end, Date.now() + BALANCE.fuseMs) || Date.now() + BALANCE.fuseMs, id: d.fuse.id, gold: d.fuse.gold === true, luck: d.fuse.luck === true, bonus: typeof d.fuse.bonus === 'string' && Object.hasOwn(ITEM_BY_ID, d.fuse.bonus) ? d.fuse.bonus : null, mats: cleanList(d.fuse.mats, BALANCE.fuseSlots), holy: d.fuse.holy === true };
   }
-  if (d.tbfuse && typeof d.tbfuse.id === 'string' && Object.hasOwn(ITEM_BY_ID, d.tbfuse.id)) s.tbfuse = { end: Math.min(num(d.tbfuse.end), Date.now() + BALANCE.fuseMs), id: d.tbfuse.id, gold: d.tbfuse.gold === true, mats: cleanList(d.tbfuse.mats, BALANCE.fuseSlots) };
+  if (d.tbfuse && typeof d.tbfuse.id === 'string' && Object.hasOwn(ITEM_BY_ID, d.tbfuse.id)) s.tbfuse = { end: Math.min(num(d.tbfuse.end), Date.now() + BALANCE.fuseMs), id: d.tbfuse.id, gold: d.tbfuse.gold === true, luck: d.tbfuse.luck === true, mats: cleanList(d.tbfuse.mats, BALANCE.fuseSlots) };
   s.sound = d.sound !== false;
   s.blocks = cleanBlocks(d.blocks);
   s.field = cleanField(d.field);
