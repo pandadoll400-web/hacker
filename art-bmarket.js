@@ -109,3 +109,39 @@ function bmarketArt(p) {
 BUILD_ART.bmarket = { draw: bmarketArt, box: [-112, -146, 224, 152] };
 BUILD_ART.truck = { draw: p => truckArt(p, 0), box: [-96, -104, 192, 112] };
 Object.assign(ICON_ART, { bmblock: bmBlockArt, bmspeed: bmSpeedArt, truck: truckIconArt, bmarket: p => p.move(0, 34, () => bmarketArt(p), 0, 0.36) });
+
+// ---------- 트리 채우기 미니게임 ----------
+// 보상: 별빛 트리 요정 (트리 드레스, 별 왕관, 날개)
+ITEM_ART.xt_fairy = p => {
+  glow(p.c, 0, -6, 52, '#ffe14a', 0.5); glow(p.c, 0, 6, 36, '#5dff7a', 0.3);
+  for (const s of [-1, 1]) p.move(s * 12, -12, () => p.path(q => { q.moveTo(0, 0); q.quadraticCurveTo(s * 18, -26, s * 32, -18); q.quadraticCurveTo(s * 26, -8, s * 30, 0); q.quadraticCurveTo(s * 18, 8, 0, 6); q.closePath(); }, '#fff6c0', 2, [s < 0 ? -32 : 0, -26, 32, 34]));
+  legs(p, 22, '#7a5228');
+  p.poly([0, -10, -24, 24, 24, 24], '#2f9a58', 2.4); p.poly([0, -16, -16, 8, 16, 8], '#3fb86a', 2);
+  for (const [x, y, c] of [[-12, 18, '#e8283a'], [10, 16, '#ffd23f'], [-4, 6, '#5ad0ff'], [6, 0, '#ff7ad9']]) p.circ(x, y, 2.6, c, 1.2);
+  p.circ(0, -24, 13, '#ffe8d0', 2.4);
+  p.eyes(0, -25, 4.2, 1.8); p.smile(0, -19, 2); p.blush(0, -20, 9, 1.4);
+  p.path(q => { q.moveTo(-12, -30); q.quadraticCurveTo(-14, -40, -4, -38); q.lineTo(0, -34); q.lineTo(4, -38); q.quadraticCurveTo(14, -40, 12, -30); q.closePath(); }, '#ffcf6a', 2, [-14, -40, 28, 10]);
+  star(p.c, 0, -44, 7, '#ffe14a'); star(p.c, 0, -44, 3, '#ffffff');
+  star(p.c, -28, -34, 3.4, '#ffffff'); star(p.c, 28, -30, 3, '#ffe14a');
+};
+ITEM_MOTION.xt_fairy = 'hover';
+// 빛나는 재료: 금빛 오너먼트 공 + 별
+function xtOrbArt(p) {
+  glow(p.c, 0, 0, 30, '#ffe14a', 0.7);
+  p.rect(-4, -20, 8, 6, '#c8a23a', 2, 1.6); p.line([0, -20, 0, -25], '#c8a23a', 2);
+  p.circ(0, 0, 15, '#ffd23f', 2.4); p.circ(0, 0, 10, '#ffe88a', 0);
+  p.gloss(-5, -6, 4, 2.4); star(p.c, 0, 2, 6, '#fff6c0');
+}
+// 큰 크리스마스 트리 (가운데 아래가 0,0)
+function xtTreeArt(p) {
+  p.rect(-14, -26, 28, 26, '#7a5228', 3, 2.6);
+  p.rect(-30, -8, 60, 12, '#c81e2e', 3, 2.2); p.rect(-4, -8, 8, 12, '#ffd23f', 0, 0);
+  p.poly([0, -210, -46, -140, 46, -140], '#3fb86a', 3);
+  p.poly([0, -172, -64, -92, 64, -92], '#2f9a58', 3);
+  p.poly([0, -128, -82, -24, 82, -24], '#268a4c', 3);
+  for (const [y, w] of [[-150, 34], [-104, 50], [-40, 66]]) { p.c.lineWidth = 3; p.c.strokeStyle = '#fff6c0'; p.c.beginPath(); p.c.moveTo(-w, y); p.c.quadraticCurveTo(0, y + 18, w, y + 4); p.c.stroke(); }
+}
+BUILD_ART.xtree = { draw: xtTreeArt, box: [-90, -222, 180, 230] };
+// 트리 위 오너먼트 자리 20개 (넣은 개수만큼 빛남)
+const XT_SLOTS = (() => { const out = [], rnd = (s => () => (s = (s * 9301 + 49297) % 233280) / 233280)(7); const rows = [[-190, 3, 22], [-160, 4, 36], [-128, 4, 48], [-96, 4, 60], [-62, 5, 70]]; for (const [y, n, w] of rows) for (let k = 0; k < n; k++) out.push({ x: -w + (2 * w) * (n === 1 ? 0.5 : k / (n - 1)) + (rnd() - 0.5) * 8, y: y + (rnd() - 0.5) * 10 }); return out; })();
+Object.assign(ICON_ART, { xtree: p => { p.move(0, 40, () => xtTreeArt(p), 0, 0.36); star(p.c, 0, -38, 6, '#ffe14a'); }, xtorb: xtOrbArt });

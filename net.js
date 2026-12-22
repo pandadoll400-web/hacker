@@ -72,7 +72,7 @@ async function firebaseBackend() {
 }
 
 // 관리자 페이지에서 보내는 실시간 서버 메시지와 이벤트 (로그인 안 해도 받음)
-const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'luck4', 'santa', 'village', 'snowball', 'treebuster', 'traitluck', 'tbspeed', 'concert', 'eclipse', 'wing', 'snowy', 'candy', 'eggs', 'u5stop', 'limegg', 'luck8', 'luck12', 'tbfluck'];
+const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'luck4', 'santa', 'village', 'snowball', 'treebuster', 'traitluck', 'tbspeed', 'concert', 'eclipse', 'wing', 'snowy', 'candy', 'eggs', 'u5stop', 'limegg', 'luck8', 'luck12', 'tbfluck', 'xtree'];
 const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, trio: 0, holy: 0, traitm: 0, bmarket: 0, tbfuse: 0, tbfon: 0, traitAdd: [], fuseAdd: [], poll: null, votes: {} };
 // 투표 표 세기: 사람들이 누른 것(votes/{투표id}) + 관리자가 조종한 수(live/poll의 w, l)
 const pollCount = side => { const p = LIVE.poll; if (!p) return 0; return Math.max(0, Object.values(LIVE.votes || {}).filter(v => v === side).length + (Number(p[side]) || 0)); };

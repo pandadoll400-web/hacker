@@ -126,6 +126,10 @@ function render(dt = 0.016) {
   for (const o of R.owners) if (vis(o.y, 150)) list.push([o.state === 'sleep' ? o.y + 10 : o.y + 30, () => drawOwner(o, t)]);
   ZONES.forEach((z, i) => { if (z.terrain === 'trees') FEATURES[i].forEach((f, n) => { if (vis(f.y, 170)) list.push([f.y + f.r * 0.5, () => drawTree(f, n, t)]); }); });
   if (!inTB() && bmOpen() && vis(BMARKET_AT.y, 200)) list.push([BMARKET_AT.y, () => drawBMarket(t)]);
+  if (!inTB() && xtOn()) {
+    if (vis(XT_TREE.y, 260)) list.push([XT_TREE.y, () => drawXTree(t)]);
+    const st = xtState(); for (const o of xtOrbs()) if (!(st && st.got.includes(o.n)) && vis(o.y, 60)) list.push([o.y, () => drawXtOrb(o, t)]);
+  }
   if (!inTB() && truckOn() && vis(TRUCK_AT.y, 200)) list.push([TRUCK_AT.y, () => drawTruck(t)]);
   if (vis(SHOP.y, 180)) list.push([SHOP.y, () => drawShop(t)], [FUSE.y, () => drawEnchant(t)], [TRIO_AT.y, () => drawTraitShadow(t)]);
   if (vis(PEN.y, 260)) {
@@ -436,6 +440,31 @@ function drawBuilding(id, x, y, k) {
   const b = BUILD_ART[id];
   shadow(ctx, x, y + 2, b.box[2] * k * 0.42, 0.7);
   ctx.drawImage(buildingSprite(id), x + b.box[0] * k, y + b.box[1] * k, b.box[2] * k, b.box[3] * k);
+}
+// 트리 채우기 미니게임: 큰 트리 + 넣은 개수만큼 빛나는 오너먼트 + 진행 라벨, 지형의 빛나는 재료
+let xtOrbSprite = null;
+function drawXtOrb(o, t) {
+  if (!xtOrbSprite) xtOrbSprite = icon('xtorb');
+  const b = calmMotion ? 0 : Math.sin(t * 3 + o.n) * 4;
+  lightPool(o.x, o.y + 14, 30, '#ffe14a', t);
+  glow(ctx, o.x, o.y + b, 34, '#ffe14a', 0.45 + (calmMotion ? 0 : Math.sin(t * 5 + o.n) * 0.12));
+  ctx.drawImage(xtOrbSprite, o.x - 26, o.y - 26 + b, 52, 52);
+}
+function drawXTree(t) {
+  const { x, y } = XT_TREE, st = xtState(), put = st ? st.put : 0, done = st && st.done;
+  lightPool(x, y, 120, done ? '#ffe14a' : '#5dff7a', t);
+  glow(ctx, x, y - 90, 130, '#ffe14a', 0.18 + put / XTREE.need * 0.35 + (calmMotion ? 0 : Math.sin(t * 2) * 0.04));
+  const K = XT_TREE.k;
+  drawBuilding('xtree', x, y, K);
+  for (let k = 0; k < XT_SLOTS.length; k++) {
+    const s = XT_SLOTS[k], on = k < put, sx = x + s.x * K, sy = y + s.y * K;
+    if (on) glow(ctx, sx, sy, 13, '#ffe14a', 0.6 + (calmMotion ? 0 : Math.sin(t * 4 + k) * 0.2));
+    ctx.fillStyle = on ? '#ffe14a' : '#1a3a26'; ctx.strokeStyle = on ? '#fff6c0' : '#0e2416'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(sx, sy, on ? 5.6 : 4.4, 0, TAU); ctx.fill(); ctx.stroke();
+  }
+  star(ctx, x, y - 214 * K, done ? 14 : 10, done ? '#ffe14a' : '#8a8a6a');
+  if (done && !calmMotion) readyRays(x, y - 214 * K, 60, '#ffe14a', t);
+  goldLabel(done ? '트리 완성!' : `트리에 넣기 ${put}/${XTREE.need}`, x, y + 24, 14);
 }
 // 크리스마스 블랙마켓 (1번 지형 왼쪽)
 function drawBMarket(t) {

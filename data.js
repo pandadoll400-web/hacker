@@ -394,6 +394,8 @@ const ITEMS = [
   { id: 'bm_snail', zone: -1, kind: 'lucky', rarity: 'epic', chance: 0, name: '트리 달팽이', income: 60000 },
   { id: 'bm_tree', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '꼬마 트리', income: 150000 },
   { id: 'bm_ghost', zone: -1, kind: 'lucky', rarity: 'secret', chance: 0, name: '홀리 고스트', income: 500000 },
+  // 트리 채우기 미니게임 보상 (빛나는 재료 20개를 큰 트리에 넣으면 트리 앞에 나타남)
+  { id: 'xt_fairy', zone: -1, kind: 'mini', rarity: 'secret', chance: 0, name: '별빛 트리 요정', income: 500000 },
   // 한정 트럭 조합 결과 (초코칩 쿠키 대장 + 홀리 고스트)
   { id: 'bm_cookieghost', zone: -1, kind: 'truck', rarity: 'secret', chance: 0, name: '쿠키 고스트', income: 3000000 },
   // 업데이트 6 상점 소환 (클로버처럼 1번 지형에 소환, 계정당 1개)
@@ -529,7 +531,7 @@ const TBF_LUCK_TABLE = {
   secret:   [['tfs_guard', 78], ['tfs_shroomking', 22]],
   secret4:  [['tfs_guard', 60], ['tfs_shroomking', 20], ['tfs_jack', 13], ['tfs_world', 7]],
 };
-const KIND_TAG = { tbf: '숲퓨즈 ', royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ', truck: '트럭 ', trio: '트리오 ', holy: '홀리 ', shop: '상점 ' };
+const KIND_TAG = { tbf: '숲퓨즈 ', royal: '로얄 ', fuse: '퓨즈 ', lucky: '럭블 ', truck: '트럭 ', mini: '미니게임 ', trio: '트리오 ', holy: '홀리 ', shop: '상점 ' };
 // 업데이트 3 상점: 캐릭터(클로버) 가격, 무기고 3개 묶음 가격
 const CLOVER_COST = 350000;
 // 업데이트 6: 상점 소환 (계정당 1개씩). 클로버는 예전 S.clover로 따로 저장
@@ -552,6 +554,9 @@ const ENCHANT_STOCK = 2, ENCHANT_OPEN_MS = 1000, HOUR_MS = 3600000;
 const CANE2X_COST = 5e8, CANE2X_MS = 10 * 60 * 1000;
 // 블랙마켓 속도 1.2배 10분 (다시 사면 10분 더)
 const BM_SPEED = { cost: 20e6, mul: 1.2, ms: 10 * 60 * 1000 };
+// 트리 채우기 미니게임 (관리자 패널, 5분): 1번 지형 가운데 큰 트리. 지형마다 빛나는 재료 perZone개 (나만 보임, 주우면 사라짐)
+// 재료를 들고 트리 가까이 가면 자동으로 넣음. need개를 다 넣으면 트리 앞에 reward(500K)가 나타남 (한 번)
+const XTREE = { min: 5, need: 20, perZone: 4, reward: 'xt_fairy', reach: 130 };
 // 한정 트럭: 관리자가 부르면 6분. 남은 수량 500에서 1초에 2개씩 줄어듦 (모두 같은 시계)
 const TRUCK = { ms: 6 * 60 * 1000, stock: 500, perSec: 2, recipe: ['sl_cookie', 'bm_ghost'], out: 'bm_cookieghost' };
 const WEAPONS = { ax_omega: { name: '오메가 도끼' }, ax_gold: { name: '골드 도끼' }, ax_net: { name: '그물채' } };   // 그림은 art-shop.js. 나중에 플레이어끼리 겨룰 때 씀

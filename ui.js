@@ -231,6 +231,7 @@ function whereText(d) {
   if (d.kind === 'trio') return '트리오 머신에서 (머신은 사라졌어요)';
   if (d.kind === 'shop') return `상점에서 ${fmt(CLOVER_COST)}로 소환`;
   if (d.kind === 'truck') return '한정 트럭에서 (초코칩 쿠키 대장 + 홀리 고스트)';
+  if (d.kind === 'mini') return '트리 채우기 미니게임 (빛나는 재료 20개)';
   if (d.kind === 'tbf') return `트리버스터 숲 퓨즈를 통해 (${tbfLine(d)})`;
   if (d.kind === 'holy') return `홀리 퓨즈를 통해 (${d.rarity === 'secret' ? [['secret', '비밀 재료'], ['secret4', '비밀 4개']].filter(([k]) => chanceOf(HOLY_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(HOLY_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(HOLY_TABLE[d.rarity], d.id)}`})`;
   if (d.kind === 'royal') return `로얄 퓨즈를 통해 (${[['secret', '비밀 재료'], ['secret4', '비밀 4개']].filter(([k]) => chanceOf(FUSE_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(FUSE_TABLE[k], d.id)}`).join(' · ')})`;
@@ -316,7 +317,7 @@ function bestPenUI() {
 }
 // ---------- 관리자 이벤트 탭 ----------
 let liveSent = '';
-const LIVE_NAMES = { tbspeed: '나무 캐기 40% 단축 (트리버스터)', concert: '콘서트 (트리버스터)', traitluck: '특성 확률 UP (트레이트 머신)', fuseluck: '퓨즈 확률 UP', fire: '불 레이저 (불 특성)', ufo: 'UFO 습격 (외계인 특성)', luck2: '서버 행운 2배', storm: '번개 폭풍 (번개 특성 x3)', rainbow: '무지개 유성 (무지개 특성 x4)', blizzard: '눈보라 (얼음 특성 x4)', blackhole: '블랙홀 (블랙홀 특성 x4)', triobeam: '트리오 빔 (트리오 특성 x3)', luck4: '서버 행운 4배 (크리스마스)', luck8: '서버 행운 8배 (크리스마스)', luck12: '서버 행운 12배 (크리스마스)', tbfluck: '숲 퓨즈 확률 UP (트리버스터)', santa: '산타 썰매 (크리스마스 특성 x3 + 선물)', snowball: '눈싸움 (눈싸움 특성 x2)' };
+const LIVE_NAMES = { tbspeed: '나무 캐기 40% 단축 (트리버스터)', concert: '콘서트 (트리버스터)', traitluck: '특성 확률 UP (트레이트 머신)', fuseluck: '퓨즈 확률 UP', fire: '불 레이저 (불 특성)', ufo: 'UFO 습격 (외계인 특성)', luck2: '서버 행운 2배', storm: '번개 폭풍 (번개 특성 x3)', rainbow: '무지개 유성 (무지개 특성 x4)', blizzard: '눈보라 (얼음 특성 x4)', blackhole: '블랙홀 (블랙홀 특성 x4)', triobeam: '트리오 빔 (트리오 특성 x3)', luck4: '서버 행운 4배 (크리스마스)', luck8: '서버 행운 8배 (크리스마스)', luck12: '서버 행운 12배 (크리스마스)', xtree: '트리 채우기 미니게임', tbfluck: '숲 퓨즈 확률 UP (트리버스터)', santa: '산타 썰매 (크리스마스 특성 x3 + 선물)', snowball: '눈싸움 (눈싸움 특성 x2)' };
 // 신규 지형 [생성!]: 한 번 누르면 확인, 한 번 더 누르면 영구 생성
 let zoneArm = false;
 function zoneRows() {
@@ -417,6 +418,11 @@ function xmasAdminCard() {
   const ti = el('img'); ti.src = iconURL('tbfluck'); ti.alt = '';
   tk.append(ti, el('span', '', '나무 퓨즈 스킵'));
   d.append(sk, el('small', '', '누른 순간 퓨즈 중인 접속자 모두 바로 획득 (로얄·홀리 + 트리버스터 숲 퓨즈)'), tk, el('small', '', '트리버스터 숲 퓨즈만 바로 획득'));
+  { const on = xtOn(), xb = btn('', () => setLive('xtree', XTREE.min, XTREE.min + '분'), on, 'go wide xmas-skip lv-xtree');
+    const xi = el('img'); xi.src = iconURL('xtree'); xi.alt = '';
+    xb.append(xi, el('span', '', on ? '트리 채우기 진행 중' : `트리 채우기 미니게임 시작 (${XTREE.min}분)`));
+    d.append(xb, el('small', '', '1번 지형 가운데 큰 트리. 지형마다 빛나는 재료 4개, 20개 넣으면 500K 캐릭터'));
+    if (on) d.append(btn('미니게임 끄기', () => setLive('xtree', 0), false, 'on wide')); }
   const tr = btn('', async () => { const e = await NET.sendTruck(); toast(e || '한정 트럭 출발! 1번 지형으로 6분 동안 와요'); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel(); }, truckOn(), 'go wide xmas-skip lv-truck');
   const tri = el('img'); tri.src = iconURL('truck'); tri.alt = '';
   tr.append(tri, el('span', '', truckOn() ? `한정 트럭 와 있음 · 남은 수량 ${truckStock()}` : '한정 트럭 부르기 (6분)'));
@@ -853,7 +859,7 @@ const BUILD = {
     out.push(el('h3', '', '럭키블럭'), ...blockSpawnRows());
     ZONES.forEach((z, i) => group(`${i + 1}. ${z.name}`, ITEMS.filter(d => d.zone === i)));
     group('산타 마을 (크리스마스)', ITEMS.filter(d => isVil(d.zone)));
-    for (const [kind, title] of [['truck', '한정 트럭'], ['shop', '상점 캐릭터'], ['trio', '트리오 (머신 사라짐)'], ['holy', '홀리 퓨즈'], ['tbf', '트리버스터 숲 퓨즈'], ['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터']]) group(title, ITEMS.filter(d => d.kind === kind));
+    for (const [kind, title] of [['mini', '미니게임'], ['truck', '한정 트럭'], ['shop', '상점 캐릭터'], ['trio', '트리오 (머신 사라짐)'], ['holy', '홀리 퓨즈'], ['tbf', '트리버스터 숲 퓨즈'], ['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터']]) group(title, ITEMS.filter(d => d.kind === kind));
     for (const b of Object.values(LUCKY_BLOCKS)) group(b.name, b.drops.map(e => ITEM_BY_ID[e[0]]));
     return out;
   },
@@ -919,7 +925,7 @@ const BUILD = {
     const group = (title, list) => { const g = el('div', 'grid'); for (const d of list) g.append(card({ id: d.id }, [`초당 ${fmt(d.income)}`, has.has(d.id) ? '퓨즈에 있음 ✓' : `추가하면 ${pct(fuseAddPct(d.income))}`], { button: toggle(d) })); out.push(el('h3', '', title), g); };
     ZONES.forEach((z, i) => group(`${i + 1}. ${z.name}`, ITEMS.filter(d => d.zone === i)));
     group('산타 마을 (크리스마스)', ITEMS.filter(d => isVil(d.zone)));
-    for (const [kind, title] of [['truck', '한정 트럭'], ['shop', '상점 캐릭터'], ['trio', '트리오'], ['holy', '홀리 퓨즈'], ['tbf', '트리버스터 숲 퓨즈'], ['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터']]) group(title, ITEMS.filter(d => d.kind === kind));
+    for (const [kind, title] of [['mini', '미니게임'], ['truck', '한정 트럭'], ['shop', '상점 캐릭터'], ['trio', '트리오'], ['holy', '홀리 퓨즈'], ['tbf', '트리버스터 숲 퓨즈'], ['fuse', '로얄 퓨즈 결과'], ['royal', '로얄 캐릭터']]) group(title, ITEMS.filter(d => d.kind === kind));
     for (const bl of Object.values(LUCKY_BLOCKS)) group(bl.name, bl.drops.map(e => ITEM_BY_ID[e[0]]));
     return out;
   },
@@ -1260,8 +1266,8 @@ const BUILD = {
       out.push(el('h3', '', `${i + 1}. ${z.name}`), g);
     });
     { const g = el('div', 'grid'); for (const d of ITEMS) if (isVil(d.zone)) g.append(card({ id: d.id }, [`${ZONES[d.zone].name} ${pct(spawnChance(d))}`, S.dex[d.id] ? `${S.dex[d.id]}번 훔침` : '미수집'], { hide: !S.dex[d.id], button: tap(d) })); out.push(el('h3', '', '산타 마을 (크리스마스)'), g); }
-    const line = d => d.kind === 'truck' ? '한정 트럭 조합' : d.kind === 'tbf' ? tbfLine(d, true) : d.kind === 'shop' ? `상점 ${fmt(CLOVER_COST)}` : d.kind === 'trio' ? '트리오 (머신 사라짐)' : d.kind === 'holy' ? (d.rarity === 'secret' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(HOLY_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(HOLY_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(HOLY_TABLE[d.rarity], d.id)}`) : d.kind === 'lucky' ? `럭블 ${chanceOf((LUCKY_BLOCKS[blockOfItem(d.id)] || { drops: [] }).drops, d.id)}` : d.kind === 'royal' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(FUSE_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(FUSE_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(FUSE_TABLE[d.rarity], d.id)}`;
-    for (const [kind, title] of [['truck', '한정 트럭'], ['shop', '상점 캐릭터'], ['trio', '트리오 (머신 사라짐)'], ['holy', '홀리 퓨즈'], ['tbf', '트리버스터 숲 퓨즈'], ['fuse', '로얄 퓨즈: 일반~영웅 재료'], ['royal', '로얄 퓨즈: 비밀 재료'], ...Object.entries(LUCKY_BLOCKS).map(([k, b]) => ['@' + k, b.name])]) {
+    const line = d => d.kind === 'mini' ? '트리 채우기 미니게임' : d.kind === 'truck' ? '한정 트럭 조합' : d.kind === 'tbf' ? tbfLine(d, true) : d.kind === 'shop' ? `상점 ${fmt(CLOVER_COST)}` : d.kind === 'trio' ? '트리오 (머신 사라짐)' : d.kind === 'holy' ? (d.rarity === 'secret' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(HOLY_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(HOLY_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(HOLY_TABLE[d.rarity], d.id)}`) : d.kind === 'lucky' ? `럭블 ${chanceOf((LUCKY_BLOCKS[blockOfItem(d.id)] || { drops: [] }).drops, d.id)}` : d.kind === 'royal' ? [['secret', '비밀'], ['secret4', '비밀4']].filter(([k]) => chanceOf(FUSE_TABLE[k], d.id) !== '-').map(([k, n]) => `${n} ${chanceOf(FUSE_TABLE[k], d.id)}`).join(' · ') : `${RARITY[d.rarity].name} 재료 ${chanceOf(FUSE_TABLE[d.rarity], d.id)}`;
+    for (const [kind, title] of [['mini', '미니게임'], ['truck', '한정 트럭'], ['shop', '상점 캐릭터'], ['trio', '트리오 (머신 사라짐)'], ['holy', '홀리 퓨즈'], ['tbf', '트리버스터 숲 퓨즈'], ['fuse', '로얄 퓨즈: 일반~영웅 재료'], ['royal', '로얄 퓨즈: 비밀 재료'], ...Object.entries(LUCKY_BLOCKS).map(([k, b]) => ['@' + k, b.name])]) {
       const g = el('div', 'grid');
       for (const d of ITEMS) if (kind[0] === '@' ? blockOfItem(d.id) === kind.slice(1) : d.kind === kind) g.append(card({ id: d.id }, [line(d), S.dex[d.id] ? `${S.dex[d.id]}번 획득` : '미획득'], { peek: !S.dex[d.id], button: tap(d) }));
       out.push(el('h3', '', title), g);
@@ -1395,11 +1401,28 @@ function refreshXmasCd(now = typeof NET !== 'undefined' && NET.now ? NET.now() :
   else if (xmasCdSeen && !xmasCdSnap && typeof R !== 'undefined' && !R.snap && typeof startSnap === 'function') { xmasCdSnap = true; startSnap(typeof inTB === 'function' && inTB() ? 5 : 6); }
   const text = s > 0 ? `${Math.floor(s / 3600)}h ${Math.floor(s / 60) % 60}m ${s % 60}s` : '';
   if (text === xmasCdText) return;
-  xmasCdText = text; box.hidden = !text;
+  xmasCdText = text; box.hidden = !text; { const app = document.getElementById('app'); if (app) app.classList.toggle('xcd', !!text); }
   if (text) { box.replaceChildren(el('b', 'xc-t', 'X-Mas abuse in:'), el('span', 'xc-v', text)); box.title = 'X-Mas abuse in: ' + text; }
+}
+// 트리 채우기 미니게임 HUD (진행 중에만, 트리버스터·산타 마을에서는 숨김)
+let xtHudKey = '';
+function refreshXtHud() {
+  const box = document.getElementById('xthud');
+  if (!box) return;
+  const on = xtOn() && !inTB() && !inVillage(), st = on ? xtState() : null;
+  const key = on && st ? [st.put, st.held, st.done, Math.ceil(xtLeft() / 1000)].join() : '';
+  if (key === xtHudKey) return;
+  xtHudKey = key; box.hidden = !key;
+  if (!key) return;
+  const im = el('img'); im.src = iconURL('xtree'); im.alt = '';
+  const bar = el('div', 'xt-bar'), fill = el('i'); fill.style.transform = `scaleX(${st.put / XTREE.need})`; bar.append(fill);
+  const info = el('div', 'xt-info');
+  info.append(el('b', 'xt-title', st.done ? '트리 완성!' : '트리 채우기'), el('span', 'xt-num', `${st.put}/${XTREE.need}`), el('span', 'xt-held', st.done ? '500K 획득' : `들고 있는 재료 ${st.held}`), el('span', 'xt-time', clockText(xtLeft())));
+  box.replaceChildren(im, info, bar);
 }
 function refreshEvents() {
   refreshXmasCd();
+  refreshXtHud();
   const tbIn = typeof inTB === 'function' && inTB(), live = Object.keys(EVENTS).filter(id => eventOn(id) && (tbIn || !TB_ONLY_EVENTS.includes(id))), key = live.join();
   if (key !== eventKey) {
     eventKey = key;

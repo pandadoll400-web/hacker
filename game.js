@@ -133,7 +133,7 @@ function freeSpot(i) {
   for (let k = 0; k < 80; k++) {
     p = { x: zoneLeft(i) + 52 + Math.random() * (WORLD.w - 104), y: zoneTop(i) + 70 + Math.random() * (WORLD.zoneH - 190) };
     if ((!isVil(i) || i === VZ) && dist(p, bedOf(i)) < 115) continue;
-    if (i === FIELD_ZONE && typeof BMARKET_AT !== 'undefined' && ((bmOpen() && dist(p, BMARKET_AT) < 110) || dist(p, TRUCK_AT) < 120)) continue;
+    if (i === FIELD_ZONE && typeof BMARKET_AT !== 'undefined' && ((bmOpen() && dist(p, BMARKET_AT) < 110) || (xtOn() && dist(p, XT_TREE) < 140) || dist(p, TRUCK_AT) < 120)) continue;
     if (i === VZ && dist(p, VILLAGE_PORTAL) < 90) continue;
     if (ZONES[i].terrain === 'core') { if (FEATURES[i].some(f => Math.abs(f.y - p.y) < 34)) continue; }
     else if (ZONES[i].terrain !== 'sand' && FEATURES[i].some(f => dist(f, p) < f.r + 40)) continue;
@@ -1034,6 +1034,59 @@ function buyBmSpeed() {
   S.coins -= BM_SPEED.cost; S.bmSpeed = Math.max(Date.now(), S.bmSpeed || 0) + BM_SPEED.ms; sfx('buy'); writeSave();
   return '';
 }
+// ---------- 트리 채우기 미니게임 (관리자 패널, 5분) ----------
+const XT_TREE = { x: 300, y: zoneTop(FIELD_ZONE) + 485, k: 0.8 };   // k: 그림 크기 (주인 침대와 안 겹치게)
+const xtKey = () => (typeof LIVE !== 'undefined' && LIVE.events && LIVE.events.xtree) || 0;   // 켤 때마다 끝나는 시각이 달라서 판마다 다른 키
+const xtOn = () => eventOn('xtree') && !!xtKey();
+const xtLeft = () => (xtOn() ? Math.max(0, xtKey() - NET.now()) : 0);
+const xtState = () => (S.xt && S.xt.k === xtKey() ? S.xt : null);
+// 이번 판의 재료 자리 (모두 같은 자리, 1~7번 지형마다 perZone개)
+let xtOrbCache = { k: -1, list: [] };
+function xtOrbs() {
+  const k = xtKey();
+  if (xtOrbCache.k !== k) {
+    const rnd = seeded(Math.floor(k / 1000) | 0), list = [];
+    ZONES.forEach((z, i) => { for (let n = 0; n < XTREE.perZone; n++) { let p; for (let a = 0; a < 30; a++) { p = { n: list.length, zone: i, x: 60 + rnd() * (WORLD.w - 120), y: zoneTop(i) + 90 + rnd() * (WORLD.zoneH - 200) }; if (dist(p, bedOf(i)) > 120 && list.every(q => q.zone !== i || dist(p, q) > 110) && (i !== FIELD_ZONE || (dist(p, XT_TREE) > 150 && dist(p, BMARKET_AT) > 110 && dist(p, TRUCK_AT) > 120))) break; } list.push(p); } });
+    xtOrbCache = { k, list };
+  }
+  return xtOrbCache.list;
+}
+function updateXTree(dt) {
+  if (!xtOn()) { R.xtSaid = 0; return; }
+  const k = xtKey();
+  if (!xtState()) {
+    S.xt = { k, got: [], held: 0, put: 0, done: false }; writeSave();
+    if (R.xtSaid !== k && NET.now() - (k - XTREE.min * 60000) < 15000) { const line = 'Forge가 트리 채우기 미니게임을 시작했다!'; feed(line); showForgeTitle(line, XTREE.reward); sfx('abuse'); toast('지형마다 빛나는 재료를 주워 1번 지형의 큰 트리에 넣어요! 20개면 500K 캐릭터'); }
+  }
+  R.xtSaid = k;
+  const st = S.xt, p = R.player;
+  if (inTB() || inVillage()) return;
+  // 줍기
+  const got = xtOrbs().filter(o => !st.got.includes(o.n) && dist(o, p) < BALANCE.pickRange);
+  if (got.length) {
+    for (const o of got) { st.got.push(o.n); st.held++; burst(o.x, o.y, '#ffe14a', 12); float(o.x, o.y - 30, '빛나는 재료 +1', '#fff3b0'); }
+    sfx('coin'); writeSave();
+  }
+  // 트리에 넣기 (가까이 가면 자동)
+  if (st.held > 0 && !st.done && dist(p, XT_TREE) < XTREE.reach) {
+    const n = Math.min(st.held, XTREE.need - st.put);
+    st.put += n; st.held -= n;
+    burst(XT_TREE.x, XT_TREE.y - 90, '#ffe14a', 10 + n * 3); float(XT_TREE.x, XT_TREE.y - 170, `트리에 ${n}개 넣음! ${st.put}/${XTREE.need}`, '#ffe14a'); sfx('drop');
+    if (st.put >= XTREE.need) xtComplete();
+    writeSave();
+  }
+}
+// 20개 다 넣음: 트리 앞(가운데)에 보상 캐릭터. 1번 지형에 무한히 놓임 (S.field)
+function xtComplete() {
+  const st = S.xt; if (!st || st.done) return null;
+  st.done = true;
+  const it = addField({ id: XTREE.reward, gold: false });
+  Object.assign(it, { x: XT_TREE.x, y: XT_TREE.y + 60, fall: 0.9 }); it.home = { x: it.x, y: it.y };
+  burst(XT_TREE.x, XT_TREE.y - 120, '#ffe14a', 50); R.shake = 0.5; sfx('win');
+  const line = `트리가 다 찼어요! ${ITEM_BY_ID[XTREE.reward].name}(500K)가 나타났어요`;
+  feed(line); toast(line + ' 들고 기지로 가져가세요');
+  return it;
+}
 // ---------- 한정 트럭 (관리자가 부름, 1번 지형 오른쪽) ----------
 const TRUCK_AT = { x: 470, y: zoneTop(FIELD_ZONE) + 470, w: 190, h: 120 };
 BUILDINGS.truck = TRUCK_AT;
@@ -1092,6 +1145,7 @@ function update(dt) {
   updatePortals(dt);
   updateShake(dt);
   updateWinter(dt);
+  updateXTree(dt);
   for (const it of R.items) if (it.fall > 0 && (it.fall -= dt) <= 0) burst(it.x, it.y + 20, '#ffffff', 5);
   updateGifts(dt);
   for (const f of R.floaters) { f.life -= dt; f.y -= 40 * dt; }
