@@ -149,7 +149,7 @@ function signature() {
   if (panel === 'dex') return JSON.stringify([S.dex, on('luck')]);
   if (panel === 'code') return JSON.stringify(codeMsg);
   if (panel === 'set') return JSON.stringify([S.sound, NET.state, NET.user, NET.synced, NET.kicked, NET.admin, NET.hasAdmin]);
-  if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, !!R.snap, zoneOpened(), zone9Opened(), zoneArm, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()]), truckOn(), adminTab, LIVE.poll && [LIVE.poll.id, pollCount('w'), pollCount('l')], LIVE.fuseAdd, (LIVE.raw && LIVE.raw.codes) || {}, tbOpen(), adminWhere, liveWho, tbFuseShown(), tbFuseOpen(), eventOn('tbspeed'), eventOn('concert')]);
+  if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, !!R.snap, zoneOpened(), zone9Opened(), zoneArm, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()]), truckOn(), bmReleased(), adminTab, LIVE.poll && [LIVE.poll.id, pollCount('w'), pollCount('l')], LIVE.fuseAdd, (LIVE.raw && LIVE.raw.codes) || {}, tbOpen(), adminWhere, liveWho, tbFuseShown(), tbFuseOpen(), eventOn('tbspeed'), eventOn('concert')]);
   if (panel === 'login') return JSON.stringify([NET.state, NET.busy, NET.user, loginMsg]);
   if (panel === 'spawnpick') return String(NET.admin);
   if (panel === 'fusepick') return JSON.stringify([NET.admin, LIVE.fuseAdd]);
@@ -398,6 +398,10 @@ const XMAS_ADMIN = [['luck8', '서버 행운 8배', '희귀·영웅·비밀 x8']
 function xmasAdminCard() {
   const d = el('div', 'lv-card lv-xmas');
   d.append(el('b', 'lv-sub', '🎄 크리스마스'));
+  { const rel = bmReleased(), bm = btn('', async () => { const e = await NET.releaseBMarket(); toast(e || '크리스마스 블랙마켓 공개! 모두의 1번 지형에 생겼어요'); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel(); }, rel, 'go wide xmas-skip lv-bm');
+    const bi = el('img'); bi.src = iconURL('bmblock'); bi.alt = '';
+    bm.append(bi, el('span', '', rel ? '블랙마켓 공개됨' : '블랙마켓 공개 (모두에게)'));
+    d.append(bm, el('small', '', rel ? '모두 1번 지형 왼쪽에서 블랙마켓을 쓸 수 있어요' : '공개 전에는 관리자에게만 보여요. 한 번 공개하면 되돌릴 수 없어요')); }
   for (const [id, name, sub] of XMAS_ADMIN) {
     const on = LIVE.events[id] > NET.now(), row = el('div', 'lv-ev xm-ev' + (on ? ' on' : '')), ic = el('img'), info = el('div', '', name), st = el('small', '', sub);
     ic.src = iconURL(id); ic.alt = ''; info.append(st);

@@ -125,7 +125,7 @@ function render(dt = 0.016) {
   if (S.pet && R.petPos && vis(R.petPos.y, 100)) list.push([R.petPos.y + 20, () => drawPet(t)]);
   for (const o of R.owners) if (vis(o.y, 150)) list.push([o.state === 'sleep' ? o.y + 10 : o.y + 30, () => drawOwner(o, t)]);
   ZONES.forEach((z, i) => { if (z.terrain === 'trees') FEATURES[i].forEach((f, n) => { if (vis(f.y, 170)) list.push([f.y + f.r * 0.5, () => drawTree(f, n, t)]); }); });
-  if (!inTB() && vis(BMARKET_AT.y, 200)) list.push([BMARKET_AT.y, () => drawBMarket(t)]);
+  if (!inTB() && bmOpen() && vis(BMARKET_AT.y, 200)) list.push([BMARKET_AT.y, () => drawBMarket(t)]);
   if (!inTB() && truckOn() && vis(TRUCK_AT.y, 200)) list.push([TRUCK_AT.y, () => drawTruck(t)]);
   if (vis(SHOP.y, 180)) list.push([SHOP.y, () => drawShop(t)], [FUSE.y, () => drawEnchant(t)], [TRIO_AT.y, () => drawTraitShadow(t)]);
   if (vis(PEN.y, 260)) {
@@ -445,6 +445,7 @@ function drawBMarket(t) {
   drawBuilding('bmarket', x, y, 0.72);
   if (!calmMotion) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { const a = t * 1.1 + i * TAU / 4; star(ctx, x + Math.cos(a) * 52, y - 70 + Math.sin(a) * 16, 2.6, i % 2 ? '#ffd23f' : '#ff7ad9'); } ctx.restore(); }
   label(hot ? '눌러서 블랙마켓' : '블랙마켓', x, y + 18, 13, hot ? '#1a1426' : '#ffd23f', hot ? '#ffd23f' : '#1a1426e6');
+  if (!bmReleased()) label('관리자만 (공개 전)', x, y - 128, 11, '#ffffff', '#b81e30e6');
 }
 // 한정 트럭: 처음 3초 오른쪽 밖에서 들어오고, 마지막 3초 왼쪽으로 빠져나감. 위에 남은 수량
 const TRUCK_DRIVE = 3000;

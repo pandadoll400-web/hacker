@@ -73,7 +73,7 @@ async function firebaseBackend() {
 
 // 관리자 페이지에서 보내는 실시간 서버 메시지와 이벤트 (로그인 안 해도 받음)
 const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'luck4', 'santa', 'village', 'snowball', 'treebuster', 'traitluck', 'tbspeed', 'concert', 'eclipse', 'wing', 'snowy', 'candy', 'eggs', 'u5stop', 'limegg', 'luck8', 'luck12', 'tbfluck'];
-const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, trio: 0, holy: 0, traitm: 0, tbfuse: 0, tbfon: 0, traitAdd: [], fuseAdd: [], poll: null, votes: {} };
+const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, trio: 0, holy: 0, traitm: 0, bmarket: 0, tbfuse: 0, tbfon: 0, traitAdd: [], fuseAdd: [], poll: null, votes: {} };
 // 투표 표 세기: 사람들이 누른 것(votes/{투표id}) + 관리자가 조종한 수(live/poll의 w, l)
 const pollCount = side => { const p = LIVE.poll; if (!p) return 0; return Math.max(0, Object.values(LIVE.votes || {}).filter(v => v === side).length + (Number(p[side]) || 0)); };
 let pollOff = null, pollWatch = '';
@@ -132,6 +132,13 @@ function gotTbFuseOn(at) {
   LIVE.tbfon = at;
   if (typeof openTbFuseOn === 'function') openTbFuseOn(NET.now() - at < 15000);
 }
+// 크리스마스 블랙마켓 공개 (world/bmarket 또는 msg.bmarket). 15초 안에 받은 것이면 큰 알림
+function gotBMarket(at) {
+  at = Number(at) || 1;
+  if (LIVE.bmarket) return;
+  LIVE.bmarket = at;
+  if (typeof openBMarket === 'function') openBMarket(NET.now() - at < 15000);
+}
 function gotTraitM(at) {
   at = Number(at) || 1;
   if (LIVE.traitm) return;
@@ -145,6 +152,7 @@ function onWorld(v) {
   if (v.trio) gotTrio(v.trio.at);
   if (v.holy) gotHoly(v.holy.at);
   if (v.traitm) gotTraitM(v.traitm.at);
+  if (v.bmarket) gotBMarket(v.bmarket.at);
   if (v.tbfuse) gotTbFuse(v.tbfuse.at);
   if (v.tbfon) gotTbFuseOn(v.tbfon.at);
 }
@@ -163,6 +171,7 @@ function onLive(v) {
   if (v.msg && v.msg.trio) gotTrio(v.msg.trio);
   if (v.msg && v.msg.holy) gotHoly(v.msg.holy);
   if (v.msg && v.msg.traitm) gotTraitM(v.msg.traitm);
+  if (v.msg && v.msg.bmarket) gotBMarket(v.msg.bmarket);
   // 관리자 스냅: 10초 안의 것만, 같은 것은 한 번만 (live/snap 또는 예전 규칙용 live/msg의 snap 표시)
   const trySnap = sn => {
     if (!sn || !sn.id || LIVE.said.has('s' + sn.id)) return;
@@ -418,7 +427,7 @@ const NET = {
   msgEv() { const m = LIVE.raw && LIVE.raw.msg; return m && m.ev && typeof m.ev === 'object' ? { ...m.ev } : {}; },
   writeMsg(o) {
     const m = LIVE.raw && LIVE.raw.msg, ev = this.msgEv(), out = Object.keys(ev).length ? { ...o, ev } : { ...o };
-    for (const k of ['zone8', 'zone9', 'trio', 'holy', 'traitm', 'tbfuse', 'tbfon', 'truck']) if (m && m[k] && !out[k]) out[k] = m[k];     // 생성된 지형, 피닉스 표시도 계속 이어 담음
+    for (const k of ['zone8', 'zone9', 'trio', 'holy', 'traitm', 'tbfuse', 'tbfon', 'truck', 'bmarket']) if (m && m[k] && !out[k]) out[k] = m[k];     // 생성된 지형, 피닉스 표시도 계속 이어 담음
     return this.b.set('live/msg', out);
   },
   // 숨겨진 지형 영구 생성 (한 번만, 지울 수 없음). 예전 콘솔 규칙이면 live/msg 안에 zone8로 담음
@@ -467,6 +476,11 @@ const NET = {
     if (LIVE.tbfon || (typeof tbFuseOpen === 'function' && tbFuseOpen())) return '이미 공개됐어요';
     if (!LIVE.tbfuse && !(typeof tbFuseShown === 'function' && tbFuseShown())) { const e = await this.worldOnce('tbfuse', 'tbfuse'); if (e) return e; }
     return this.worldOnce('tbfon', 'tbfon');
+  },
+  async releaseBMarket() {
+    if (!this.admin) return '관리자만 쓸 수 있어요';
+    if (LIVE.bmarket || (typeof bmReleased === 'function' && bmReleased())) return '이미 공개됐어요';
+    return this.worldOnce('bmarket', 'bmarket');
   },
   async releaseTrait() {
     if (!this.admin) return '관리자만 쓸 수 있어요';

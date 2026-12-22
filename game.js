@@ -15,7 +15,7 @@ const fuseVisible = () => !trioReleased() || holyReleased() || !!(typeof S !== '
 const fuseKind = () => (typeof S !== 'undefined' && S.fuse ? (S.fuse.holy ? 'holy' : 'royal') : holyReleased() ? 'holy' : 'royal');
 const fuseName = () => (fuseKind() === 'holy' ? '홀리 퓨즈' : '로얄 퓨즈');
 const TB_BUILDINGS = ['axe', 'spin', 'eggtower', 'incub'];   // 트리버스터 안에서만 보이는 건물
-const buildingOn = k => (k === 'truck' ? typeof truckOn === 'function' && truckOn() && !(typeof inTB === 'function' && inTB()) : k === 'bmarket' ? !(typeof inTB === 'function' && inTB()) : k === 'tbfuse' ? typeof inTB === 'function' && inTB() && (tbFuseOpen() || !!(typeof S !== 'undefined' && S.tbfuse)) : k === 'fuse' ? false : k === 'trait' ? typeof traitOpen === 'function' && traitOpen() : TB_BUILDINGS.includes(k) ? typeof inTB === 'function' && inTB() : true);
+const buildingOn = k => (k === 'truck' ? typeof truckOn === 'function' && truckOn() && !(typeof inTB === 'function' && inTB()) : k === 'bmarket' ? !(typeof inTB === 'function' && inTB()) && bmOpen() : k === 'tbfuse' ? typeof inTB === 'function' && inTB() && (tbFuseOpen() || !!(typeof S !== 'undefined' && S.tbfuse)) : k === 'fuse' ? false : k === 'trait' ? typeof traitOpen === 'function' && traitOpen() : TB_BUILDINGS.includes(k) ? typeof inTB === 'function' && inTB() : true);
 const liveBuildings = () => Object.keys(BUILDINGS).filter(buildingOn);
 const SPAWN = { x: 300, y: WORLD.baseTop + 180 };
 const zoneTop = i => (VAREAS[i] ? VILLAGE_TOP + WORLD.zoneH * VAREAS[i].row : TB_AREAS[i] ? TB_TOP + WORLD.zoneH * TB_AREAS[i].row : WORLD.baseTop - WORLD.zoneH * (i + 1));
@@ -133,7 +133,7 @@ function freeSpot(i) {
   for (let k = 0; k < 80; k++) {
     p = { x: zoneLeft(i) + 52 + Math.random() * (WORLD.w - 104), y: zoneTop(i) + 70 + Math.random() * (WORLD.zoneH - 190) };
     if ((!isVil(i) || i === VZ) && dist(p, bedOf(i)) < 115) continue;
-    if (i === FIELD_ZONE && typeof BMARKET_AT !== 'undefined' && (dist(p, BMARKET_AT) < 110 || dist(p, TRUCK_AT) < 120)) continue;
+    if (i === FIELD_ZONE && typeof BMARKET_AT !== 'undefined' && ((bmOpen() && dist(p, BMARKET_AT) < 110) || dist(p, TRUCK_AT) < 120)) continue;
     if (i === VZ && dist(p, VILLAGE_PORTAL) < 90) continue;
     if (ZONES[i].terrain === 'core') { if (FEATURES[i].some(f => Math.abs(f.y - p.y) < 34)) continue; }
     else if (ZONES[i].terrain !== 'sand' && FEATURES[i].some(f => dist(f, p) < f.r + 40)) continue;
@@ -1009,6 +1009,24 @@ function buyEnchant(k, now = Date.now()) {
 }
 // ---------- 크리스마스 블랙마켓 (1번 지형 왼쪽) ----------
 const BMARKET_AT = { x: 96, y: zoneTop(FIELD_ZONE) + 470, w: 150, h: 150 };
+// 관리자가 [블랙마켓 공개]를 누르면 world/bmarket에 영구로 써짐. 그 전에는 관리자에게만 보임
+const BM_KEY = 'abuse_bmarket';
+let bmSaved = false;
+try { bmSaved = localStorage.getItem(BM_KEY) === '1'; } catch { /* 저장소 막힘 */ }
+const bmReleased = () => bmSaved || !!(typeof LIVE !== 'undefined' && LIVE.bmarket);
+const bmOpen = () => bmReleased() || !!(typeof NET !== 'undefined' && NET.admin);
+function openBMarket(announce) {
+  const was = bmSaved;
+  bmSaved = true;
+  try { localStorage.setItem(BM_KEY, '1'); } catch { /* 저장소 막힘 */ }
+  if (typeof panelSig !== 'undefined') panelSig = '';
+  if (was || !announce) return false;
+  const line = 'Forge가 크리스마스 블랙마켓을 공개했다!';
+  feed(line); showForgeTitle(line, 'bm_ghost'); R.shake = 0.5; sfx('abuse');
+  toast('크리스마스 블랙마켓 공개! 1번 지형 왼쪽에 생겼어요');
+  burst(BMARKET_AT.x, BMARKET_AT.y - 60, '#b06bff', 30);
+  return true;
+}
 BUILDINGS.bmarket = BMARKET_AT;
 const bmSpeedOn = () => typeof S !== 'undefined' && (S.bmSpeed || 0) > Date.now();
 function buyBmSpeed() {
