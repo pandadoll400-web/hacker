@@ -1,6 +1,6 @@
 'use strict';
 // 공개 서버: 친구랑 같은 서버에 들어가 서로의 위치·방향·든 물건·무기를 실시간으로 봄 (각자 세상은 따로)
-// servers/{sid} = { name, host, hn, at, p: { uid: 상태 }, hit: { 맞은uid: { by, at } } }
+// servers/{sid} = { name, host, hn, at, s: { 0~3: uid (자리 4칸 = 정원) }, p: { uid: 상태 }, hit: { 맞은uid: { by, at } } }
 // 무기를 장착하고 친구 옆에서 때리면 친구가 넘어지고 들고 있던 캐릭터를 떨어뜨림
 const SERVER_MAX = 4, SV_SEND_MS = 120, HIT_RANGE = 80, HIT_CD = 0.8, KNOCK_MS = 1500, SV_KEY = 'bugthief-server';
 const svDenied = e => /permission/i.test(String(e && (e.code || e.message)));
@@ -8,11 +8,14 @@ const svDenied = e => /permission/i.test(String(e && (e.code || e.message)));
 // net: { b, me:{uid,name}, now() }  game: { player(), where(), weapon(), knock(name), swing(), changed() }
 function makeServer(net, game) {
   const V = { sid: '', uid: '', list: {}, room: null, peers: {}, msg: '', busy: false, online: 0, ver: 0, knockEnd: 0, swingAt: 0 };
-  let listOff = null, onlineOff = null, roomOff = null, lastKey = '', sentAt = 0, cd = 0, seenHit = 0, rejoining = false;
+  let listOff = null, onlineOff = null, roomOff = null, lastKey = '', sentAt = 0, cd = 0, seenHit = 0, rejoining = false, slot = '';
   const b = () => net.b, me = () => net.me && net.me.uid;
   const changed = () => { V.ver++; if (game.changed) game.changed(); };
   const say = m => { V.msg = m; changed(); };
   const count = s => (s && s.p && typeof s.p === 'object' ? Object.keys(s.p).length : 0);
+  const seats = s => (s && s.s && typeof s.s === 'object' ? s.s : {});
+  const taken = s => Object.values(seats(s)).filter(v => typeof v === 'string').length;
+  const SLOTS = [...Array(SERVER_MAX).keys()].map(String);
   const quietly = p => { Promise.resolve(p).catch(() => {}); };
   V.count = count;
   V.max = SERVER_MAX;
@@ -21,7 +24,7 @@ function makeServer(net, game) {
   V.servers = () => Object.entries(V.list || {})
     .filter(([, s]) => s && typeof s.name === 'string' && count(s) > 0)
     .sort((x, y) => (Number(y[1].at) || 0) - (Number(x[1].at) || 0))
-    .map(([id, s]) => ({ id, name: s.name, hn: String(s.hn || ''), host: s.host, n: count(s), mine: id === V.sid, full: count(s) >= SERVER_MAX && !(s.p && s.p[me()]) }));
+    .map(([id, s]) => ({ id, name: s.name, hn: String(s.hn || ''), host: s.host, n: count(s), mine: id === V.sid, full: taken(s) >= SERVER_MAX && !Object.values(seats(s)).includes(me()) }));
   V.members = () => {
     const p = (V.room && V.room.p) || {};
     return Object.entries(p).map(([uid, x]) => ({ uid, n: String((x && x.n) || '플레이어').slice(0, 12), host: V.room && V.room.host === uid, me: uid === V.uid }));
@@ -39,7 +42,7 @@ function makeServer(net, game) {
   // 아무도 없이 1분 넘게 남은 서버는 지움 (규칙: 사람이 없으면 누구나 지울 수 있음)
   function cleanup() {
     const now = net.now();
-    for (const [id, s] of Object.entries(V.list)) if (s && !count(s) && id !== V.sid && now - (Number(s.at) || 0) > 60000) quietly(b().remove('servers/' + id));
+    for (const [id, s] of Object.entries(V.list)) if (s && !count(s) && !taken(s) && id !== V.sid && now - (Number(s.at) || 0) > 60000) quietly(b().remove('servers/' + id));
   }
 
   // 내 상태 (보낼 것)
@@ -57,6 +60,24 @@ function makeServer(net, game) {
     quietly(b().set(`servers/${V.sid}/p/${V.uid}`, { ...st, t: b().TS }));
   }
 
+  // 빈 자리(0~3) 하나를 차지. 규칙이 빈 칸에만 쓰게 해서 동시에 눌러도 4명까지만 들어감
+  async function seat(sid, s, uid) {
+    const mine = SLOTS.find(k => seats(s)[k] === uid);
+    if (mine) return mine;
+    for (const k of SLOTS) {
+      if (seats(s)[k]) continue;
+      try { await b().set(`servers/${sid}/s/${k}`, uid); return k; } catch (e) { if (!svDenied(e)) throw e; }
+    }
+    return '';
+  }
+  async function sitDown(sid, s, uid) {
+    const k = await seat(sid, s, uid);
+    if (!k) return false;
+    slot = k;
+    await b().set(`servers/${sid}/p/${uid}`, { ...V.state(), t: b().TS });
+    quietly(b().onDisc(`servers/${sid}/s/${k}`, null)); quietly(b().onDisc(`servers/${sid}/p/${uid}`, null));
+    return true;
+  }
   function attach(sid) {
     if (roomOff) roomOff();
     V.room = null; V.peers = {}; seenHit = 0;
@@ -69,9 +90,8 @@ function makeServer(net, game) {
     const p = v.p && typeof v.p === 'object' ? v.p : {};
     // 끊겼다가 다시 연결돼서 내 자리가 사라졌으면 다시 앉음
     if (!p[V.uid] && !rejoining) {
-      if (count(v) >= SERVER_MAX) { local(); say('서버가 꽉 차서 나왔어요'); return; }
       rejoining = true; lastKey = '';
-      b().set(`servers/${sid}/p/${V.uid}`, { ...V.state(), t: b().TS }).then(() => quietly(b().onDisc(`servers/${sid}/p/${V.uid}`, null)), () => {}).finally(() => { rejoining = false; });
+      sitDown(sid, v, V.uid).then(ok => { if (!ok && V.sid === sid) { local(); say('서버가 꽉 차서 나왔어요'); } }, () => {}).finally(() => { rejoining = false; });
     }
     for (const id of Object.keys(V.peers)) if (!p[id] || id === V.uid) delete V.peers[id];
     for (const [id, x] of Object.entries(p)) {
@@ -95,7 +115,7 @@ function makeServer(net, game) {
   // 이 기기에서만 나가기 (서버에는 안 씀)
   function local() {
     if (roomOff) roomOff();
-    roomOff = null; V.sid = ''; V.room = null; V.peers = {}; V.knockEnd = 0;
+    roomOff = null; V.sid = ''; V.room = null; V.peers = {}; V.knockEnd = 0; slot = '';
     try { localStorage.removeItem(SV_KEY); } catch { /* 저장 못 해도 됨 */ }
     changed();
   }
@@ -107,9 +127,9 @@ function makeServer(net, game) {
     try {
       if (V.sid) await V.leave();
       const sid = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name = `${net.me.name}의 서버`.slice(0, 16), uid = me();
-      await b().set('servers/' + sid, { name, host: uid, hn: String(net.me.name).slice(0, 12), at: b().TS, p: { [uid]: { ...V.state(), t: b().TS } } });
-      quietly(b().onDisc(`servers/${sid}/p/${uid}`, null));
-      V.sid = sid; V.uid = uid; lastKey = '';
+      await b().set('servers/' + sid, { name, host: uid, hn: String(net.me.name).slice(0, 12), at: b().TS, s: { 0: uid }, p: { [uid]: { ...V.state(), t: b().TS } } });
+      quietly(b().onDisc(`servers/${sid}/s/0`, null)); quietly(b().onDisc(`servers/${sid}/p/${uid}`, null));
+      V.sid = sid; slot = '0'; V.uid = uid; lastKey = '';
       try { localStorage.setItem(SV_KEY, sid); } catch { /* 저장 못 해도 됨 */ }
       attach(sid); say(`${name}를 열었어요! 친구가 [참가!]를 누르면 같이 놀 수 있어요`);
       return '';
@@ -127,10 +147,12 @@ function makeServer(net, game) {
       const s = (V.list && V.list[sid]) || await b().get('servers/' + sid).catch(() => null);
       if (!s || typeof s.name !== 'string') { if (!silent) say('없어진 서버예요'); return '없어진 서버예요'; }
       const uid = me();
-      if (count(s) >= SERVER_MAX && !(s.p && s.p[uid])) { if (!silent) say(`서버가 꽉 찼어요 (${SERVER_MAX}/${SERVER_MAX})`); return '서버가 꽉 찼어요'; }
-      try { await b().set(`servers/${sid}/p/${uid}`, { ...V.state(), t: b().TS }); }
-      catch (e) { const m = svDenied(e) ? (count(s) >= SERVER_MAX - 1 ? '서버가 꽉 찼어요' : '서버가 거부했어요. firebase/database.rules.json을 콘솔 규칙에 다시 붙여 넣어 주세요') : '참가하지 못했어요. 인터넷 연결을 확인해 주세요'; if (!silent) say(m); return m; }
-      quietly(b().onDisc(`servers/${sid}/p/${uid}`, null));
+      const full = `서버가 꽉 찼어요 (${SERVER_MAX}/${SERVER_MAX})`;
+      if (taken(s) >= SERVER_MAX && !Object.values(seats(s)).includes(uid)) { if (!silent) say(full); return full; }
+      let ok = false;
+      try { ok = await sitDown(sid, s, uid); }
+      catch (e) { const m = svDenied(e) ? '서버가 거부했어요. firebase/database.rules.json을 콘솔 규칙에 다시 붙여 넣어 주세요' : '참가하지 못했어요. 인터넷 연결을 확인해 주세요'; if (!silent) say(m); return m; }
+      if (!ok) { if (!silent) say(full); return full; }
       V.sid = sid; V.uid = uid; lastKey = '';
       try { localStorage.setItem(SV_KEY, sid); } catch { /* 저장 못 해도 됨 */ }
       attach(sid); say(`${s.name}에 참가했어요!`);
@@ -139,13 +161,15 @@ function makeServer(net, game) {
   };
 
   V.leave = async () => {
-    const sid = V.sid, uid = V.uid;
+    const sid = V.sid, uid = V.uid, k = slot;
     if (!sid) return;
     local();
     if (!b() || !uid) return;
-    try { await b().cancelDisc(`servers/${sid}/p/${uid}`); } catch { /* 괜찮음 */ }
-    try { await b().remove(`servers/${sid}/p/${uid}`); } catch { /* 끊김: onDisconnect가 지움 */ }
-    try { const p = await b().get(`servers/${sid}/p`); if (!p) await b().remove('servers/' + sid); } catch { /* 남아도 목록에서 1분 뒤 지움 */ }
+    for (const path of [`servers/${sid}/p/${uid}`, ...(k ? [`servers/${sid}/s/${k}`] : [])]) {
+      try { await b().cancelDisc(path); } catch { /* 괜찮음 */ }
+      try { await b().remove(path); } catch { /* 끊김: onDisconnect가 지움 */ }
+    }
+    try { const left = await b().get(`servers/${sid}/s`); if (!left) await b().remove('servers/' + sid); } catch { /* 남아도 목록에서 1분 뒤 지움 */ }
     say('서버에서 나왔어요');
   };
   // 새로고침/로그인 뒤 전에 있던 서버로 다시
