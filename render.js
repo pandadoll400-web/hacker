@@ -89,7 +89,7 @@ function render(dt = 0.016) {
     ctx.drawImage(ground(i), 0, zoneTop(i), WORLD.w, WORLD.zoneH + EDGE);
     drawXmasZone(i, t);   // 크리스마스 꾸미기: 쌓인 눈 + 가장자리 소품
     if (z.terrain === 'void') drawTiles(t, vis, zoneTop(i));
-    if (z.terrain === 'lava') for (const f of FEATURES[i]) if (vis(f.y, 120)) drawLava(ctx, f, t);
+    if (z.terrain === 'lava' || z.terrain === 'hell') for (const f of FEATURES[i]) if (vis(f.y, 120)) drawLava(ctx, f, t);
     if (z.terrain === 'core') for (const f of FEATURES[i]) if (vis(f.y)) drawLaser(ctx, pen, f, t);
     if (z.terrain === 'sand') for (const f of FEATURES[i]) { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(Math.floor(t * 6) * 0.6); ctx.lineWidth = 4; ctx.strokeStyle = '#5a351288'; ctx.beginPath(); ctx.arc(0, 0, f.r * 0.55, 0, 4.2); ctx.stroke(); ctx.restore(); }
   });
@@ -679,7 +679,7 @@ function drawOverlay(t) {
   const key = view.w + 'x' + Math.round(view.h);
   if (key !== vigKey) { vigKey = key; vignette = layer(150, 225, c => { const g = c.createRadialGradient(75, 105, 60, 75, 112, 160); g.addColorStop(0, '#0a042000'); g.addColorStop(1, '#0a042066'); c.fillStyle = g; c.fillRect(0, 0, 150, 225); }); }
   const tint = c => { ctx.fillStyle = c; ctx.fillRect(0, 0, view.w, view.h); }, z = zoneAt(R.player.y, R.player.x);
-  if (z >= 0) { const k = { lava: '#ff3a1a14', void: '#5a2fd01c', ice: '#8fd8ff12', sand: '#ffb84a10', trees: '#00402a1c', none: '#fff6a00c', core: '#00ffd210', space: '#3a2fff18', heaven: '#fff6c014' }[ZONES[z].terrain]; tint(k); }
+  if (z >= 0) { const k = { lava: '#ff3a1a14', hell: '#ff1a3a1c', void: '#5a2fd01c', ice: '#8fd8ff12', sand: '#ffb84a10', trees: '#00402a1c', none: '#fff6a00c', core: '#00ffd210', space: '#3a2fff18', heaven: '#fff6c014' }[ZONES[z].terrain]; tint(k); }
   ctx.drawImage(vignette, 0, 0, view.w, view.h);
   if (on('gold')) tint('#ffc4001f');
   if (on('luck')) tint('#48ff8a16');

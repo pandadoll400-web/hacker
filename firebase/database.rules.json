@@ -180,6 +180,10 @@
         ".write": "auth != null && root.child('admins').child(auth.uid).val() === true && !data.exists()",
         ".validate": "newData.hasChildren(['at']) && newData.child('at').isNumber()"
       },
+      "z10": {
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true && !data.exists()",
+        ".validate": "newData.hasChildren(['at']) && newData.child('at').isNumber()"
+      },
       "trio": {
         ".write": "auth != null && root.child('admins').child(auth.uid).val() === true && !data.exists()",
         ".validate": "newData.hasChildren(['at']) && newData.child('at').isNumber()"

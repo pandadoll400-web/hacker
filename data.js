@@ -32,6 +32,9 @@ const ZONE_KEY = 'abuse_zone8';
 // 숨겨진 9번째 지형: 버그 우주가 생긴 뒤 관리자가 [천상 서버 생성!]을 누르면 영구 생성
 const NEW_ZONE2 = { name: '천상 서버', terrain: 'heaven', color: '#f4eaff', owner: { name: '최종 관리자 천사', ai: 'dash', req: 225 } };
 const ZONE_KEY2 = 'abuse_zone9';
+// 숨겨진 10번째 지형: 천상 서버 위. 관리자가 [악마 서버 생성!]을 누르면 영구 생성. 스피드 260
+const NEW_ZONE3 = { name: '악마 서버', terrain: 'hell', color: '#4a0a14', owner: { name: '버그 대마왕', ai: 'blink', req: 260 } };
+const ZONE_KEY3 = 'abuse_zone10';
 // 산타 마을 (크리스마스): 세로 지형 목록 밖, 기지 아래 별도 영역. 우리 위 포탈로만 감. 관리자가 열고 닫음 (live/events/village)
 // 지형 번호 VZ(-2): ZONES[VZ], FEATURES[VZ], R.owners[VZ]처럼 음수 키로 붙여서 기존 지형 함수를 그대로 씀 (배열 길이/반복에는 안 잡힘)
 const VZ = -2;
@@ -149,9 +152,10 @@ const WHEEL = [
   { name: '이클립스 럭블', pct: 2, block: 'eclipse', color: '#2a1a5a' },
 ];
 try {
-  const z9 = localStorage.getItem(ZONE_KEY2);
+  const z10 = localStorage.getItem(ZONE_KEY3), z9 = localStorage.getItem(ZONE_KEY2) || z10;
   if (localStorage.getItem(ZONE_KEY) || z9) ZONES.push(NEW_ZONE);
   if (z9) ZONES.push(NEW_ZONE2);
+  if (z10) ZONES.push(NEW_ZONE3);
 } catch { /* 저장소 막힘 */ }
 // 트리오 머신 출시 표시: 관리자가 [트리오 머신 출시]를 누르면 world/trio에 영구로 써지고 이 기기에도 기억함
 const TRIO_KEY = 'abuse_trio';
@@ -257,6 +261,17 @@ const ITEMS = [
   { id: 'hv_saver',    zone: 8, rarity: 'secret',   chance: 1.2, name: '세이브 천사',   income: 180000 },
   { id: 'hv_rollback', zone: 8, rarity: 'secret',   chance: 0.5, name: '롤백 대천사',   income: 220000 },
   { id: 'hv_patch',    zone: 8, rarity: 'secret',   chance: 0.3, name: '최종 패치 신',  income: 250000 },
+  // 10 악마 서버 (숨겨진 지형, 스피드 260)
+  { id: 'dm_imp',      zone: 9, rarity: 'common',   chance: 26,  name: '버그 꼬마 악마',   income: 32000 },
+  { id: 'dm_skull',    zone: 9, rarity: 'common',   chance: 22,  name: '깨진 해골 아이콘', income: 34000 },
+  { id: 'dm_flame',    zone: 9, rarity: 'common',   chance: 18,  name: '파란 화면 불꽃',   income: 36000 },
+  { id: 'dm_bat',      zone: 9, rarity: 'uncommon', chance: 13,  name: '스팸 박쥐',        income: 45000 },
+  { id: 'dm_pitch',    zone: 9, rarity: 'uncommon', chance: 9,   name: '오류 삼지창',      income: 50000 },
+  { id: 'dm_cauldron', zone: 9, rarity: 'rare',     chance: 6,   name: '메모리 누수 가마솥', income: 110000 },
+  { id: 'dm_horn',     zone: 9, rarity: 'epic',     chance: 4,   name: '크래시 뿔투구',    income: 180000 },
+  { id: 'dm_virus',    zone: 9, rarity: 'secret',   chance: 1.2, name: '바이러스 악마',    income: 300000 },
+  { id: 'dm_lord',     zone: 9, rarity: 'secret',   chance: 0.5, name: '블루스크린 군주',  income: 400000 },
+  { id: 'dm_end',      zone: 9, rarity: 'secret',   chance: 0.3, name: '최종 보스 마왕',   income: 500000 },
 
   // 지형에 나오는 비밀 (원래 퓨즈 결과)
   { id: 'f_tape',    zone: 4, rarity: 'secret',   chance: 0.3, name: '테이프',   income: 60000 },

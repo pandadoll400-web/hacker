@@ -324,15 +324,15 @@ const LIVE_NAMES = { tbspeed: '나무 캐기 40% 단축 (트리버스터)', conc
 // 신규 지형 [생성!]: 한 번 누르면 확인, 한 번 더 누르면 영구 생성
 let zoneArm = false;
 function zoneRows() {
-  const eight = !(zoneOpened() || LIVE.zone);
-  if (!eight && (zone9Opened() || LIVE.zone9)) return [];
-  const Z = eight ? NEW_ZONE : NEW_ZONE2, d = el('div', 'lv-zone');
+  const eight = !(zoneOpened() || LIVE.zone), nine = !eight && !(zone9Opened() || LIVE.zone9);
+  if (!eight && !nine && (zone10Opened() || LIVE.zone10)) return [];
+  const ten = !eight && !nine, Z = eight ? NEW_ZONE : nine ? NEW_ZONE2 : NEW_ZONE3, d = el('div', 'lv-zone');
   d.append(btn(zoneArm ? '정말 생성? 되돌릴 수 없어요 (한 번 더 누르기)' : eight ? '생성!' : `${Z.name} 생성!`, async () => {
     if (!zoneArm) { zoneArm = true; panelSig = ''; refreshPanel(); return; }
     zoneArm = false;
-    const e = await NET.createZone(eight ? 8 : 9);
+    const e = await NET.createZone(eight ? 8 : ten ? 10 : 9);
     toast(e || `${Z.name} 생성! 모든 플레이어에게 영구로 생겼어요`); sfx(e ? 'bad' : 'win'); panelSig = ''; refreshPanel();
-  }, false, zoneArm ? 'sell wide' : 'snap2 wide'), el('small', '', `${Z.name} · 스피드 ${Z.owner.req} · 캐릭터 10종 (비밀 3${eight ? '' : ', 최대 250K'}). 누르면 모두에게 영구로 생기고 지울 수 없어요`));
+  }, false, zoneArm ? 'sell wide' : 'snap2 wide'), el('small', '', `${Z.name} · 스피드 ${Z.owner.req} · 캐릭터 10종 (비밀 3${eight ? '' : ten ? ', 최대 500K' : ', 최대 250K'}). 누르면 모두에게 영구로 생기고 지울 수 없어요`));
   d.prepend(el('b', 'lv-sub', '신규 지형 스폰'));
   return [d];
 }

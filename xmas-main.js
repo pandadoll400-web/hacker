@@ -5,7 +5,7 @@ const XMAS_MAIN = true;
 const xmasCache = {};
 const XMAS_BULBS = ['#ff4a5a', '#ffd23f', '#3fd87a', '#5ab8ff', '#ff8ad8'];
 // 지형마다 눈 양: 용암은 녹아서 조금, 코어/보이드는 살짝
-const xmasSnowAmt = terrain => ({ lava: 0.35, core: 0.55, void: 0.55, space: 0.5, heaven: 0.8 })[terrain] ?? 1;
+const xmasSnowAmt = terrain => ({ lava: 0.35, core: 0.55, void: 0.55, space: 0.5, heaven: 0.8, hell: 0.25 })[terrain] ?? 1;
 
 // 작은 소품 (발 = 0,0)
 function xmasPine(c, s) {

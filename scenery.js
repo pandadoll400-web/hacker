@@ -227,11 +227,33 @@ function drawAmbient(c, i, t) {
     if (kind === 'void') { const s = 3 + (k % 4) * 2; c.globalAlpha = 0.5; c.fillStyle = k % 3 ? '#8f7dff' : '#48ffd2'; c.fillRect(rx * w, top + h - loop(ry * h + t * (16 + k * 2), h), s, s); }
     if (kind === 'core') { const up = loop(ry * h + t * (60 + k * 5), h); c.globalAlpha = 0.75; c.font = '700 12px Consolas, monospace'; c.fillStyle = k % 4 ? '#7dffe8' : '#ff8fc4'; c.fillText((k + Math.floor(t * 2)) % 2 ? '1' : '0', 44 + rx * (w - 88), top + h - up); }
     if (kind === 'space') { if (k < 3) { const f = loop(t * 0.35 + rx * 3, 3); if (f < 0.6) { const x = rx * w + f * 260, y = top + ry * h * 0.8 + f * 140; c.globalAlpha = 1 - f / 0.6; c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 36, y - 20); c.stroke(); } } else { c.globalAlpha = 0.3 + Math.abs(Math.sin(t * 2 + k * 1.7)) * 0.7; star(c, rx * w, top + ry * h, 2 + (k % 3), k % 4 ? '#ffffff' : '#9ff0ff'); } }
+    if (kind === 'hell') { const up = loop(ry * h + t * (34 + k * 3), h), x = loop(rx * w + Math.sin(t * 1.4 + k) * 20, w); glow(c, x, top + h - up, 6 + (k % 3) * 2, k % 3 ? '#ff5a2a' : '#ffb03a', (1 - up / h) * 0.85); }
     if (kind === 'heaven') { if (k < 4) { const x = 40 + rx * (w - 80); c.globalAlpha = 0.18 + Math.abs(Math.sin(t * 0.8 + k)) * 0.12; c.fillStyle = '#fff6c0'; c.beginPath(); c.moveTo(x - 10, top); c.lineTo(x + 10, top); c.lineTo(x + 40, top + h); c.lineTo(x - 40, top + h); c.fill(); } else { const y = top + loop(ry * h + t * (18 + k), h), x = loop(rx * w + Math.sin(t * 1.2 + k) * 30, w); c.globalAlpha = 0.85; c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(x, y, 2.4, 6, Math.sin(t * 2 + k) * 0.8, 0, TAU); c.fill(); } }
     c.globalAlpha = 1;
   }
 }
 
+// 악마 서버: 검붉은 현무암 바닥 + 갈라진 틈의 붉은 빛 + 해골 기둥 + 깨진 픽셀 + 가운데 마법진 (지옥불 웅덩이는 render의 drawLava)
+GROUND.hell = (c, p, rnd, w, h, feats = []) => {
+  c.fillStyle = vgrad(c, h, '#2a0610', '#3a0a14', '#1a0408'); c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 26; i++) blot(c, rnd() * w, rnd() * h, 60 + rnd() * 130, ['#8a0a1a', '#3a0a2a', '#ff3a1a'][i % 3], i % 3 === 2 ? 0.12 : 0.28);
+  // 현무암 판
+  for (let i = 0; i < 40; i++) { const x = rnd() * w, y = rnd() * h, r = 18 + rnd() * 26, n = 6, pts = []; for (let k = 0; k < n; k++) { const a = k * TAU / n + rnd() * 0.4, rr = r * (0.75 + rnd() * 0.35); pts.push(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.7); } p.poly(pts, ['#2a0a12', '#33101a', '#24060e'][i % 3], 2); }
+  // 갈라진 틈 (붉게 빛남)
+  c.lineCap = 'round';
+  for (let i = 0; i < 12; i++) { let x = rnd() * w, y = rnd() * h; const pts = [x, y]; for (let k = 0; k < 4; k++) { x += (rnd() - 0.5) * 70; y += 10 + rnd() * 30; pts.push(x, y); } for (const [lw, col, a] of [[9, '#ff2a1a', 0.25], [3.4, '#ff6a3a', 0.9], [1.4, '#ffd27a', 0.9]]) { c.globalAlpha = a; c.lineWidth = lw; c.strokeStyle = col; c.beginPath(); for (let k = 0; k < pts.length; k += 2) k ? c.lineTo(pts[k], pts[k + 1]) : c.moveTo(pts[0], pts[1]); c.stroke(); } }
+  c.globalAlpha = 1;
+  // 웅덩이 둘레 그을림
+  for (const f of feats) { blot(c, f.x, f.y, f.r + 30, '#000000', 0.45); blot(c, f.x, f.y, f.r + 14, '#ff3a1a', 0.35); }
+  // 양옆 해골 기둥
+  for (const s of [0, 1]) for (let y = 40; y < h - 90; y += 170) { const x = s ? w - 36 : 6; shadow(c, x + 15, y + 100, 22, 0.5); p.rect(x, y, 30, 100, '#3a1a1e', 4, 2.4); p.circ(x + 15, y - 4, 13, '#e8dcc8', 2.2); p.oval(x + 10, y - 5, 3, 3.6, '#2a0a12', 0); p.oval(x + 20, y - 5, 3, 3.6, '#2a0a12', 0); p.rect(x + 9, y + 3, 12, 5, '#e8dcc8', 1, 1.6); glow(c, x + 15, y - 5, 16, '#ff3a1a', 0.25); }
+  // 깨진 픽셀
+  for (let i = 0; i < 10; i++) { const x = rnd() * (w - 60), y = rnd() * h; c.globalAlpha = 0.45; c.fillStyle = ['#ff3fd2', '#ff3a1a', '#9f8cff'][i % 3]; c.fillRect(x, y, 8, 8); c.fillRect(x + 10, y + 4, 6, 6); } c.globalAlpha = 1;
+  // 가운데 마법진 (침대 주변)
+  for (const [r, col, lw] of [[150, '#1a0408', 10], [150, '#ff3a3a', 3], [114, '#1a0408', 6], [114, '#ff8a3a', 2]]) { c.beginPath(); c.arc(w / 2, 220, r, 0, TAU); c.lineWidth = lw; c.strokeStyle = col; c.stroke(); }
+  c.lineWidth = 2; c.strokeStyle = '#ff3a3a'; c.globalAlpha = 0.7; c.beginPath(); for (let k = 0; k <= 5; k++) { const a = -Math.PI / 2 + k * 2 * TAU / 5; k ? c.lineTo(w / 2 + Math.cos(a) * 112, 220 + Math.sin(a) * 112) : c.moveTo(w / 2 + Math.cos(a) * 112, 220 + Math.sin(a) * 112); } c.stroke(); c.globalAlpha = 1;
+  for (let k = 0; k < 10; k++) { const a = k * TAU / 10; p.circ(w / 2 + Math.cos(a) * 132, 220 + Math.sin(a) * 132, 3.4, k % 2 ? '#ff3a3a' : '#ffb03a', 1.4); }
+};
 GROUND.village = (c, p, rnd, w, h) => villageGround(c, p, rnd, w, h);
 GROUND.v_aurora = (c, p, rnd, w, h) => villageAurora(c, p, rnd, w, h);
 GROUND.v_lake = (c, p, rnd, w, h) => villageLake(c, p, rnd, w, h);

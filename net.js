@@ -73,7 +73,7 @@ async function firebaseBackend() {
 
 // 관리자 페이지에서 보내는 실시간 서버 메시지와 이벤트 (로그인 안 해도 받음)
 const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'luck4', 'santa', 'village', 'snowball', 'treebuster', 'traitluck', 'tbspeed', 'concert', 'eclipse', 'wing', 'snowy', 'candy', 'eggs', 'u5stop', 'limegg', 'luck8', 'luck12', 'tbfluck', 'xtree', 'crowd'];
-const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, trio: 0, holy: 0, traitm: 0, bmarket: 0, tbfuse: 0, tbfon: 0, traitAdd: [], fuseAdd: [], poll: null, votes: {} };
+const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, zone10: 0, trio: 0, holy: 0, traitm: 0, bmarket: 0, tbfuse: 0, tbfon: 0, traitAdd: [], fuseAdd: [], poll: null, votes: {} };
 // 투표 표 세기: 사람들이 누른 것(votes/{투표id}) + 관리자가 조종한 수(live/poll의 w, l)
 const pollCount = side => { const p = LIVE.poll; if (!p) return 0; return Math.max(0, Object.values(LIVE.votes || {}).filter(v => v === side).length + (Number(p[side]) || 0)); };
 let pollOff = null, pollWatch = '';
@@ -102,6 +102,13 @@ function gotZone9(at) {
   if (LIVE.zone9) return;
   LIVE.zone9 = at;
   if (typeof openZone9 === 'function') openZone9(NET.now() - at < 15000);
+}
+// 악마 서버 (world/z10 또는 msg.zone10)
+function gotZone10(at) {
+  at = Number(at) || 1;
+  if (LIVE.zone10) return;
+  LIVE.zone10 = at;
+  if (typeof openZone10 === 'function') openZone10(NET.now() - at < 15000);
 }
 // 트리오 머신 출시 (world/trio 또는 msg.trio)
 function gotTrio(at) {
@@ -149,6 +156,7 @@ function onWorld(v) {
   if (!v) return;
   if (v.z8) gotZone(v.z8.at);
   if (v.z9) gotZone9(v.z9.at);
+  if (v.z10) gotZone10(v.z10.at);
   if (v.trio) gotTrio(v.trio.at);
   if (v.holy) gotHoly(v.holy.at);
   if (v.traitm) gotTraitM(v.traitm.at);
@@ -168,6 +176,7 @@ function onLive(v) {
   LIVE.traitAdd = v.traitadd && typeof v.traitadd === 'object' ? Object.keys(v.traitadd).filter(id => v.traitadd[id] && Object.hasOwn(TRAITS, id)) : [];
   if (v.msg && v.msg.zone8) gotZone(v.msg.zone8);
   if (v.msg && v.msg.zone9) gotZone9(v.msg.zone9);
+  if (v.msg && v.msg.zone10) gotZone10(v.msg.zone10);
   if (v.msg && v.msg.trio) gotTrio(v.msg.trio);
   if (v.msg && v.msg.holy) gotHoly(v.msg.holy);
   if (v.msg && v.msg.traitm) gotTraitM(v.msg.traitm);
@@ -435,13 +444,18 @@ const NET = {
   msgEv() { const m = LIVE.raw && LIVE.raw.msg; return m && m.ev && typeof m.ev === 'object' ? { ...m.ev } : {}; },
   writeMsg(o) {
     const m = LIVE.raw && LIVE.raw.msg, ev = this.msgEv(), out = Object.keys(ev).length ? { ...o, ev } : { ...o };
-    for (const k of ['zone8', 'zone9', 'trio', 'holy', 'traitm', 'tbfuse', 'tbfon', 'truck', 'bmarket']) if (m && m[k] && !out[k]) out[k] = m[k];     // 생성된 지형, 피닉스 표시도 계속 이어 담음
+    for (const k of ['zone8', 'zone9', 'zone10', 'trio', 'holy', 'traitm', 'tbfuse', 'tbfon', 'truck', 'bmarket']) if (m && m[k] && !out[k]) out[k] = m[k];     // 생성된 지형, 피닉스 표시도 계속 이어 담음
     return this.b.set('live/msg', out);
   },
   // 숨겨진 지형 영구 생성 (한 번만, 지울 수 없음). 예전 콘솔 규칙이면 live/msg 안에 zone8로 담음
   // n = 8(버그 우주) 또는 9(천상 서버, 버그 우주가 먼저 있어야 함)
   async createZone(n = 8) {
     if (!this.admin) return '관리자만 쓸 수 있어요';
+    if (n === 10) {
+      if (LIVE.zone10 || (typeof zone10Opened === 'function' && zone10Opened())) return '이미 생성됐어요';
+      if (!(LIVE.zone9 || (typeof zone9Opened === 'function' && zone9Opened()))) return '천상 서버를 먼저 생성하세요';
+      return this.worldOnce('z10', 'zone10');
+    }
     const nine = n === 9, done = nine ? LIVE.zone9 || (typeof zone9Opened === 'function' && zone9Opened()) : LIVE.zone || (typeof zoneOpened === 'function' && zoneOpened());
     if (done) return '이미 생성됐어요';
     if (nine && !(LIVE.zone || (typeof zoneOpened === 'function' && zoneOpened()))) return '버그 우주를 먼저 생성하세요';

@@ -48,7 +48,7 @@ function seeded(seed) {
 // 모래 웅덩이, 나무, 용암 위치 (항상 같은 자리). 사이 간격 75 이상이라 항상 지나갈 수 있음
 function makeFeatures(z, i) {
   if (z.terrain === 'core') return [[95, 0, 350, 0], [352, 250, 600, 1.2], [462, 0, 350, 2.4], [566, 250, 600, 0.6]].map(([y, x0, x1, ph]) => ({ y: zoneTop(i) + y, x0, x1, ph }));   // 레이저
-  const cfg = { sand: [5, 46, 66], trees: [9, 24, 32], lava: [6, 34, 50] }[z.terrain];
+  const cfg = { sand: [5, 46, 66], trees: [9, 24, 32], lava: [6, 34, 50], hell: [6, 30, 46] }[z.terrain];
   if (!cfg) return [];
   const rnd = seeded(140 + i), out = [];
   for (let tries = 0; out.length < cfg[0] && tries < 1500; tries++) {
@@ -504,6 +504,13 @@ function updatePortals(dt) {
 // 숨겨진 지형 생성: 관리자가 [생성!]을 누르면 모두에게 영구로 생김 (한 번만, 되돌릴 수 없음)
 const zoneOpened = () => ZONES.includes(NEW_ZONE);
 const zone9Opened = () => ZONES.includes(NEW_ZONE2);
+const zone10Opened = () => ZONES.includes(NEW_ZONE3);
+// 악마 서버: 천상 서버(와 버그 우주)가 없으면 먼저 열기
+function openZone10(announce) {
+  try { localStorage.setItem(ZONE_KEY3, '1'); } catch { /* 저장소 막힘 */ }
+  if (!zone9Opened()) openZone9(false);
+  return openZone(announce, NEW_ZONE3, ZONE_KEY3);
+}
 // 천상 서버: 버그 우주가 없으면 먼저 열기
 function openZone9(announce) {
   try { localStorage.setItem(ZONE_KEY2, '1'); } catch { /* 저장소 막힘 */ }
@@ -1222,7 +1229,7 @@ function updatePlayer(dt) {
 
   const nz = zoneAt(p.y, p.x), nt = nz < 0 ? 'none' : ZONES[nz].terrain;
   if (nt === 'trees') for (const f of FEATURES[nz]) pushOut(p, f, f.r + 12);
-  if (nt === 'lava' && p.inv <= 0) {
+  if ((nt === 'lava' || nt === 'hell') && p.inv <= 0) {
     const f = FEATURES[nz].find(q => dist(q, p) < q.r - 4);
     if (f) {
       pushOut(p, f, f.r + 14);
@@ -1337,6 +1344,6 @@ function burst(x, y, color, n) {
 }
 function dust(x, y, terr) {
   if (R.particles.length > 280) return;
-  const color = { none: '#e8f7c8', sand: '#fff0c4', trees: '#b6e0bf', ice: '#ffffff', lava: '#ff9a5a', void: '#b9a8ff', core: '#7dffe8', space: '#c9d0ff', heaven: '#ffffff' }[terr];
+  const color = { none: '#e8f7c8', sand: '#fff0c4', trees: '#b6e0bf', ice: '#ffffff', lava: '#ff9a5a', void: '#b9a8ff', core: '#7dffe8', space: '#c9d0ff', heaven: '#ffffff', hell: '#ff6a5a' }[terr];
   R.particles.push({ x: x + Math.random() * 12 - 6, y, vx: Math.random() * 40 - 20, vy: -20 - Math.random() * 20, color, life: 0.4, s: 5 });
 }
