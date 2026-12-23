@@ -205,9 +205,23 @@ const SV = makeServer(
     changed: () => {},
   });
 
-// 서버창 '전체 참여 인원': 실제 접속자 + 기본값 (평상시 10~50, 관리자가 켜면 100~150 · 1초마다 바뀜). 모두에게 같은 숫자
+// 서버창 '전체 참여 인원': 실제 접속자 + 기본값. 모두에게 같은 숫자
+// 평상시 10~50 (15분마다 바뀜), 관리자가 켜면 100~150 (30초마다 바뀜). 부드러운 곡선이라 한 번에 조금씩만 변함
+const CROWD = { low: [10, 50, 15 * 60000], hot: [100, 150, 30000], span: 16 };
 function crowdBase(now = NET.now()) {
-  const hot = eventOn('crowd'), step = Math.floor(now / (hot ? 1000 : 10000)), r = seeded(step * 2 + (hot ? 1 : 0))();
-  return hot ? 100 + Math.floor(r * 51) : 10 + Math.floor(r * 41);
+  const hot = eventOn('crowd'), [lo, hi, every] = hot ? CROWD.hot : CROWD.low, step = Math.floor(now / every);
+  const g = Math.floor(step / CROWD.span), f = (step % CROWD.span) / CROWD.span, sm = f * f * (3 - 2 * f), seed = hot ? 5003 : 101;
+  const a = seeded(seed + g * 97)(), b = seeded(seed + (g + 1) * 97)();
+  return lo + Math.round((a + (b - a) * sm) * (hi - lo));
 }
-const crowdCount = (now = NET.now()) => crowdBase(now) + Math.max(SV.online, NET.user ? 1 : 0);
+// 보이는 숫자는 목표까지 한 번에 안 뛰고 0.2초마다 1씩 따라감 (관리자가 켜고 끌 때 조금씩 빠르게 올라가고 내려감)
+const CROWD_RAMP_MS = 200;
+let crowdShow = null, crowdAt = 0;
+const crowdTarget = (now = NET.now()) => crowdBase(now) + Math.max(SV.online, NET.user ? 1 : 0);
+function crowdCount(now = NET.now()) {
+  const goal = crowdTarget(now), t = Date.now();
+  if (crowdShow === null) { crowdShow = goal; crowdAt = t; return crowdShow; }
+  const steps = Math.floor((t - crowdAt) / CROWD_RAMP_MS);
+  if (steps > 0) { crowdAt += steps * CROWD_RAMP_MS; crowdShow += Math.max(-steps, Math.min(steps, goal - crowdShow)); }
+  return crowdShow;
+}

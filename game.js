@@ -1113,7 +1113,15 @@ BUILDINGS.truck = TRUCK_AT;
 const truckNow = () => (typeof NET !== 'undefined' && NET.now ? NET.now() : Date.now());
 const truckAge = (now = truckNow()) => (typeof LIVE !== 'undefined' && LIVE.truck ? now - LIVE.truck.at : Infinity);
 const truckOn = (now = truckNow()) => { const a = truckAge(now); return a >= 0 && a < TRUCK.ms; };
-const truckStock = (now = truckNow()) => (truckOn(now) ? Math.max(0, TRUCK.stock - TRUCK.perSec * Math.floor(truckAge(now) / 1000)) : 0);
+// 1초마다 1~5개씩 랜덤으로 줄어듦 (트럭 id + 초로 정해서 모두에게 같은 수량)
+function truckStock(now = truckNow()) {
+  if (!truckOn(now)) return 0;
+  const secs = Math.floor(truckAge(now) / 1000), id = String(LIVE.truck.id || '');
+  let h = 7; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  let left = TRUCK.stock;
+  for (let k = 1; k <= secs && left > 0; k++) left -= TRUCK.perSecMin + Math.floor(seeded(h + k * 7919)() * (TRUCK.perSecMax - TRUCK.perSecMin + 1));
+  return Math.max(0, left);
+}
 // 재료 고르기: 특성이 적은 것부터
 const truckMat = id => S.inv.map((it, k) => [it, k]).filter(([it]) => it.id === id).sort((a, b) => traitsOf(a[0]).length - traitsOf(b[0]).length || (a[0].gold - b[0].gold))[0];
 function craftTruck() {

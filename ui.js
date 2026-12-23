@@ -495,10 +495,23 @@ function pollAdminRows() {
     r.append(el('span', '', `${n} ${pollCount(sd)}명`), btn('−', async () => { const e = await NET.adjPoll(sd, -1); if (e) toast(e); }, pollCount(sd) <= 0), btn('+', async () => { const e = await NET.adjPoll(sd, 1); if (e) toast(e); }, false, 'go'));
     box.append(r);
   }
+  { const both = btn(pollBoost ? '올리는 중...' : 'W·L 같이 올리기 (1~5)', async () => {
+      if (pollBoost) return; pollBoost = true; both.disabled = true;
+      const goal = { w: 1 + Math.floor(Math.random() * 5), l: 1 + Math.floor(Math.random() * 5) };
+      for (let k = 0; k < 5; k++) {
+        const sides = ['w', 'l'].filter(sd => goal[sd] > k);
+        if (!sides.length) break;
+        for (const sd of sides) { const e = await NET.adjPoll(sd, 1); if (e) { toast(e); k = 9; break; } }
+        await new Promise(r => setTimeout(r, 150));
+      }
+      pollBoost = false; panelSig = ''; refreshPanel();
+    }, pollBoost, 'go wide lv-pboth');
+    box.append(both); }
   box.append(btn('투표 끝내기', async () => { const e = await NET.closePoll(); toast(e || '투표를 끝냈어요'); panelSig = ''; refreshPanel(); }, false, 'wide'));
   out.push(box, el('small', 'muted', '+/−로 W, L 수를 직접 바꿀 수 있어요. 사람들은 계정마다 1표예요'));
   return out;
 }
+let pollBoost = false;   // 투표 W·L 같이 올리는 중
 // 퓨즈에 [도감 선택] 추가하기 / 트레이트 머신에 (출시 후)
 function fuseAddRows() {
   const out = [el('h3', '', '퓨즈 · 트레이트 머신에 추가')], r1 = el('div', 'lv-add');
@@ -585,7 +598,7 @@ function crowdAdminCard() {
   const on = eventOn('crowd'), d = el('div', 'lv-xmas lv-crowd-card'), n = el('small', '', `지금 전체 참여 인원 ${crowdCount()}명`);
   n.id = 'lv-crowd-n';
   d.append(el('b', '', '🌐 서버 전체 참여 인원'), n,
-    btn(on ? '인원 부풀리기 끄기 (평상시 10~50)' : '인원 부풀리기 켜기 (100~150, 1초마다)', async () => { const e = await NET.setEvent('crowd', on ? 0 : 30 * 24 * 60); toast(e || (on ? '전체 참여 인원을 평상시로 돌렸어요' : '전체 참여 인원 100~150명으로 켰어요')); sfx(e ? 'bad' : 'click'); panelSig = ''; refreshPanel(); }, false, (on ? 'on' : 'go') + ' wide lv-crowd'));
+    btn(on ? '인원 부풀리기 끄기 (평상시 10~50)' : '인원 부풀리기 켜기 (100~150, 30초마다)', async () => { const e = await NET.setEvent('crowd', on ? 0 : 30 * 24 * 60); toast(e || (on ? '전체 참여 인원을 평상시로 돌렸어요' : '전체 참여 인원 100~150명으로 켰어요')); sfx(e ? 'bad' : 'click'); panelSig = ''; refreshPanel(); }, false, (on ? 'on' : 'go') + ' wide lv-crowd'));
   return d;
 }
 const TB_EVENT_NAMES = { tbspeed: '나무 캐기 40% 단축', concert: '콘서트', treebuster: '트리버스터 지형', u5stop: '자동 시간표 멈춤' };
@@ -1443,11 +1456,11 @@ function refreshXmasCd(now = typeof NET !== 'undefined' && NET.now ? NET.now() :
   if (!box) return;
   const s = Math.ceil((XMAS_ABUSE_AT - now) / 1000);
   if (s > 0) { xmasCdSeen = true; xmasCdSnap = false; }
-  else if (xmasCdSeen && !xmasCdSnap && typeof R !== 'undefined' && !R.snap && typeof startSnap === 'function') { xmasCdSnap = true; startSnap(typeof inTB === 'function' && inTB() ? 5 : 6); }
+  else if (xmasCdSeen && !xmasCdSnap && typeof R !== 'undefined' && !R.snap && typeof startSnap === 'function') { xmasCdSnap = true; startSnap(typeof inTB === 'function' && inTB() ? 5 : 6); if (typeof serverMessage === 'function') serverMessage(XMAS_CD_MSG); }
   const text = s > 0 ? `${Math.floor(s / 3600)}h ${Math.floor(s / 60) % 60}m ${s % 60}s` : '';
   if (text === xmasCdText) return;
   xmasCdText = text; box.hidden = !text; { const app = document.getElementById('app'); if (app) app.classList.toggle('xcd', !!text); }
-  if (text) { box.replaceChildren(el('b', 'xc-t', 'X-Mas abuse in:'), el('span', 'xc-v', text)); box.title = 'X-Mas abuse in: ' + text; }
+  if (text) { box.replaceChildren(el('b', 'xc-t', XMAS_CD_LABEL), el('span', 'xc-v', text)); box.title = XMAS_CD_LABEL + ' ' + text; }
 }
 // 트리 채우기 미니게임 HUD (진행 중에만, 트리버스터·산타 마을에서는 숨김)
 let xtHudKey = '';

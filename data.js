@@ -404,8 +404,8 @@ const ITEMS = [
 ];
 // 어뷰즈 시작 시각. 기지의 트리오 실루엣에 "어뷰즈까지: 몇시간 몇분 몇초"로 표시
 const ABUSE_AT = Date.parse('2026-11-29T08:50+09:00');
-// 크리스마스 어뷰즈 시작 시각: 화면 위에 "X-Mas abuse in: Xh Xm Xs"
-const XMAS_ABUSE_AT = Date.parse('2026-12-22T21:30+09:00');
+// 크리스마스 어뷰즈 2부 시작 시각: 화면 위에 "X-Mas part2 AA: Xh Xm Xs" (0이 되면 산타 스냅 + 전체 메시지)
+const XMAS_ABUSE_AT = Date.parse('2026-12-23T20:30+09:00'), XMAS_CD_LABEL = 'X-Mas part2 AA:', XMAS_CD_MSG = 'hi yalls';
 const ITEM_BY_ID = Object.fromEntries(ITEMS.map(d => [d.id, d]));
 
 // 특성: 이벤트 때 맵에 있는 캐릭터에 붙음. mul: 수익 배수(여러 개면 곱함), chance: 지나갈 때 붙을 확률(%)
@@ -558,7 +558,7 @@ const BM_SPEED = { cost: 20e6, mul: 1.2, ms: 10 * 60 * 1000 };
 // 재료를 들고 트리 가까이 가면 자동으로 넣음. need개를 다 넣으면 트리 앞에 reward(500K)가 나타남 (한 번)
 const XTREE = { min: 5, need: 20, perZone: 4, reward: 'xt_fairy', reach: 130 };
 // 한정 트럭: 관리자가 부르면 6분. 남은 수량 500에서 1초에 2개씩 줄어듦 (모두 같은 시계)
-const TRUCK = { ms: 6 * 60 * 1000, stock: 500, perSec: 2, recipe: ['sl_cookie', 'bm_ghost'], out: 'bm_cookieghost' };
+const TRUCK = { ms: 6 * 60 * 1000, stock: 500, perSecMin: 1, perSecMax: 5, recipe: ['sl_cookie', 'bm_ghost'], out: 'bm_cookieghost' };
 const WEAPONS = { ax_omega: { name: '오메가 도끼' }, ax_gold: { name: '골드 도끼' }, ax_net: { name: '그물채' } };   // 그림은 art-shop.js. 나중에 플레이어끼리 겨룰 때 씀
 const WEAPON_BUNDLE_COST = 50e9;
 // 관리자가 퓨즈에 추가한 캐릭터의 확률(%): 기본 수익으로 정함. 퓨즈 확률표 모든 줄에 이 확률로 끼고 나머지는 그만큼 줄어듦
