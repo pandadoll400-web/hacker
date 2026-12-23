@@ -495,23 +495,34 @@ function pollAdminRows() {
     r.append(el('span', '', `${n} ${pollCount(sd)}명`), btn('−', async () => { const e = await NET.adjPoll(sd, -1); if (e) toast(e); }, pollCount(sd) <= 0), btn('+', async () => { const e = await NET.adjPoll(sd, 1); if (e) toast(e); }, false, 'go'));
     box.append(r);
   }
-  { const both = btn(pollBoost ? '올리는 중...' : 'W·L 같이 올리기 (1~5)', async () => {
-      if (pollBoost) return; pollBoost = true; both.disabled = true;
-      const goal = { w: 1 + Math.floor(Math.random() * 5), l: 1 + Math.floor(Math.random() * 5) };
-      for (let k = 0; k < 5; k++) {
-        const sides = ['w', 'l'].filter(sd => goal[sd] > k);
-        if (!sides.length) break;
-        for (const sd of sides) { const e = await NET.adjPoll(sd, 1); if (e) { toast(e); k = 9; break; } }
-        await new Promise(r => setTimeout(r, 150));
-      }
-      pollBoost = false; panelSig = ''; refreshPanel();
-    }, pollBoost, 'go wide lv-pboth');
-    box.append(both); }
+  box.append(btn('W·L 같이 올리기 (1~5)', boostPoll, false, 'go wide lv-pboth'));
   box.append(btn('투표 끝내기', async () => { const e = await NET.closePoll(); toast(e || '투표를 끝냈어요'); panelSig = ''; refreshPanel(); }, false, 'wide'));
   out.push(box, el('small', 'muted', '+/−로 W, L 수를 직접 바꿀 수 있어요. 사람들은 계정마다 1표예요'));
   return out;
 }
-let pollBoost = false;   // 투표 W·L 같이 올리는 중
+// 투표 W·L 같이 올리기: 누를 때마다 바로 W, L에 각각 1~5씩 쌓아 두고(쿨타임 없음), 0.1초마다 W와 L이 따로 운을 뽑아 1씩 올라감
+// (한 번은 W만, 한 번은 L만, 한 번은 둘 다 - 똑같이 같이 오르지 않게)
+let pollBoost = false;
+const pollPend = { w: 0, l: 0 }, pollLast = { w: 0, l: 0 };
+function boostPoll() {
+  for (const sd of ['w', 'l']) pollPend[sd] += 1 + Math.floor(Math.random() * 5);
+  sfx('click');
+  if (pollBoost) return;
+  pollBoost = true; pollLast.w = pollLast.l = -1e9;
+  (async function pump() {
+    while (LIVE.poll && (pollPend.w || pollPend.l)) {
+      const id = LIVE.poll.id;
+      await Promise.all(['w', 'l'].filter(sd => pollPend[sd] > 0 && Math.random() < 0.6).map(async sd => {
+        pollPend[sd]--;
+        const next = Math.max(Number(LIVE.poll[sd]) || 0, pollLast[sd]) + 1;
+        pollLast[sd] = next;
+        const e = await NET.setPollSide(sd, next, id); if (e) { toast(e); pollPend.w = pollPend.l = 0; }
+      }));
+      await new Promise(r => setTimeout(r, 100));
+    }
+    pollPend.w = pollPend.l = 0; pollBoost = false; panelSig = ''; refreshPanel();
+  })();
+}
 // 퓨즈에 [도감 선택] 추가하기 / 트레이트 머신에 (출시 후)
 function fuseAddRows() {
   const out = [el('h3', '', '퓨즈 · 트레이트 머신에 추가')], r1 = el('div', 'lv-add');

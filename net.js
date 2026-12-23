@@ -372,6 +372,12 @@ const NET = {
     if (!this.admin) return '관리자만 쓸 수 있어요';
     try { await this.b.set('live/poll', { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), topic, at: this.b.TS, w: 0, l: 0, where: adminWhereNow() }); return ''; } catch (e) { return writeFail(e); }
   },
+  // 투표 수를 정한 값으로 (같이 올리기용). 그사이 다른 투표가 시작됐으면 안 씀
+  async setPollSide(side, value, id) {
+    if (!this.admin) return '관리자만 쓸 수 있어요';
+    if (!LIVE.poll || LIVE.poll.id !== id || (side !== 'w' && side !== 'l')) return '';
+    try { await this.b.set('live/poll/' + side, Math.max(0, Math.floor(value))); return ''; } catch (e) { return writeFail(e); }
+  },
   async adjPoll(side, d) {
     if (!this.admin) return '관리자만 쓸 수 있어요';
     if (!LIVE.poll || (side !== 'w' && side !== 'l')) return '진행 중인 투표가 없어요';
