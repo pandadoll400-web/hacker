@@ -404,8 +404,8 @@ const ITEMS = [
 ];
 // 어뷰즈 시작 시각. 기지의 트리오 실루엣에 "어뷰즈까지: 몇시간 몇분 몇초"로 표시
 const ABUSE_AT = Date.parse('2026-11-29T08:50+09:00');
-// 크리스마스 어뷰즈 2부 시작 시각: 화면 위에 "X-Mas part2 AA: Xh Xm Xs" (0이 되면 산타 스냅 + 전체 메시지)
-const XMAS_ABUSE_AT = Date.parse('2026-12-23T20:30+09:00'), XMAS_CD_LABEL = 'X-Mas part2 AA:', XMAS_CD_MSG = 'hi yalls';
+// 크리스마스 어뷰즈 2부 시작 시각 (저녁 9시 15분): 화면 위에 "X-Mas part2 AA: Xh Xm Xs" (0이 되면 산타 스냅 + 전체 메시지)
+const XMAS_ABUSE_AT = Date.parse('2026-12-23T21:15+09:00'), XMAS_CD_LABEL = 'X-Mas part2 AA:', XMAS_CD_MSG = 'hi yalls';
 const ITEM_BY_ID = Object.fromEntries(ITEMS.map(d => [d.id, d]));
 
 // 특성: 이벤트 때 맵에 있는 캐릭터에 붙음. mul: 수익 배수(여러 개면 곱함), chance: 지나갈 때 붙을 확률(%)
