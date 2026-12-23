@@ -184,6 +184,7 @@ function badges(it) {
 function card(it, lines, o = {}) {
   const c = el(o.button ? 'button' : 'div', 'card' + (o.on ? ' pickd' : '') + (o.peek ? ' peek' : '')), r = rarOf(it);
   if (!o.peek) c.style.setProperty('--r', o.hide ? '#4a4272' : it.gold ? '#ffd23f' : r.color);
+  if (!o.hide) c.dataset.rar = defOf(it).rarity;
   c.append(pic(it, o.hide ? 'dark' : null));
   const tag = el('span', 'tag', (KIND_TAG[defOf(it).kind] || '') + r.name); tag.style.setProperty('--r', r.color);
   c.append(tag, el('b', '', o.hide ? '???' : itemName(it)), ...lines.map(x => el('small', '', x)));
@@ -643,7 +644,9 @@ function onTradeDone(r) {
 
 const BUILD = {
   shop() {
-    const out = [el('h3', 'shop-h', '럭키블럭')];
+    const banner = el('div', 'shop-banner');
+    banner.innerHTML = '<i class="snow"></i><svg class="holly l" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 17C12 8 6 9 2 6c2 4 0 6 2 9s7 1 13 2z" fill="#1f9a4a" stroke="#0a3a1a" stroke-width="1.4" stroke-linejoin="round"/><path d="M17 17c-2 7 1 12-1 16 3-2 6-3 7-6s-3-6-6-10z" fill="#25b057" stroke="#0a3a1a" stroke-width="1.4" stroke-linejoin="round"/><circle cx="18" cy="15" r="3.4" fill="#e3263c" stroke="#5a0610"/><circle cx="22" cy="19" r="3" fill="#ff3a50" stroke="#5a0610"/><circle cx="15" cy="20" r="2.8" fill="#e3263c" stroke="#5a0610"/></svg><svg class="holly r" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 17C12 8 6 9 2 6c2 4 0 6 2 9s7 1 13 2z" fill="#1f9a4a" stroke="#0a3a1a" stroke-width="1.4" stroke-linejoin="round"/><path d="M17 17c-2 7 1 12-1 16 3-2 6-3 7-6s-3-6-6-10z" fill="#25b057" stroke="#0a3a1a" stroke-width="1.4" stroke-linejoin="round"/><circle cx="18" cy="15" r="3.4" fill="#e3263c" stroke="#5a0610"/><circle cx="22" cy="19" r="3" fill="#ff3a50" stroke="#5a0610"/><circle cx="15" cy="20" r="2.8" fill="#e3263c" stroke="#5a0610"/></svg><b>✦ MERRY X-MAS SHOP ✦</b><small>크리스마스 한정 상품</small>';
+    const out = [banner, el('h3', 'shop-h', '럭키블럭')];
     for (const [id, b] of ['xmas', 'candy'].map(id => [id, LUCKY_BLOCKS[id]])) {   // 업데이트 6 (손그림): 크리스마스 럭키블럭(코인) + 캔디 산타 럭키블럭(캔디 케인)
       const card = el('div', 'lb'), art = el('div', 'lb-art'), img = el('img'), main = el('div', 'lb-main'), drops = el('div', 'lb-drops'), buys = el('div', 'lb-buys');
       img.src = iconURL(b.icon); img.alt = b.name;
@@ -1164,7 +1167,7 @@ const BUILD = {
     const img = key => { const i = el('img'); i.src = iconURL(key); i.alt = ''; return i; };
     const cells = () => { const g = el('div', 'tc-cells'); for (const [id, w] of b.drops) { const d = ITEM_BY_ID[id], t = el('div', 'lb-drop' + (d.rarity === 'secret' ? ' sec' : '')); t.style.setProperty('--r', RARITY[d.rarity].color); t.title = `${d.name} · ${RARITY[d.rarity].name} · 초당 ${fmt(d.income)}`; t.append(pic({ id }, 'main'), el('em', '', pct(w))); g.append(t); } return g; };
     const buy = n => () => { const k = b.packs[n]; if (buyBlocks('bmarket', n)) { sfx('buy'); toast(`블랙마켓 럭키블럭 ${k.n}개를 샀어요! 인벤토리에서 깔 수 있어요`); } else { sfx('bad'); toast('코인이 부족해요'); } panelSig = ''; refreshPanel(); };
-    const price = (k, n) => { const bt = btn('', buy(n), S.coins < k.cost, 'go bm-buy'); bt.append(el('small', '', `${k.n}x`)); if (k.was) bt.append(el('s', '', fmt(k.was))); bt.append(el('b', '', fmt(k.cost))); return bt; };
+    const price = (k, n) => { const bt = btn('', buy(n), S.coins < k.cost, 'go bm-buy' + (k.was ? ' best' : '')); bt.append(el('small', '', `${k.n}x`)); if (k.was) bt.append(el('s', '', fmt(k.was))); bt.append(el('b', '', fmt(k.cost))); return bt; };
     out.push(el('p', 'bm-hello center', '🎄 쉿... 크리스마스에만 열리는 블랙마켓이에요'));
     out.push(card(img(b.icon), 'Black Market Lucky Block', `블랙마켓 럭키블럭 · 가진 개수 ${blocksOf('bmarket')}개`, cells(), price(b.packs[0], 0)));
     { const pk = el('div', 'bm-pack'); for (let k = 0; k < 3; k++) pk.append(img(b.icon)); out.push(card(pk, '10x Bundle', '블랙마켓 럭키블럭 10개 묶음', price(b.packs[1], 1))); }
