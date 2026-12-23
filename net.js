@@ -72,7 +72,7 @@ async function firebaseBackend() {
 }
 
 // 관리자 페이지에서 보내는 실시간 서버 메시지와 이벤트 (로그인 안 해도 받음)
-const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'luck4', 'santa', 'village', 'snowball', 'treebuster', 'traitluck', 'tbspeed', 'concert', 'eclipse', 'wing', 'snowy', 'candy', 'eggs', 'u5stop', 'limegg', 'luck8', 'luck12', 'tbfluck', 'xtree'];
+const LIVE_IDS = ['fuseluck', 'fire', 'ufo', 'luck2', 'storm', 'rainbow', 'blizzard', 'blackhole', 'triobeam', 'luck4', 'santa', 'village', 'snowball', 'treebuster', 'traitluck', 'tbspeed', 'concert', 'eclipse', 'wing', 'snowy', 'candy', 'eggs', 'u5stop', 'limegg', 'luck8', 'luck12', 'tbfluck', 'xtree', 'crowd'];
 const LIVE = { events: {}, said: new Set(), raw: {}, zone: 0, zone9: 0, trio: 0, holy: 0, traitm: 0, bmarket: 0, tbfuse: 0, tbfon: 0, traitAdd: [], fuseAdd: [], poll: null, votes: {} };
 // 투표 표 세기: 사람들이 누른 것(votes/{투표id}) + 관리자가 조종한 수(live/poll의 w, l)
 const pollCount = side => { const p = LIVE.poll; if (!p) return 0; return Math.max(0, Object.values(LIVE.votes || {}).filter(v => v === side).length + (Number(p[side]) || 0)); };
@@ -273,6 +273,7 @@ const NET = {
   },
   async signOut() {
     if (S.trade) return '진행 중인 거래를 먼저 끝내 주세요';
+    if (typeof SV !== 'undefined') await SV.leave();
     if (this.b) { this.flush(); try { await this.b.remove('presence/' + this.user.uid); } catch { /* 끊김 */ } await this.b.signOut(); }
     this.afterLogout();
     return '';
@@ -302,6 +303,7 @@ const NET = {
     for (const off of this.aoffs) off();
     this.aoffs = []; this.admin = false; this.hasAdmin = true; this.online = 0; this.autoClaim = false;
     if (typeof TR !== 'undefined') TR.stop();
+    if (typeof SV !== 'undefined' && SV.sid) SV.leave();
     // 로그아웃하면 이 기기는 손님으로 새로 시작 (다음 계정에 앞 계정 진행이 넘어가지 않게)
     if (was && !S.trade) { clearTimeout(this.saveT); this.saveT = 0; writeAcct(null); S = freshSave(); writeSave(); if (typeof resetRuntime === 'function') { resetRuntime(); panelSig = ''; } }
     this.changed();
@@ -534,7 +536,7 @@ const NET = {
   async syncSave() {
     const uid = this.user.uid, cloud = (await this.b.get('users/' + uid)) || {};
     await this.b.set(`users/${uid}/session`, DEVICE);
-    this.offs.push(this.b.on(`users/${uid}/session`, v => { if (v && v !== DEVICE && this.user && this.user.uid === uid) { this.kicked = true; this.synced = false; this.changed(); if (typeof TR !== 'undefined') TR.stop(); } }));
+    this.offs.push(this.b.on(`users/${uid}/session`, v => { if (v && v !== DEVICE && this.user && this.user.uid === uid) { this.kicked = true; this.synced = false; this.changed(); if (typeof TR !== 'undefined') TR.stop(); if (typeof SV !== 'undefined') SV.leave(); } }));
     const local = S, acct = readAcct();
     // 계정 저장이 없음: 손님 진행이면 계정으로 올리고, 다른 계정 진행이면 새로 시작
     if (!cloud.save) return this.useSave(acct && acct.uid !== uid ? freshSave() : local, 0);
@@ -553,6 +555,7 @@ const NET = {
     writeAcct(this.user.uid, base);
     writeSave(); this.flush();
     if (typeof TR !== 'undefined') TR.start();
+    if (typeof SV !== 'undefined') SV.resume();
     this.changed();
   },
   pick(which) { if (this.choice) this.useSave(this.choice[which], this.choice.at || 0); },

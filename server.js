@@ -1,0 +1,213 @@
+'use strict';
+// 공개 서버: 친구랑 같은 서버에 들어가 서로의 위치·방향·든 물건·무기를 실시간으로 봄 (각자 세상은 따로)
+// servers/{sid} = { name, host, hn, at, p: { uid: 상태 }, hit: { 맞은uid: { by, at } } }
+// 무기를 장착하고 친구 옆에서 때리면 친구가 넘어지고 들고 있던 캐릭터를 떨어뜨림
+const SERVER_MAX = 4, SV_SEND_MS = 120, HIT_RANGE = 80, HIT_CD = 0.8, KNOCK_MS = 1500, SV_KEY = 'bugthief-server';
+const svDenied = e => /permission/i.test(String(e && (e.code || e.message)));
+
+// net: { b, me:{uid,name}, now() }  game: { player(), where(), weapon(), knock(name), swing(), changed() }
+function makeServer(net, game) {
+  const V = { sid: '', uid: '', list: {}, room: null, peers: {}, msg: '', busy: false, online: 0, ver: 0, knockEnd: 0, swingAt: 0 };
+  let listOff = null, onlineOff = null, roomOff = null, lastKey = '', sentAt = 0, cd = 0, seenHit = 0, rejoining = false;
+  const b = () => net.b, me = () => net.me && net.me.uid;
+  const changed = () => { V.ver++; if (game.changed) game.changed(); };
+  const say = m => { V.msg = m; changed(); };
+  const count = s => (s && s.p && typeof s.p === 'object' ? Object.keys(s.p).length : 0);
+  const quietly = p => { Promise.resolve(p).catch(() => {}); };
+  V.count = count;
+  V.max = SERVER_MAX;
+
+  // 목록: 사람이 있는 서버만, 최근에 만든 순
+  V.servers = () => Object.entries(V.list || {})
+    .filter(([, s]) => s && typeof s.name === 'string' && count(s) > 0)
+    .sort((x, y) => (Number(y[1].at) || 0) - (Number(x[1].at) || 0))
+    .map(([id, s]) => ({ id, name: s.name, hn: String(s.hn || ''), host: s.host, n: count(s), mine: id === V.sid, full: count(s) >= SERVER_MAX && !(s.p && s.p[me()]) }));
+  V.members = () => {
+    const p = (V.room && V.room.p) || {};
+    return Object.entries(p).map(([uid, x]) => ({ uid, n: String((x && x.n) || '플레이어').slice(0, 12), host: V.room && V.room.host === uid, me: uid === V.uid }));
+  };
+  V.size = () => count(V.room);
+
+  // 서버 패널이 열려 있을 때만 목록과 접속자 수를 받음
+  V.watch = on => {
+    on = !!(on && b() && me());
+    if (on && !listOff) {
+      listOff = b().on('servers', v => { V.list = v && typeof v === 'object' ? v : {}; cleanup(); changed(); }, () => { V.list = {}; changed(); });
+      onlineOff = b().on('presence', v => { V.online = v && typeof v === 'object' ? Object.keys(v).length : 0; changed(); }, () => { V.online = 0; });
+    } else if (!on && listOff) { listOff(); onlineOff(); listOff = onlineOff = null; }
+  };
+  // 아무도 없이 1분 넘게 남은 서버는 지움 (규칙: 사람이 없으면 누구나 지울 수 있음)
+  function cleanup() {
+    const now = net.now();
+    for (const [id, s] of Object.entries(V.list)) if (s && !count(s) && id !== V.sid && now - (Number(s.at) || 0) > 60000) quietly(b().remove('servers/' + id));
+  }
+
+  // 내 상태 (보낼 것)
+  V.state = () => {
+    const p = game.player();
+    return { n: String((net.me && net.me.name) || '플레이어').slice(0, 12), x: Math.round(p.x), y: Math.round(p.y), d: p.dir || 'down', f: p.face < 0 ? -1 : 1, m: p.moving ? 1 : 0,
+      w: game.weapon() || '', c: p.carry ? p.carry.id : p.block ? 'block' : '', z: game.where(), k: V.knockEnd || 0, s: V.swingAt || 0 };
+  };
+  const keyOf = st => JSON.stringify(st);
+  function send(force) {
+    if (!V.sid || !b()) return;
+    const st = V.state(), k = keyOf(st), now = Date.now();
+    if (!force && (k === lastKey || now - sentAt < SV_SEND_MS)) return;
+    lastKey = k; sentAt = now;
+    quietly(b().set(`servers/${V.sid}/p/${V.uid}`, { ...st, t: b().TS }));
+  }
+
+  function attach(sid) {
+    if (roomOff) roomOff();
+    V.room = null; V.peers = {}; seenHit = 0;
+    roomOff = b().on('servers/' + sid, v => onRoom(sid, v), () => {});
+  }
+  function onRoom(sid, v) {
+    if (sid !== V.sid) return;
+    if (!v || typeof v.name !== 'string') { local(); say('서버가 닫혔어요'); return; }
+    V.room = v;
+    const p = v.p && typeof v.p === 'object' ? v.p : {};
+    // 끊겼다가 다시 연결돼서 내 자리가 사라졌으면 다시 앉음
+    if (!p[V.uid] && !rejoining) {
+      if (count(v) >= SERVER_MAX) { local(); say('서버가 꽉 차서 나왔어요'); return; }
+      rejoining = true; lastKey = '';
+      b().set(`servers/${sid}/p/${V.uid}`, { ...V.state(), t: b().TS }).then(() => quietly(b().onDisc(`servers/${sid}/p/${V.uid}`, null)), () => {}).finally(() => { rejoining = false; });
+    }
+    for (const id of Object.keys(V.peers)) if (!p[id] || id === V.uid) delete V.peers[id];
+    for (const [id, x] of Object.entries(p)) {
+      if (id === V.uid || !x || typeof x !== 'object') continue;
+      const tx = Number(x.x) || 0, ty = Number(x.y) || 0, o = V.peers[id];
+      const base = { n: String(x.n || '플레이어').slice(0, 12), tx, ty, d: x.d || 'down', f: x.f < 0 ? -1 : 1, m: !!x.m, w: typeof x.w === 'string' ? x.w : '', c: typeof x.c === 'string' ? x.c : '', z: x.z || 'main', k: Number(x.k) || 0, s: Number(x.s) || 0 };
+      V.peers[id] = o ? Object.assign(o, base) : { ...base, x: tx, y: ty, walk: 0, hue: hueOf(id) };
+    }
+    // 내가 맞았는지
+    const h = v.hit && v.hit[V.uid];
+    if (h && typeof h === 'object' && Number(h.at) !== seenHit) {
+      seenHit = Number(h.at) || 1;
+      quietly(b().remove(`servers/${sid}/hit/${V.uid}`));
+      const who = p[h.by] ? String(p[h.by].n || '친구') : '친구';
+      if (game.knock(who)) { V.knockEnd = net.now() + KNOCK_MS; send(true); }
+    }
+    changed();
+  }
+  const hueOf = id => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) % 360; return 40 + (h % 280); };
+
+  // 이 기기에서만 나가기 (서버에는 안 씀)
+  function local() {
+    if (roomOff) roomOff();
+    roomOff = null; V.sid = ''; V.room = null; V.peers = {}; V.knockEnd = 0;
+    try { localStorage.removeItem(SV_KEY); } catch { /* 저장 못 해도 됨 */ }
+    changed();
+  }
+
+  V.create = async () => {
+    if (!me()) return '로그인하면 서버를 만들 수 있어요';
+    if (V.busy) return '';
+    V.busy = true; changed();
+    try {
+      if (V.sid) await V.leave();
+      const sid = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name = `${net.me.name}의 서버`.slice(0, 16), uid = me();
+      await b().set('servers/' + sid, { name, host: uid, hn: String(net.me.name).slice(0, 12), at: b().TS, p: { [uid]: { ...V.state(), t: b().TS } } });
+      quietly(b().onDisc(`servers/${sid}/p/${uid}`, null));
+      V.sid = sid; V.uid = uid; lastKey = '';
+      try { localStorage.setItem(SV_KEY, sid); } catch { /* 저장 못 해도 됨 */ }
+      attach(sid); say(`${name}를 열었어요! 친구가 [참가!]를 누르면 같이 놀 수 있어요`);
+      return '';
+    } catch (e) { const m = svDenied(e) ? '서버가 거부했어요. firebase/database.rules.json을 콘솔 규칙에 다시 붙여 넣어 주세요' : '서버를 만들지 못했어요. 인터넷 연결을 확인해 주세요'; say(m); return m; }
+    finally { V.busy = false; changed(); }
+  };
+
+  V.join = async (sid, silent) => {
+    if (!me()) return '로그인하면 참가할 수 있어요';
+    if (V.sid === sid) return '';
+    if (V.busy) return '';
+    V.busy = true; changed();
+    try {
+      if (V.sid) await V.leave();
+      const s = (V.list && V.list[sid]) || await b().get('servers/' + sid).catch(() => null);
+      if (!s || typeof s.name !== 'string') { if (!silent) say('없어진 서버예요'); return '없어진 서버예요'; }
+      const uid = me();
+      if (count(s) >= SERVER_MAX && !(s.p && s.p[uid])) { if (!silent) say(`서버가 꽉 찼어요 (${SERVER_MAX}/${SERVER_MAX})`); return '서버가 꽉 찼어요'; }
+      try { await b().set(`servers/${sid}/p/${uid}`, { ...V.state(), t: b().TS }); }
+      catch (e) { const m = svDenied(e) ? (count(s) >= SERVER_MAX - 1 ? '서버가 꽉 찼어요' : '서버가 거부했어요. firebase/database.rules.json을 콘솔 규칙에 다시 붙여 넣어 주세요') : '참가하지 못했어요. 인터넷 연결을 확인해 주세요'; if (!silent) say(m); return m; }
+      quietly(b().onDisc(`servers/${sid}/p/${uid}`, null));
+      V.sid = sid; V.uid = uid; lastKey = '';
+      try { localStorage.setItem(SV_KEY, sid); } catch { /* 저장 못 해도 됨 */ }
+      attach(sid); say(`${s.name}에 참가했어요!`);
+      return '';
+    } finally { V.busy = false; changed(); }
+  };
+
+  V.leave = async () => {
+    const sid = V.sid, uid = V.uid;
+    if (!sid) return;
+    local();
+    if (!b() || !uid) return;
+    try { await b().cancelDisc(`servers/${sid}/p/${uid}`); } catch { /* 괜찮음 */ }
+    try { await b().remove(`servers/${sid}/p/${uid}`); } catch { /* 끊김: onDisconnect가 지움 */ }
+    try { const p = await b().get(`servers/${sid}/p`); if (!p) await b().remove('servers/' + sid); } catch { /* 남아도 목록에서 1분 뒤 지움 */ }
+    say('서버에서 나왔어요');
+  };
+  // 새로고침/로그인 뒤 전에 있던 서버로 다시
+  V.resume = () => {
+    let sid = ''; try { sid = localStorage.getItem(SV_KEY) || ''; } catch { /* 없음 */ }
+    if (sid && !V.sid && me()) V.join(sid, true).then(e => { if (e) try { localStorage.removeItem(SV_KEY); } catch { /* 없음 */ } });
+  };
+
+  // 같은 곳(z)에 있는, 넘어지지 않은 가장 가까운 친구
+  V.target = () => {
+    if (!V.sid || !game.weapon() || game.where() === 'tb') return null;
+    const p = game.player(), z = game.where(), now = net.now();
+    let best = null, bd = HIT_RANGE;
+    for (const [uid, o] of Object.entries(V.peers)) {
+      if (o.z !== z || o.k > now) continue;
+      const d = Math.hypot(o.x - p.x, o.y - p.y);
+      if (d <= bd) { bd = d; best = uid; }
+    }
+    return best;
+  };
+  V.canHit = () => !!V.target();
+  V.hit = () => {
+    if (cd > 0) return false;
+    const uid = V.target();
+    if (!uid) return false;
+    cd = HIT_CD; V.swingAt = net.now();
+    game.swing(V.peers[uid]);
+    quietly(b().set(`servers/${V.sid}/hit/${uid}`, { by: V.uid, at: b().TS }));
+    send(true);
+    return true;
+  };
+
+  // 매 프레임: 친구 위치를 부드럽게 따라가고, 내 상태를 0.12초마다 보냄
+  V.tick = dt => {
+    cd = Math.max(0, cd - dt);
+    if (!V.sid) return;
+    const a = Math.min(1, dt * 12);
+    for (const o of Object.values(V.peers)) {
+      const dx = o.tx - o.x, dy = o.ty - o.y;
+      if (Math.abs(dx) > 600 || Math.abs(dy) > 600) { o.x = o.tx; o.y = o.ty; } else { o.x += dx * a; o.y += dy * a; }
+      if (o.m) o.walk += dt * 10;
+    }
+    send(false);
+  };
+  return V;
+}
+
+// 게임에 붙은 서버
+const SV = makeServer(
+  { get b() { return NET.b; }, get me() { return NET.user; }, now: () => NET.now() },
+  {
+    player: () => R.player,
+    where: () => (inTB() ? 'tb' : inVillage() ? 'village' : 'main'),
+    weapon: () => (S.weapons && S.weapon) || '',
+    knock: name => (typeof knockDown === 'function' ? knockDown(name) : false),
+    swing: o => { if (typeof swingHit === 'function') swingHit(o); },
+    changed: () => {},
+  });
+
+// 서버창 '전체 참여 인원': 실제 접속자 + 기본값 (평상시 10~50, 관리자가 켜면 100~150 · 1초마다 바뀜). 모두에게 같은 숫자
+function crowdBase(now = NET.now()) {
+  const hot = eventOn('crowd'), step = Math.floor(now / (hot ? 1000 : 10000)), r = seeded(step * 2 + (hot ? 1 : 0))();
+  return hot ? 100 + Math.floor(r * 51) : 10 + Math.floor(r * 41);
+}
+const crowdCount = (now = NET.now()) => crowdBase(now) + Math.max(SV.online, NET.user ? 1 : 0);

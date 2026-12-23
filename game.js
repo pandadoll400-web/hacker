@@ -589,6 +589,26 @@ function dropHere(it) {
     while (basics(it.zone).length > BALANCE.itemsPerZone && list.length) removeItem(list.pop());
   } else { layDown(it); Object.assign(it, { born: R.time, life: keepsForever(it) ? Infinity : itemLife() }); }
 }
+// 공개 서버: 친구가 무기로 때려서 넘어짐 (주인한테 잡혔을 때처럼 들고 있던 캐릭터를 떨어뜨림). 일어난 뒤 2초 무적
+function knockDown(name) {
+  const p = R.player;
+  if (p.inv > 0 || R.snap || R.opening) return false;
+  const it = p.carry;
+  p.carry = null; p.scared = false;
+  if (it) dropHere(it);
+  burst(p.x, p.y - 10, '#ffe14a', 26); float(p.x, p.y - 70, '꽈당!', '#ffe14a');
+  Object.assign(p, { vx: 0, vy: 0, stun: KNOCK_MS / 1000, inv: KNOCK_MS / 1000 + 2 });
+  R.knock = R.time + KNOCK_MS / 1000; R.shake = 0.45;
+  sfx('caught'); toast(`${name}님한테 맞아 넘어졌어요!${it ? ' 들고 있던 캐릭터를 떨어뜨렸어요' : ''}`);
+  return true;
+}
+// 내가 휘두를 때 연출
+function swingHit(o) {
+  const p = R.player;
+  R.swing = R.time;
+  if (o) { p.face = o.x < p.x ? -1 : 1; burst(o.x, o.y - 10, '#fff6c0', 18); float(o.x, o.y - 70, '퍽!', '#ff8a9c'); }
+  R.shake = 0.15; sfx('grab');
+}
 function caught(o) {
   const p = R.player, it = p.carry;
   p.carry = null; p.scared = false;
@@ -1146,6 +1166,7 @@ function update(dt) {
   updateShake(dt);
   updateWinter(dt);
   updateXTree(dt);
+  if (typeof SV !== 'undefined') SV.tick(dt);
   for (const it of R.items) if (it.fall > 0 && (it.fall -= dt) <= 0) burst(it.x, it.y + 20, '#ffffff', 5);
   updateGifts(dt);
   for (const f of R.floaters) { f.life -= dt; f.y -= 40 * dt; }

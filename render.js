@@ -139,6 +139,7 @@ function render(dt = 0.016) {
   }
   for (const g of R.gifts) if (vis(g.y, 150)) list.push([g.y + 20, () => drawGift(g, t)]);
   list.push([p.y + 28, () => drawPlayer(p, t)]);
+  if (typeof SV !== 'undefined' && SV.sid) { const z = SV.state().z, now = NET.now(); for (const [uid, o] of Object.entries(SV.peers)) if (o.z === z && vis(o.y, 120)) list.push([o.y + 28, () => drawPeer(o, t, now, uid === SV.target())]); }
   if (R.snap || R.hammer) list.push([(R.snap || R.hammer).y + 30, () => drawSnap(ctx, pen, t)]);
   list.sort((a, b) => a[0] - b[0]);
   for (const e of list) e[1]();
@@ -632,16 +633,38 @@ function drawPlayer(p, t) {
   shadow(ctx, p.x, p.y + 29, 22, 0.65);
   if (on('speed')) { glow(ctx, p.x, p.y, 56, '#ffe14a', 0.35); if (p.moving) for (let k = 1; k < 4; k++) { ctx.globalAlpha = 0.18; ctx.fillStyle = '#ffe14a'; ctx.beginPath(); ctx.ellipse(p.x - p.vx * 0.02 * k, p.y - p.vy * 0.02 * k, 18, 26, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; } }
   if (p.inv > 0 && Math.floor(t * 12) % 2) ctx.globalAlpha = 0.5;
-  pen.move(p.x, p.y, () => drawPlayerArt(pen, { t, dir: p.dir, face: p.face, moving: p.moving, walk: p.walk, stunned: p.stun > 0 || p.scared, carrying: !!p.carry || !!p.block, boost: on('speed') }));
+  const down = R.knock > R.time;
+  if (down) { pen.move(p.x, p.y + 14, () => drawPlayerArt(pen, { t, dir: 'down', face: p.face, moving: false, walk: 0, stunned: true, carrying: false, boost: false }), (p.face < 0 ? -1 : 1) * Math.PI / 2); dizzy(p.x, p.y - 30, t); }
+  else pen.move(p.x, p.y, () => drawPlayerArt(pen, { t, dir: p.dir, face: p.face, moving: p.moving, walk: p.walk, stunned: p.stun > 0 || p.scared, carrying: !!p.carry || !!p.block, boost: on('speed') }));
   // 장착한 무기 (업데이트 3 무기고): 들고 있는 게 없을 때 옆 손에
-  if (S.weapon && typeof weaponImg === 'function' && !p.carry && !p.block) {
-    const f = p.face < 0 ? -1 : 1;
-    ctx.save(); ctx.translate(p.x + 20 * f, p.y + 6); ctx.scale(f, 1); ctx.rotate(0.25 + (calmMotion ? 0 : Math.sin(t * 3 + p.walk) * 0.06)); ctx.drawImage(weaponImg(S.weapon), -22, -40, 44, 44); ctx.restore();
+  if (S.weapon && typeof weaponImg === 'function' && !p.carry && !p.block && !down) {
+    const f = p.face < 0 ? -1 : 1, sw = swingAngle(R.time - (R.swing || -9));
+    ctx.save(); ctx.translate(p.x + 20 * f, p.y + 6); ctx.scale(f, 1); ctx.rotate(0.25 + sw + (calmMotion ? 0 : Math.sin(t * 3 + p.walk) * 0.06)); ctx.drawImage(weaponImg(S.weapon), -22, -40, 44, 44); ctx.restore();
   }
   ctx.globalAlpha = 1;
   if (emoteOn() && !p.carry && !p.block) drawEmoteBubble(p, t);
   if (p.block) { const y = p.y - 80 + Math.sin(t * 3) * 3; glow(ctx, p.x, y, 50, '#9f8cff', 0.55 + Math.sin(t * 5) * 0.12); ctx.drawImage(icon(blockIcon(p.block)), p.x - 38, y - 38, 76, 76); }
   if (p.carry) { const y = p.y - 74 + Math.sin(p.walk * 2) * 2.4; drawAura(ctx, defOf(p.carry).rarity, p.x, y, t); drawItem(ctx, p.carry.id, lookOf(p.carry), p.x, y, 72, t, p.carry.uid); drawTraits(ctx, pen, p.carry, p.x, y, 72, t); }
+}
+// 휘두르기: 0.3초 동안 뒤로 젖혔다가 앞으로 크게
+const swingAngle = a => (a < 0 || a > 0.3 ? 0 : a < 0.08 ? -1.1 * (a / 0.08) : -1.1 + 2.9 * ((a - 0.08) / 0.22));
+function dizzy(x, y, t) { for (let k = 0; k < 3; k++) { const a = t * 5 + k * TAU / 3; star(ctx, x + Math.cos(a) * 18, y - 22 + Math.sin(a) * 6, 6, '#ffe14a'); } }
+// 같은 서버 친구: 위치를 받아 그림 (색은 사람마다 조금씩 다르게, 머리 위 닉네임)
+function drawPeer(o, t, now, aimed) {
+  const down = o.k > now;
+  shadow(ctx, o.x, o.y + 29, 22, 0.55);
+  if (aimed) glow(ctx, o.x, o.y, 60, '#ff5a7a', 0.35 + Math.sin(t * 8) * 0.1);
+  ctx.save(); ctx.filter = `hue-rotate(${o.hue}deg)`;
+  if (down) pen.move(o.x, o.y + 14, () => drawPlayerArt(pen, { t, dir: 'down', face: o.f, moving: false, walk: 0, stunned: true, carrying: false, boost: false }), o.f * Math.PI / 2);
+  else pen.move(o.x, o.y, () => drawPlayerArt(pen, { t, dir: o.d, face: o.f, moving: o.m, walk: o.walk, stunned: false, carrying: !!o.c, boost: false }));
+  ctx.restore();
+  if (o.w && !o.c && !down && typeof weaponImg === 'function' && WEAPONS[o.w]) {
+    const sw = swingAngle((now - o.s) / 1000);
+    ctx.save(); ctx.translate(o.x + 20 * o.f, o.y + 6); ctx.scale(o.f, 1); ctx.rotate(0.25 + sw); ctx.drawImage(weaponImg(o.w), -22, -40, 44, 44); ctx.restore();
+  }
+  if (down) dizzy(o.x, o.y - 30, t);
+  if (o.c && !down) { const y = o.y - 74 + Math.sin(o.walk * 2) * 2.4; if (o.c === 'block') ctx.drawImage(icon('block'), o.x - 30, y - 30, 60, 60); else if (ITEM_BY_ID[o.c]) ctx.drawImage(sprite(o.c), o.x - 32, y - 32, 64, 64); }
+  label(o.n, o.x, o.y - (o.c && !down ? 122 : 56), 14, '#8dffb0', '#0b2a18ee');
 }
 function drawEmoteBubble(p, t) {
   const f = (R.time - R.emote.at) / EMOTE_SEC, pop = Math.min(1, f * 8), y = p.y - 84 - (calmMotion ? 0 : Math.sin(t * 4) * 2);

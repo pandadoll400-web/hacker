@@ -116,7 +116,7 @@ let fusePick = [];
 let traitPick = { l: null, r: null }, traitSel = null;   // 트레이트 머신: 왼쪽/오른쪽에 넣은 보관함 번호, 지금 고르는 칸                                   // 퓨즈 머신에 올려 둔 보관함 번호
 let bulkGot = [];                                    // 한 번에 까기 결과 [{it, first}]
 const GIFT = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9C9 9 7 2 11 2s5 4 5 7c0-3 1-7 5-7s2 7-5 7z" fill="#ff5fae" stroke="#4a1404" stroke-width="2" stroke-linejoin="round"/><rect x="3" y="9" width="26" height="7" rx="2" fill="#fff0c0" stroke="#4a1404" stroke-width="2"/><rect x="5" y="16" width="22" height="13" rx="2" fill="#ffd05a" stroke="#4a1404" stroke-width="2"/><path d="M13 9h6v20h-6z" fill="#ff5fae" stroke="#4a1404" stroke-width="1.800"/></svg>';
-const TITLES = { live: '관리자 패널', spawnpick: '라이브 스폰 (관리자)', fusepick: '퓨즈에 추가 (관리자)', login: '계정', savepick: '저장 고르기', shop: '상점', inv: '인벤토리', trade: '거래', code: '코드 입력', speed: '스피드 상점', axe: '도끼 상점', tbfuse: '트리버스터 숲 퓨즈', spin: '이클립스 룰렛', eggtower: '알 제작 타워', incub: '펫 부화기', trait: '트레이트 머신', enchant: '인첸트 머신', emote: '이모트', traitpick: '트레이트 특성 추가', fuse: '로얄 퓨즈', bulk: '럭키블럭 결과', admin: '어드민 명령', dex: '버그 도감', set: '설정', bmarket: '크리스마스 블랙마켓', truck: '한정 트럭' };
+const TITLES = { live: '관리자 패널', spawnpick: '라이브 스폰 (관리자)', fusepick: '퓨즈에 추가 (관리자)', login: '계정', savepick: '저장 고르기', shop: '상점', inv: '인벤토리', trade: '거래', code: '코드 입력', speed: '스피드 상점', axe: '도끼 상점', tbfuse: '트리버스터 숲 퓨즈', spin: '이클립스 룰렛', eggtower: '알 제작 타워', incub: '펫 부화기', trait: '트레이트 머신', enchant: '인첸트 머신', emote: '이모트', traitpick: '트레이트 특성 추가', fuse: '로얄 퓨즈', bulk: '럭키블럭 결과', admin: '어드민 명령', dex: '버그 도감', set: '설정', bmarket: '크리스마스 블랙마켓', truck: '한정 트럭', server: '공개 서버' };
 function openPanel(name) {
   panel = panel === name ? null : name;
   panelSig = ''; selecting = false; picked.clear(); fusePick = []; codeMsg = null; traitPick = { l: null, r: null }; traitSel = null;
@@ -129,6 +129,7 @@ function openPanel(name) {
 function openBuilding(name) { if (panel !== name) openPanel(name); }
 // 내용이 달라질 때만 패널을 다시 그림
 function signature() {
+  if (panel === 'server') return JSON.stringify([NET.state, NET.user && NET.user.uid, SV.sid, SV.busy, SV.msg, SV.servers().map(s => s.id + s.n), SV.members().map(m => m.uid), !!S.weapon]);
   if (panel === 'bmarket') return JSON.stringify([LUCKY_BLOCKS.bmarket.packs.map(k => S.coins >= k.cost), S.coins >= BM_SPEED.cost, blocksOf('bmarket'), bmSpeedOn()]);
   if (panel === 'truck') return JSON.stringify([truckOn(), truckStock() > 0, TRUCK.recipe.map(id => S.inv.filter(o => o.id === id).length), S.inv.length >= BALANCE.invSlots]);
   if (panel === 'trait') return JSON.stringify([traitOpen(), LIVE.traitAdd, S.inv, traitPick, traitSel, S.trait && S.trait.end, traitLeft() <= 0, eventOn('traitluck'), LIVE.traitAdd]);
@@ -161,7 +162,8 @@ function refreshPanel() {
   const p = $('panel');
   p.hidden = !panel;
   for (const b of document.querySelectorAll('#nav button,#tools button')) b.classList.toggle('sel', b.dataset.panel === panel);
-  if (!panel) return;
+  if (!panel) { SV.watch(false); return; }
+  SV.watch(panel === 'server' && !!NET.user);
   const sig = panel + signature();
   if (sig === panelSig) return;
   panelSig = sig;
@@ -578,6 +580,14 @@ async function setLive(id, minutes, label) {
   toast(!id ? '이벤트를 전부 껐어요' : minutes ? `${nm} ${label} 켰어요` : `${nm} 껐어요`); sfx('click');
   refreshPanel();
 }
+// 서버창 전체 참여 인원: 켜면 기본값 100~150 (1초마다 바뀜), 다시 누를 때까지 유지
+function crowdAdminCard() {
+  const on = eventOn('crowd'), d = el('div', 'lv-xmas lv-crowd-card'), n = el('small', '', `지금 전체 참여 인원 ${crowdCount()}명`);
+  n.id = 'lv-crowd-n';
+  d.append(el('b', '', '🌐 서버 전체 참여 인원'), n,
+    btn(on ? '인원 부풀리기 끄기 (평상시 10~50)' : '인원 부풀리기 켜기 (100~150, 1초마다)', async () => { const e = await NET.setEvent('crowd', on ? 0 : 30 * 24 * 60); toast(e || (on ? '전체 참여 인원을 평상시로 돌렸어요' : '전체 참여 인원 100~150명으로 켰어요')); sfx(e ? 'bad' : 'click'); panelSig = ''; refreshPanel(); }, false, (on ? 'on' : 'go') + ' wide lv-crowd'));
+  return d;
+}
 const TB_EVENT_NAMES = { tbspeed: '나무 캐기 40% 단축', concert: '콘서트', treebuster: '트리버스터 지형', u5stop: '자동 시간표 멈춤' };
 function refreshLiveTimes() {
   for (const id of LIVE_IDS) {
@@ -830,7 +840,7 @@ const BUILD = {
     }
     out.push(tabs);
     if (adminTab === 'events') {
-      const ev = [xmasAdminCard(), el('p', 'muted', '시간을 누르면 모든 플레이어에게 바로 켜져요.')];
+      const ev = [xmasAdminCard(), crowdAdminCard(), el('p', 'muted', '시간을 누르면 모든 플레이어에게 바로 켜져요.')];
       for (const id of LIVE_IDS.filter(k => EVENTS[k] && !TB_ONLY_EVENTS.includes(k) && !XMAS_ADMIN.some(x => x[0] === k))) {
         const on = LIVE.events[id] > NET.now(), d = el('div', 'lv-ev' + (on ? ' on' : '')), ic = el('img'), info = el('div', '', LIVE_NAMES[id]), st = el('small', '', '');
         ic.src = iconURL(id); ic.alt = ''; st.id = 'lv-' + id; info.append(st);
@@ -1176,6 +1186,36 @@ const BUILD = {
     out.push(el('p', 'muted center', '블랙마켓 럭키블럭은 여기서만 팔아요. 홀리 고스트(3%)는 한정 트럭 재료예요.'));
     return out;
   },
+  // 공개 서버: 전체 참여 인원 + 내 서버 + 만들기 + 목록(참가!)
+  server() {
+    const top = el('div', 'sv-total'), num = el('b', '', `${crowdCount()}명`); num.id = 'sv-total';
+    top.append(el('span', '', '🌐 전체 참여 인원'), num);
+    const out = [top];
+    const ico = document.querySelector('[data-panel=server] svg');
+    if (NET.state !== 'ready') return [...out, ...soon(ico, NET.state === 'fail' ? '온라인에 연결하지 못했어요' : '온라인에 연결하는 중...', NET.state === 'fail' ? '인터넷 연결을 확인하고 다시 시도해 주세요.' : '잠시만 기다려 주세요.', NET.state === 'fail')];
+    if (!NET.user) return [...out, ...soon(ico, '로그인하면 서버에 참가할 수 있어요', '공개 서버를 만들거나 [참가!]를 눌러 친구랑 같은 서버에서 놀아요. 서버마다 최대 ' + SERVER_MAX + '명이에요.'), btn('로그인 / 회원가입', () => { loginBack = 'server'; openPanel('login'); }, false, 'go wide')];
+    if (SV.sid) {
+      const box = el('div', 'sv-mine'), head = el('div', 'sv-head'), mem = el('div', 'sv-mem');
+      head.append(el('b', '', (SV.room && SV.room.name) || '내 서버'), el('em', '', `참가 인원 ${SV.size()}/${SERVER_MAX}`));
+      for (const m of SV.members()) mem.append(el('span', m.me ? 'me' : '', (m.host ? '👑 ' : '') + m.n + (m.me ? ' (나)' : '')));
+      box.append(head, mem, el('small', 'muted', S.weapon ? '친구 옆에서 F 또는 [때리기]를 누르면 넘어뜨려요! 넘어진 친구는 들고 있던 캐릭터를 떨어뜨려요' : '무기를 장착하면 친구를 때려 넘어뜨릴 수 있어요 (상점 → 무기고, 인벤토리에서 장착)'),
+        btn('서버 나가기', async () => { await SV.leave(); sfx('click'); }, SV.busy, 'sell wide sv-leave'));
+      out.push(box);
+    }
+    out.push(btn('+ 공개 서버 만들기', async () => { const e = await SV.create(); if (e) { toast(e); sfx('bad'); } else sfx('win'); }, SV.busy, 'go wide sv-create'));
+    if (SV.msg) { const m = el('p', 'tr-msg center', SV.msg); m.setAttribute('role', 'status'); out.push(m); }
+    const list = SV.servers();
+    out.push(el('h3', '', `공개 서버 ${list.length}개`));
+    if (!list.length) out.push(el('p', 'muted center', '아직 열린 서버가 없어요. 첫 서버를 만들어 보세요!'));
+    for (const s of list) {
+      const c = el('div', 'sv-card' + (s.mine ? ' mine' : '')), info = el('div', 'sv-info');
+      info.append(el('b', '', s.name), el('small', '', `👑 ${s.hn}`));
+      const n = el('span', 'sv-n' + (s.n >= SERVER_MAX ? ' full' : ''), `${s.n}/${SERVER_MAX}명`);
+      c.append(info, n, s.mine ? el('em', 'sv-in', '참가 중') : btn(s.full ? 'FULL' : '참가!', async () => { const e = await SV.join(s.id); if (e) { toast(e); sfx('bad'); } else sfx('win'); }, s.full || SV.busy, 'go sv-join'));
+      out.push(c);
+    }
+    return out;
+  },
   // 한정 트럭: 초코칩 쿠키 대장 + 홀리 고스트 = 쿠키 고스트 (남은 수량이 0이면 못 만듦)
   truck() {
     if (!truckOn()) return [el('p', 'center muted', '트럭이 떠났어요')];
@@ -1316,6 +1356,7 @@ function refreshAcct() {
   if (panel === 'live') refreshLiveTimes();
 }
 $('grab').onclick = () => { tryGrab(); cv.focus(); };
+$('hit').onclick = () => { SV.hit(); cv.focus(); };
 
 // ---------- 입력 ----------
 const keys = new Set();
@@ -1334,6 +1375,7 @@ addEventListener('keydown', e => {
   const inGame = e.target === cv || e.target === document.body;
   if (MOVE[e.code]) { keys.add(e.code); readKeys(); if (inGame) e.preventDefault(); }
   else if (e.code === 'KeyE' || (e.code === 'Space' && inGame)) { if (!e.repeat) tryGrab(); e.preventDefault(); }
+  else if (e.code === 'KeyF' && inGame) { if (!e.repeat) SV.hit(); e.preventDefault(); }
 });
 addEventListener('keyup', e => { if (keys.delete(e.code)) readKeys(); });
 addEventListener('blur', clearInput);
@@ -1531,6 +1573,9 @@ function refreshHud() {
   refreshPanel();
   if (panel === 'eggtower' && $('lv-limegg-tower')) setText('lv-limegg-tower', `남은 시간 ${clockText(eventLeft('limegg'))}`);
   if (panel === 'enchant') { const nx = document.querySelector('.ench-next b'); if (nx) nx.textContent = clockText(enchantNext()); }
+  if (panel === 'server' && $('sv-total')) setText('sv-total', `${crowdCount()}명`);
+  { const n = SV.sid ? SV.size() : 0; setText('sv-n', String(n)); $('sv-n').hidden = !n; $('hit').hidden = !SV.canHit(); }
+  if (panel === 'live' && $('lv-crowd-n')) setText('lv-crowd-n', `지금 전체 참여 인원 ${crowdCount()}명`);
   if (panel === 'truck' && $('truck-left')) setText('truck-left', `남은 수량: ${truckStock()}`);
   if (panel === 'bmarket' && $('bm-speed-left')) setText('bm-speed-left', bmSpeedOn() ? `켜짐 · ${clockText(S.bmSpeed - Date.now())} 남음` : '10분 동안 이동 속도 1.2배');
   if (panel === 'incub' && $('hatch-time')) setText('hatch-time', `남은 시간 ${clockText(hatchLeft())}`);
