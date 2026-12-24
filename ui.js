@@ -1468,7 +1468,7 @@ function refreshXmasCd(now = typeof NET !== 'undefined' && NET.now ? NET.now() :
   const s = Math.ceil((XMAS_ABUSE_AT - now) / 1000);
   if (s > 0) { xmasCdSeen = true; xmasCdSnap = false; }
   else if (xmasCdSeen && !xmasCdSnap && typeof R !== 'undefined' && !R.snap && typeof startSnap === 'function') { xmasCdSnap = true; startSnap(typeof inTB === 'function' && inTB() ? 5 : 6); if (typeof serverMessage === 'function') serverMessage(XMAS_CD_MSG); }
-  const text = s > 0 ? `${Math.floor(s / 3600)}h ${Math.floor(s / 60) % 60}m ${s % 60}s` : '';
+  const text = s > 0 ? `${Math.floor(s / 3600)}H ${Math.floor(s / 60) % 60}M ${s % 60}S` : '';
   if (text === xmasCdText) return;
   xmasCdText = text; box.hidden = !text; { const app = document.getElementById('app'); if (app) app.classList.toggle('xcd', !!text); }
   if (text) { box.replaceChildren(el('b', 'xc-t', XMAS_CD_LABEL), el('span', 'xc-v', text)); box.title = XMAS_CD_LABEL + ' ' + text; }
