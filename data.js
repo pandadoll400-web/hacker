@@ -366,6 +366,8 @@ const ITEMS = [
   { id: 'hs_star', zone: -1, kind: 'holy', rarity: 'secret', chance: 0, name: '홀리 스타', income: 80000 },
   { id: 'hs_angel', zone: -1, kind: 'holy', rarity: 'secret', chance: 0, name: '홀리 엔젤', income: 190000 },
   { id: 'hs_santa', zone: -1, kind: 'holy', rarity: 'secret', chance: 0, name: '홀리 산타', income: 500000 },
+  // 크리스마스 관리자 이벤트 '루돌프 레이스'에서만 (잡으면 획득)
+  { id: 'xr_rudolph', zone: -1, kind: 'event', rarity: 'secret', chance: 0, name: '빛코 루돌프', income: 350000 },
   // 트리버스터 숲 퓨즈(업데이트 4 기획)에서 나옴. 일반~영웅 재료 결과 12 + 비밀 결과 4 (확률은 아래 TBF_TABLE)
   { id: 'tf_acorn', zone: -1, kind: 'tbf', rarity: 'common', chance: 0, name: '도토리 병사', income: 60 },
   { id: 'tf_pine', zone: -1, kind: 'tbf', rarity: 'common', chance: 0, name: '솔잎 요정', income: 150 },
@@ -453,7 +455,10 @@ const EVENTS = {
   // 크리스마스 한정 (관리자 패널)
   luck4:    { name: '서버 행운 4배', short: '4배럭' },   // 희귀, 영웅, 비밀이 지형에 나올 확률 4배 (2배럭과 겹치면 4배)
   santa:    { name: '산타 썰매',     short: '산타' },    // 산타 썰매가 지형 위를 날며 크리스마스 특성 + 선물 럭키블럭
-  snowball: { name: '눈싸움',        short: '눈싸움' },  // 눈덩이가 지형을 가로질러 날아감 -> 눈싸움 특성
+  snowball: { name: '눈싸움',        short: '눈싸움' },
+  rudolph:  { name: '루돌프 레이스', short: '루돌프' },    // 크리스마스: 지형마다 루돌프가 도망 다님, 잡으면 빛코 루돌프(비밀)
+  goblin:   { name: '선물 도둑 고블린', short: '고블린' }, // 크리스마스: 우리 캐릭터를 훔쳐 달아남 (못 잡으면 1분 빼앗김)
+  bell:     { name: '자정 종소리', short: '종소리' },       // 크리스마스: 1분, 종 12번 뒤 모두에게 선물  // 눈덩이가 지형을 가로질러 날아감 -> 눈싸움 특성
   traitluck:{ name: '특성 확률 UP',  short: '특성럭' },  // 트레이트 머신에서 좋은 특성이 더 잘 나옴
   luck12:   { name: '서버 행운 12배', short: '12배럭' }, // 크리스마스: 희귀, 영웅, 비밀 확률 12배 (8배럭보다 먼저)
   luck8:    { name: '서버 행운 8배', short: '8배럭' },   // 크리스마스 (관리자 패널 크리스마스 칸): 희귀, 영웅, 비밀 확률 8배
@@ -580,6 +585,8 @@ const WEAPON_BUNDLE_COST = 50e9;
 const fuseAddPct = income => (income > 1e6 ? 0.4 : income > 500000 ? 1 : income > 100000 ? 2 : income > 10000 ? 5 : 10);
 // 트리오 머신은 업데이트 3에서 삭제 (트리오 캐릭터는 그대로 남음). 그 자리에 트레이트 머신 실루엣
 // 럭키블럭 상점 (admin: true는 상점에 안 나옴). drops: [캐릭터, 확률(%)] 합 100 / packs: 묶음 개수, 가격(코인), was: 할인 전 가격
+// 크리스마스 관리자 이벤트 수치 (xmas-ev.js)
+const XMAS_EV = { catchR: 50, hitR: 100, rudolphRun: 0.85, rudolphGap: 45, goblinGap: [40, 60], goblinWalk: 2, goblinRun: 70, goblinHold: 60, goblinMin: 3, goblinFloor: 50000, bellMs: 60000, bellRings: 12, bellGap: 2, bellBlocks: 2, bellMin: 10, bellFloor: 200000 };
 const LUCKY_BLOCKS = {
   celestial: {
     name: 'Celestial 럭키블럭', title: 'Celestial Lucky Blocks', icon: 'block',

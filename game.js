@@ -100,7 +100,7 @@ const itemIncome = it => defOf(it).income * (it.gold ? BALANCE.goldMul : 1) * tr
 const sellPrice = it => itemIncome(it) * rarOf(it).sell;
 // 장착한 펫 효과: shake(흔드는 시간 배수) / shard(알 조각 +%p) / money(돈 배수)
 const petFx = (k, none) => { const d = typeof S !== 'undefined' && S.pet && PETS[S.pet]; return d && d.fx[k] !== undefined ? d.fx[k] : none; };
-const totalIncome = () => S.pen.reduce((a, it) => a + itemIncome(it), 0) * petFx('money', 1);   // 썰매 요정 x1.5, 오로라 여우 x1.8 ...
+const totalIncome = () => S.pen.reduce((a, it) => a + (it && it.gob > R.time ? 0 : itemIncome(it)), 0) * petFx('money', 1);   // 썰매 요정 x1.5, 오로라 여우 x1.8 ...
 const itemName = it => (it.gold ? '황금 ' : '') + traitsOf(it).map(k => TRAITS[k].name + ' ').join('') + defOf(it).name;
 
 // ---------- 물건 ----------
@@ -1184,6 +1184,7 @@ function update(dt) {
   if (typeof SV !== 'undefined') SV.tick(dt);
   for (const it of R.items) if (it.fall > 0 && (it.fall -= dt) <= 0) burst(it.x, it.y + 20, '#ffffff', 5);
   updateGifts(dt);
+  if (typeof updateXmasEv === 'function') updateXmasEv(dt);
   for (const f of R.floaters) { f.life -= dt; f.y -= 40 * dt; }
   R.floaters = R.floaters.filter(f => f.life > 0);
   for (const q of R.particles) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - 2.5 * dt; q.vy *= 1 - 2.5 * dt; }

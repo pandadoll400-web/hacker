@@ -134,10 +134,12 @@ function render(dt = 0.016) {
   if (vis(SHOP.y, 180)) list.push([SHOP.y, () => drawShop(t)], [FUSE.y, () => drawEnchant(t)], [TRIO_AT.y, () => drawTraitShadow(t)]);
   if (vis(PEN.y, 260)) {
     list.push([PEN.y - 4, () => { baked('fenceB' + (S.penSkin || ''), PEN.x - 14, PEN.y - 30, PEN.w + 28, 60, q => drawFence(q.c, q, PEN.y - 10, true, S.penSkin)); if (S.penSkin === 'lights') drawFenceBulbs(ctx, PEN.y - 10, t); }], [PEN.y + PEN.h + 6, () => { baked('fenceF' + (S.penSkin || ''), PEN.x - 14, PEN.y + PEN.h - 36, PEN.w + 28, 64, q => drawFence(q.c, q, PEN.y + PEN.h - 14, false, S.penSkin)); if (S.penSkin === 'lights') drawFenceBulbs(ctx, PEN.y + PEN.h - 14, t); }]);
-    S.pen.forEach((it, n) => { const c = penPos(n); list.push([c.y + 22, () => drawPenItem(it, c, t, n)]); });
+    S.pen.forEach((it, n) => { if (penGone(it)) return; const c = penPos(n); list.push([c.y + 22, () => drawPenItem(it, c, t, n)]); });
     list.push([PEN.y + PEN.h + 7, drawPenSign]);
   }
   for (const g of R.gifts) if (vis(g.y, 150)) list.push([g.y + 20, () => drawGift(g, t)]);
+  if (R.rudolph && vis(R.rudolph.y, 120)) list.push([R.rudolph.y + 30, () => drawRudolph(t)]);
+  if (R.goblin && !tb && !vil && vis(R.goblin.y, 120)) list.push([R.goblin.y + 28, () => drawGoblin(t)]);
   list.push([p.y + 28, () => drawPlayer(p, t)]);
   if (typeof SV !== 'undefined' && SV.sid) { const z = SV.state().z, now = NET.now(); for (const [uid, o] of Object.entries(SV.peers)) if (o.z === z && vis(o.y, 120)) list.push([o.y + 28, () => drawPeer(o, t, now, uid === SV.target())]); }
   if (R.snap || R.hammer) list.push([(R.snap || R.hammer).y + 30, () => drawSnap(ctx, pen, t)]);
@@ -152,7 +154,8 @@ function render(dt = 0.016) {
   for (const f of R.floaters) { ctx.globalAlpha = clamp(f.life * 2, 0, 1); label(f.text, f.x, f.y, 15, f.color); }
   ctx.globalAlpha = 1;
   ctx.restore();
-  if (!tb && !vil) drawXmasSnowfall(t);   // 메인 게임에만 내리는 눈
+  if (!tb && !vil) drawXmasSnowfall(t);
+  drawBell(t);   // 메인 게임에만 내리는 눈
   drawOverlay(t);
   drawEclipseIntro();
   drawMinimap();
@@ -405,7 +408,7 @@ function drawPenSign() {
   });
   ctx.restore();
   if (!S.pen.length) label('인벤토리에서 물건을 장착하세요', x, PEN.y + 76, 15, '#ffffff', '#1b3d18cc');
-  S.pen.forEach((it, n) => label(`초당 ${fmt(itemIncome(it))}`, PEN.x + PEN.w * (n + 0.5) / BALANCE.penSlots, PEN.y + PEN.h + 4, 12, '#ffe14a', '#140d2ce6'));
+  S.pen.forEach((it, n) => label(penGone(it) ? `도둑맞음! ${Math.ceil(it.gob - R.time)}s` : `초당 ${fmt(itemIncome(it))}`, PEN.x + PEN.w * (n + 0.5) / BALANCE.penSlots, PEN.y + PEN.h + 4, 12, '#ffe14a', '#140d2ce6'));
 }
 // 스피드 상점 건물
 function drawShop(t) {
