@@ -150,7 +150,7 @@ function signature() {
   if (panel === 'dex') return JSON.stringify([S.dex, on('luck')]);
   if (panel === 'code') return JSON.stringify(codeMsg);
   if (panel === 'set') return JSON.stringify([S.sound, NET.state, NET.user, NET.synced, NET.kicked, NET.admin, NET.hasAdmin]);
-  if (panel === 'live') return JSON.stringify([NET.admin, NET.online, liveSent, !!R.snap, zoneOpened(), zone9Opened(), zoneArm, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()]), truckOn(), bmReleased(), adminTab, LIVE.poll && [LIVE.poll.id, pollCount('w'), pollCount('l')], LIVE.fuseAdd, (LIVE.raw && LIVE.raw.codes) || {}, tbOpen(), adminWhere, liveWho, tbFuseShown(), tbFuseOpen(), eventOn('tbspeed'), eventOn('concert')]);
+  if (panel === 'live') return JSON.stringify([svcArm, NET.admin, NET.online, liveSent, !!R.snap, zoneOpened(), zone9Opened(), zoneArm, LIVE_IDS.map(id => [eventOn(id), LIVE.events[id] > NET.now()]), truckOn(), bmReleased(), adminTab, LIVE.poll && [LIVE.poll.id, pollCount('w'), pollCount('l')], LIVE.fuseAdd, (LIVE.raw && LIVE.raw.codes) || {}, tbOpen(), adminWhere, liveWho, tbFuseShown(), tbFuseOpen(), eventOn('tbspeed'), eventOn('concert')]);
   if (panel === 'login') return JSON.stringify([NET.state, NET.busy, NET.user, loginMsg]);
   if (panel === 'spawnpick') return String(NET.admin);
   if (panel === 'fusepick') return JSON.stringify([NET.admin, LIVE.fuseAdd]);
@@ -869,7 +869,7 @@ const BUILD = {
     }
     out.push(tabs);
     if (adminTab === 'events') {
-      const ev = [xmasAdminCard(), crowdAdminCard(), el('p', 'muted', '시간을 누르면 모든 플레이어에게 바로 켜져요.')];
+      const ev = [svcAdminCard(), xmasAdminCard(), crowdAdminCard(), el('p', 'muted', '시간을 누르면 모든 플레이어에게 바로 켜져요.')];
       for (const id of LIVE_IDS.filter(k => EVENTS[k] && k !== 'bell' && !TB_ONLY_EVENTS.includes(k) && !XMAS_ADMIN.some(x => x[0] === k))) {
         const on = LIVE.events[id] > NET.now(), d = el('div', 'lv-ev' + (on ? ' on' : '')), ic = el('img'), info = el('div', '', LIVE_NAMES[id]), st = el('small', '', '');
         ic.src = iconURL(id); ic.alt = ''; st.id = 'lv-' + id; info.append(st);
@@ -1583,7 +1583,31 @@ function refreshPoll() {
   }
   box.replaceChildren(head, el('p', 'pl-q', p.topic), bs, el('small', '', NET.user ? (mine ? '다시 누르면 바꿀 수 있어요' : 'W 또는 L을 눌러 투표하세요') : '로그인하면 투표할 수 있어요'));
 }
+// 관리자 [게임 서비스 중지]: 다시 누를 때까지 관리자 말고 모두 검은 화면 + 금지 표시 + GAME SERVICE OUT
+const SVCOUT_MIN = 365 * 24 * 60;
+const svcOutOn = () => eventOn('svcout');
+const svcOut = () => svcOutOn() && !NET.admin;
+let svcWas = false;
+function refreshSvcOut() {
+  const out = svcOut();
+  $('svcout').hidden = !out; $('svcout-admin').hidden = !(svcOutOn() && NET.admin);
+  if (out && !svcWas) { clearInput(); if (panel) { panel = null; refreshPanel(); } }
+  svcWas = out;
+}
+let svcArm = false;
+function svcAdminCard() {
+  const on = svcOutOn(), d = el('div', 'lv-card lv-svc-card' + (on ? ' on' : ''));
+  d.append(el('b', '', '🚫 게임 서비스 중지'), el('small', '', on ? '지금 모든 플레이어 화면이 검은색이에요. 다시 누르면 풀려요' : '누르면 관리자 말고 모든 플레이어 화면이 검게 되고 GAME SERVICE OUT이 떠요. 다시 누를 때까지 유지'),
+    btn(on ? '✅ 게임 서비스 다시 열기' : svcArm ? '정말 중지? (한 번 더 누르기)' : '🚫 게임 서비스 중지', async () => {
+      if (!on && !svcArm) { svcArm = true; panelSig = ''; refreshPanel(); return; }
+      svcArm = false;
+      const e = await NET.setEvent('svcout', on ? 0 : SVCOUT_MIN);
+      toast(e || (on ? '게임 서비스를 다시 열었어요' : '게임 서비스 중지! 모든 플레이어 화면이 검게 됐어요')); sfx(e ? 'bad' : on ? 'win' : 'caught'); panelSig = ''; refreshPanel();
+    }, false, 'wide lv-svc ' + (on ? 'go' : 'sell')));
+  return d;
+}
 function refreshHud() {
+  refreshSvcOut();
   refreshPoll(); updateSong(); refreshEmoteBtn();
   if ($('tm-time') && S.trait) { setText('tm-time', fuseTime(traitLeft())); $('tm-fill').style.width = `${(1 - traitLeft() / TRAIT_MS) * 100}%`; }   // 트레이트 남은 시간: 글자와 막대만
   setText('h-income', `초당 ${fmt(totalIncome())}`);
@@ -1617,7 +1641,7 @@ function frame(now) {
   const dt = clamp((now - last) / 1000, 0, 0.05);
   last = now;
   // 그리기나 계산 중 오류가 나도 게임이 멈추지 않게 (오류는 한 번 콘솔에 남김)
-  try { if (!NET.kicked) update(dt); render(dt); } catch (e) { if (!frameErr) { frameErr = true; setTimeout(() => { throw e; }); } }
+  try { if (!NET.kicked && !svcOut()) update(dt); render(dt); } catch (e) { if (!frameErr) { frameErr = true; setTimeout(() => { throw e; }); } }
   shownCoins += (S.coins - shownCoins) * (1 - Math.exp(-dt * 10));
   if (Math.abs(S.coins - shownCoins) < 0.6) shownCoins = S.coins;
   setText('h-coins', fmt(shownCoins));

@@ -785,3 +785,12 @@ button.tb-btn{background:linear-gradient(#7ad65e,#2f8a3a);color:#06260e;border-c
 .sv-in{font-style:normal;font-weight:900;color:#4cff7a}
 .sv-join{min-width:76px}
 .lv-crowd-card small{display:block;margin:4px 0 8px}
+
+/* 관리자 게임 서비스 중지 */
+#svcout{position:fixed;inset:0;z-index:99999;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;touch-action:none;user-select:none}
+#svcout[hidden],#svcout-admin[hidden]{display:none}
+#svcout svg{width:min(46vw,220px);height:auto;filter:drop-shadow(0 0 18px #ff2a3c88)}
+#svcout b{font:900 clamp(26px,8vw,48px)/1.1 'Segoe UI',sans-serif;letter-spacing:3px;color:#fff;text-align:center}
+#svcout-admin{position:fixed;left:50%;top:max(56px,calc(env(safe-area-inset-top) + 56px));transform:translateX(-50%);z-index:50;padding:6px 14px;border-radius:999px;background:#c8102e;border:2px solid #fff;color:#fff;font:800 13px sans-serif;pointer-events:none;box-shadow:0 0 14px #ff2a3c}
+.lv-svc-card{display:flex;flex-direction:column;gap:6px;border-color:#ff2a3c!important}
+.lv-svc-card.on{background:linear-gradient(135deg,#3a0610,#1a0408)!important}
